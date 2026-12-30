@@ -5,7 +5,7 @@ mod launcher_policy;
 mod manifest;
 #[cfg(test)]
 mod tests;
-pub use launcher_policy::{remove_test_owner, set_launcher_home};
+pub use launcher_policy::{control_launcher, remove_test_owner, set_launcher_home, LauncherAction};
 use manifest::parse_manifest;
 use serde::Serialize;
 use sha2::{Digest, Sha256};

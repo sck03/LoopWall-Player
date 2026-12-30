@@ -369,6 +369,110 @@ fn ordinary_home_command_is_independent_of_owner_and_checks_effective_home() {
     assert_eq!(adb.calls.len(), 2);
 }
 #[test]
+fn maintenance_only_sends_fixed_intents_without_changing_the_default() {
+    use LauncherAction::*;
+    let delivered =
+        "Warning: Activity not started, intent has been delivered\r\nStatus: ok\r\nComplete";
+    for (action, suffix) in [
+        (Pause, "PAUSE"),
+        (Resume, "RESUME"),
+        (SystemHome, "SYSTEM_HOME"),
+    ] {
+        let mut replies = vec![INSTALLED, NO_OWNER];
+        if action == Resume {
+            replies.push(INSTALLED);
+        }
+        replies.push(delivered);
+        let mut adb = FakeAdb::new(&replies);
+        let reply = launcher_policy::control_with(&mut adb, action).unwrap();
+        assert!(reply.success && reply.message.contains("请求"));
+        let intent = format!("{LAUNCHER_PACKAGE}.{suffix}");
+        assert_eq!(
+            adb.calls.last().unwrap(),
+            &[
+                "shell",
+                "am",
+                "start",
+                "-W",
+                "--user",
+                "0",
+                "-n",
+                "com.sagiadinos.garlic.launcher/.Maintenance",
+                "-a",
+                &intent,
+            ]
+        );
+        assert!(adb.calls.iter().all(|call| !call
+            .iter()
+            .any(|arg| arg == "dpm" || arg == "set-home-activity")));
+        adb.assert_safe();
+    }
+    assert!(serde_json::from_str::<LauncherAction>(r#""systemHome""#).is_ok());
+    assert!(serde_json::from_str::<LauncherAction>(r#""other""#).is_err());
+}
+
+#[test]
+fn maintenance_refuses_old_missing_managed_and_rejected_requests() {
+    use LauncherAction::*;
+    for old in ["", "versionCode=1003"] {
+        let mut adb = FakeAdb::new(&[old]);
+        assert!(launcher_policy::control_with(&mut adb, SystemHome)
+            .unwrap_err()
+            .contains("1004"));
+    }
+    for policy in [
+        owner(LAUNCHER_ADMIN),
+        owner("other/.Admin"),
+        "unknown".into(),
+    ] {
+        let mut adb = FakeAdb::new(&[INSTALLED, &policy]);
+        assert!(launcher_policy::control_with(&mut adb, Pause).is_err());
+        assert_eq!(adb.calls.len(), 2);
+    }
+    let mut adb = FakeAdb::new(&[INSTALLED, NO_OWNER, ""]);
+    assert!(launcher_policy::control_with(&mut adb, Resume)
+        .unwrap_err()
+        .contains("Player"));
+    for fail in [
+        "",
+        "Error type 3",
+        "Status: timeout",
+        "Status: ok\nPermission Denial",
+        "Error: stopped\nStatus: ok",
+    ] {
+        let mut adb = FakeAdb::new(&[INSTALLED, NO_OWNER, fail]);
+        assert!(launcher_policy::control_with(&mut adb, SystemHome).is_err());
+        adb.assert_safe();
+    }
+}
+
+#[test]
+fn home_settings_pauses_first_and_leaves_the_permanent_choice_to_android() {
+    let mut adb = FakeAdb::new(&[
+        INSTALLED,
+        NO_OWNER,
+        "Status: ok",
+        "Error: no handler",
+        "Status: ok",
+    ]);
+    let result = launcher_policy::control_with(&mut adb, LauncherAction::HomeSettings).unwrap();
+    assert!(result.success && result.message.contains("选择"));
+    assert_eq!(
+        adb.calls[2].last().unwrap(),
+        "com.sagiadinos.garlic.launcher.PAUSE"
+    );
+    assert_eq!(
+        adb.calls[3].last().unwrap(),
+        "android.settings.HOME_SETTINGS"
+    );
+    assert_eq!(adb.calls[4].last().unwrap(), "android.settings.SETTINGS");
+    adb.assert_safe();
+    let mut adb = FakeAdb::new(&[INSTALLED, NO_OWNER, "Error: denied"]);
+    assert!(launcher_policy::control_with(&mut adb, LauncherAction::HomeSettings).is_err());
+    assert_eq!(adb.calls.len(), 3);
+}
+
+#[test]
 fn revoke_only_our_test_owner_then_check_admin_and_owner() {
     let test_app = format!("{INSTALLED} flags=[ TEST_ONLY ]");
     let policy = owner(LAUNCHER_ADMIN);

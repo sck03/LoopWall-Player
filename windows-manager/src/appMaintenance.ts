@@ -1,4 +1,8 @@
 export type AndroidAppKind = "player" | "launcher";
+export type LauncherAction = "pause" | "resume" | "systemHome" | "homeSettings";
+
+// Public SHA-256 fingerprint, also pinned by scripts/android_sign.py.
+export const releaseCertificate = "ed4ab22d86cf729da3dce48fcba42682e967ae916ad144fe8ed9d4a17c505f4b";
 
 export interface CatalogAsset {
   id: number;
@@ -98,7 +102,26 @@ export const androidAppLabels: Record<AndroidAppKind, string> = {
 export const ownerWarning = (testOnly: boolean) =>
   testOnly
     ? "测试包仅供临时验证。测试后请撤销管理权限并核对默认桌面，再换回普通包。"
-    : "设备所有者会长期管理本机。普通包无法用标准 ADB 命令撤权，临时签名可能导致后续换版需要恢复出厂。请确认会长期保管签名。";
+    : "设备所有者会长期管理本机。普通包无法用标准 ADB 命令撤权，可能需要恢复出厂才能解除。开机播放只需设置普通默认桌面。";
+
+export function launcherControlBlock(status: DeviceAppStatus | null): string | null {
+  if (!status) return "请先检测设备。";
+  if (status.deviceOwner.component) return "受管设备请按管理策略操作。";
+  if (!status.launcher.installed || (status.launcher.versionCode ?? 0) < 1004)
+    return "远程桌面控制需要 Launcher 1004 或更新版本。";
+  return null;
+}
+
+function buildNumber(asset: CatalogAsset): number {
+  return Number(asset.version.split(".").at(-1)) || 0;
+}
+
+// Build names and versions are for sorting and warnings only. Android verifies
+// the signature of an installed package during the data-preserving update.
+export function legacyAsset(asset: CatalogAsset): boolean {
+  return asset.buildType !== "release" ||
+    buildNumber(asset) < (asset.product === "launcher" ? 1004 : 1084);
+}
 
 // GitHub orders releases by commit date, which need not follow APK build numbers.
 export function productReleases(
@@ -106,21 +129,23 @@ export function productReleases(
   product: AndroidAppKind,
   includePrerelease: boolean,
 ): CatalogRelease[] {
-  const collator = new Intl.Collator("en", { numeric: true });
   const candidates = releases
     .filter((release) => includePrerelease || !release.prerelease)
     .map((release) => {
       const productAssets = release.assets.filter((a) => a.product === product);
       const usable = productAssets.filter((a) => !assetDownloadBlock(a));
-      const versions = (usable.length ? usable : productAssets)
-        .map((a) => a.version)
-        .sort(collator.compare);
-      return { release, version: versions.at(-1), usable: !!usable.length };
+      const current = usable.filter((a) => !legacyAsset(a));
+      const ranked = current.length ? current : usable.length ? usable : productAssets;
+      return {
+        release,
+        rank: current.length ? 2 : usable.length ? 1 : 0,
+        build: ranked.length ? Math.max(...ranked.map(buildNumber)) : null,
+      };
     })
-    .filter(({ version }) => version);
+    .filter(({ build }) => build !== null);
   return candidates.sort((a, b) =>
-    Number(b.usable) - Number(a.usable) ||
-    collator.compare(b.version || "", a.version || "") ||
+    b.rank - a.rank ||
+    (b.build ?? 0) - (a.build ?? 0) ||
     b.release.publishedAt.localeCompare(a.release.publishedAt) ||
     b.release.id - a.release.id,
   ).map(({ release }) => release);

@@ -3,6 +3,8 @@ import {
   apkInstallBlock,
   assetDownloadBlock,
   assetMatchesDevice,
+  launcherControlBlock,
+  legacyAsset,
   productReleases,
   shouldAttemptDeviceOwner,
   type ApkInspection,
@@ -59,6 +61,35 @@ const asset: CatalogAsset = {
 };
 
 describe("Android maintenance compatibility and install intent", () => {
+  it("requires the maintenance entry point and ordinary mode for remote controls", () => {
+    expect(launcherControlBlock(null)).toContain("检测设备");
+    const launcher = { ...status.launcher, installed: true, versionCode: 1003 };
+    expect(launcherControlBlock({ ...status, launcher })).toContain("1004");
+    const ready = { ...status, launcher: { ...launcher, versionCode: 1004 } };
+    expect(launcherControlBlock(ready)).toBeNull();
+    expect(launcherControlBlock({
+      ...ready, deviceOwner: { ...status.deviceOwner, component: "other/.Admin" },
+    })).toContain("受管");
+  });
+
+  it("prefers current releases over test builds and sorts by Android build number", () => {
+    const release = (id: number, version: string, buildType: "release" | "debug" = "release") => ({
+      id, name: "", tag: "", publishedAt: "", htmlUrl: "", prerelease: false,
+      assets: [{ ...asset, version, buildType }],
+    });
+    const entries = [
+      release(1, "9.0.0-loopwall.1084"),
+      release(2, "2.0.0-loopwall.1090"),
+      release(3, "9.0.0-loopwall.2084", "debug"),
+      release(4, "9.0.0-loopwall.1083"),
+    ];
+    expect(productReleases(entries, "player", true).map((r) => r.id)).toEqual([2, 1, 3, 4]);
+    expect(legacyAsset(entries[0].assets[0])).toBe(false);
+    expect(legacyAsset(entries[2].assets[0])).toBe(true);
+    expect(legacyAsset(entries[3].assets[0])).toBe(true);
+    expect(legacyAsset({ ...asset, product: "launcher", version: "1.0.0-loopwall.1004" })).toBe(false);
+  });
+
   it("chooses the latest usable build per product, retaining explicit preview filtering", () => {
     const release = { id: 1, name: "older", tag: "a", publishedAt: "2026-12-29", htmlUrl: "", prerelease: false, assets: [{ ...asset, version: "2.0.0-loopwall.99" }] };
     const pair = { ...release, id: 2, prerelease: true, assets: [

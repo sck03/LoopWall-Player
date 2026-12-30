@@ -5,8 +5,12 @@ import {
   Download,
   FileArchive,
   FolderOpen,
+  Home,
   Monitor,
+  Pause,
+  Play,
   RefreshCw,
+  Settings,
   ShieldCheck,
   Smartphone,
   Upload,
@@ -18,8 +22,11 @@ import {
   apkInstallBlock,
   assetDownloadBlock,
   assetMatchesDevice,
+  launcherControlBlock,
+  legacyAsset,
   ownerWarning,
   productReleases,
+  releaseCertificate,
   shouldAttemptDeviceOwner,
   type AndroidAppKind,
   type ApkInspection,
@@ -29,6 +36,7 @@ import {
   type DeviceOwnerAttempt,
   type DownloadedApk,
   type InstallResult,
+  type LauncherAction,
 } from "../appMaintenance";
 import { Button, FieldRow } from "./ui";
 import "./AppMaintenance.css";
@@ -211,12 +219,36 @@ export function AppMaintenance({
   }
 
   async function runPolicyAction(
-    command: "attempt_device_owner" | "remove_test_owner" | "set_launcher_home",
+    command: "attempt_device_owner" | "remove_test_owner" | "set_launcher_home" | LauncherAction,
   ) {
     if (!status?.launcher.installed || busy) return;
     const key = deviceKey;
     const target = { ...config };
     const actions = {
+      pause: {
+        title: "暂停自动播放",
+        label: "暂停自动播放",
+        detail: "将 LoopWall 维护页面切到前台，暂停本次自动播放。下次重启仍按默认桌面启动。",
+        submit: "暂停自动播放",
+      },
+      resume: {
+        title: "恢复播放",
+        label: "恢复播放",
+        detail: "立即请求 Launcher 启动播放器，当前屏幕会切回播放页面。默认桌面不变。",
+        submit: "恢复播放",
+      },
+      systemHome: {
+        title: "临时进入系统桌面",
+        label: "临时进入系统桌面",
+        detail: "暂停自动播放并打开原厂系统桌面。默认桌面不变。若有多个桌面，请在设备上选择。维护结束后点“恢复播放”。",
+        submit: "临时进入",
+      },
+      homeSettings: {
+        title: "更改默认桌面",
+        label: "选择默认桌面",
+        detail: "暂停自动播放并打开 Android 设置。请在设备上选择原厂桌面。确认后下次开机将进入系统桌面。需要开机播放时可重新设为 LoopWall。",
+        submit: "打开设备设置",
+      },
       attempt_device_owner: {
         title: "尝试配置 Device Owner",
         label: "Device Owner",
@@ -241,7 +273,7 @@ export function AppMaintenance({
       !(await confirm(
         action.title,
         `目标设备：${target.address || "当前 ADB 设备"}\n\n${action.detail}`,
-        command !== "set_launcher_home",
+        command === "attempt_device_owner" || command === "remove_test_owner",
         action.submit,
       ))
     )
@@ -252,7 +284,11 @@ export function AppMaintenance({
       setOwnerResult(null);
       setResult(null);
       try {
-        const response = await call<DeviceOwnerAttempt>(command, { config: target });
+        const control = command === "pause" || command === "resume" ||
+          command === "systemHome" || command === "homeSettings";
+        const response = control
+          ? await call<DeviceOwnerAttempt>("control_launcher", { config: target, action: command })
+          : await call<DeviceOwnerAttempt>(command, { config: target });
         if (deviceKeyRef.current === key) setOwnerResult(response);
         for (const line of response.log) log(line);
         log(response.message, !response.success);
@@ -264,12 +300,14 @@ export function AppMaintenance({
 
   const visibleReleases = productReleases(releases, product, includePrerelease);
   const isHome = status?.homeActivity?.startsWith("com.sagiadinos.garlic.launcher/");
+  const controlBlock = launcherControlBlock(status);
+  const controlsDisabled = busy || !desktop || !!controlBlock;
   const release =
     visibleReleases.find((entry) => String(entry.id) === releaseId) ||
     visibleReleases[0];
-  const productAssets = (release?.assets || []).filter(
-    (asset) => asset.product === product,
-  );
+  const productAssets = (release?.assets || [])
+    .filter((asset) => asset.product === product)
+    .sort((a, b) => Number(legacyAsset(a)) - Number(legacyAsset(b)));
   const availableAbis = [...new Set(productAssets.map((asset) => asset.abi))];
   const assets = productAssets.filter(
     (asset) =>
@@ -384,6 +422,26 @@ export function AppMaintenance({
               设为普通默认桌面
             </Button>
           </div>
+          <div className="maintenance-owner maintenance-home">
+            <div>
+              <strong>播放与桌面维护</strong>
+              <p>{controlBlock || "临时进入保留默认桌面。要恢复原厂开机桌面，请打开默认桌面设置，在设备上选择后重新检测。"}</p>
+            </div>
+            <div className="maintenance-actions">
+              <Button disabled={controlsDisabled} onClick={() => void runPolicyAction("pause")}>
+                <Pause size={16} />暂停自动播放
+              </Button>
+              <Button disabled={controlsDisabled || !status?.player.installed} onClick={() => void runPolicyAction("resume")}>
+                <Play size={16} />恢复播放
+              </Button>
+              <Button disabled={controlsDisabled} onClick={() => void runPolicyAction("systemHome")}>
+                <Home size={16} />临时进入系统桌面
+              </Button>
+              <Button disabled={controlsDisabled} onClick={() => void runPolicyAction("homeSettings")}>
+                <Settings size={16} />打开默认桌面设置
+              </Button>
+            </div>
+          </div>
           <div className="maintenance-owner">
             <div>
               <strong>Device Owner（设备所有者）</strong>
@@ -435,7 +493,7 @@ export function AppMaintenance({
             获取发布文件，下载时核对发布摘要。
           </p>
           <p className="maintenance-note">
-            请选用同一次配套发布或同一长期签名的 Player 和 Launcher。Release 构建也可能使用临时证书。
+            现场升级请选择长期签名的 Release 包。历史测试包可能使用临时证书。未公开发布的构建请从 Actions 下载后选择本地 APK。
           </p>
           <label className="maintenance-checkbox">
             <input
@@ -522,6 +580,9 @@ export function AppMaintenance({
                       {asset.abi} · {formatBytes(asset.size)} ·{" "}
                       {asset.buildType === "debug" ? "调试构建" : "Release 构建"}
                     </p>
+                    {legacyAsset(asset) && (
+                      <p className="maintenance-warning">历史或调试包，不建议用于现场升级。请核对签名后再安装。</p>
+                    )}
                     {blocked && (
                       <p className="maintenance-warning">{blocked}</p>
                     )}
@@ -573,7 +634,8 @@ export function AppMaintenance({
         </div>
         <div className="maintenance-body">
           <p className="maintenance-note">
-            保留数据更新须沿用已安装应用的签名。请核对配套发布的 PAIRING.txt，不同批次的临时证书不能相互覆盖。
+            请核对 PAIRING.txt 中的签名证书。下方为现场证书 SHA-256，与每个 APK 的文件摘要不同。
+            <code className="maintenance-certificate">{releaseCertificate}</code>
           </p>
           <FieldRow label="本地 APK 对应应用">
             <select
@@ -718,11 +780,11 @@ export function AppMaintenance({
             {ownerResult && (
               <>
                 <h3>
-                  {actionTitle}：{ownerResult.success ? "操作完成" : "暂未完成"}
+                  {actionTitle}{ownerResult.success ? "" : " · 暂未完成"}
                 </h3>
                 <p>{ownerResult.message}</p>
                 <details>
-                  <summary>配置日志</summary>
+                  <summary>操作日志</summary>
                   <pre className="maintenance-log">
                     {ownerResult.log.join("\n")}
                   </pre>

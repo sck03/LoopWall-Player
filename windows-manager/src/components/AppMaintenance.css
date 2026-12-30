@@ -104,6 +104,16 @@
 .maintenance-owner .btn {
   flex-shrink: 0;
 }
+.maintenance-home .maintenance-actions {
+  flex-basis: 100%;
+}
+.maintenance-certificate {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
 .maintenance-filters {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
