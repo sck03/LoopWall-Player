@@ -46,6 +46,38 @@ function Assert-NoUserData([string]$Candidate) {
         }
     }
 }
+function Remove-CleanupTreeOnce([string]$Directory) {
+    # .NET uses long-path capable filesystem APIs. Delete reparse entries themselves,
+    # and never descend into their targets or change attributes on their targets.
+    $directoryInfo = [IO.DirectoryInfo]::new($Directory)
+    if (-not $directoryInfo.Exists) { return }
+    foreach ($entry in $directoryInfo.GetFileSystemInfos()) {
+        if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { $entry.Delete(); continue }
+        if ($entry -is [IO.DirectoryInfo]) { Remove-CleanupTreeOnce $entry.FullName }
+        else {
+            if ($entry.Attributes -band [IO.FileAttributes]::ReadOnly) {
+                $entry.Attributes = $entry.Attributes -band (-bnot [IO.FileAttributes]::ReadOnly)
+            }
+            $entry.Delete()
+        }
+    }
+    if ($directoryInfo.Attributes -band [IO.FileAttributes]::ReadOnly) {
+        $directoryInfo.Attributes = $directoryInfo.Attributes -band (-bnot [IO.FileAttributes]::ReadOnly)
+    }
+    $directoryInfo.Delete()
+}
+function Remove-CleanupTree([string]$Directory) {
+    # Windows virus scanners may briefly keep a just-deleted build file open.
+    # Retry the whole remaining tree a bounded number of times, without nested retries.
+    for ($attempt = 0; $attempt -lt 5; $attempt++) {
+        Assert-NoReparseAncestors $Directory
+        try { Remove-CleanupTreeOnce $Directory; return }
+        catch [IO.IOException] {
+            if ($attempt -eq 4) { throw }
+            Start-Sleep -Milliseconds (100 * ($attempt + 1))
+        }
+    }
+}
 $plan = [Collections.Generic.List[string]]::new()
 foreach ($managerRoot in $managerRoots) {
     Assert-NoReparseAncestors $managerRoot
@@ -68,9 +100,8 @@ foreach ($candidate in $plan) {
     $item = Get-Item -LiteralPath $candidate -Force
     if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Cleanup root must not be a junction: $candidate" }
     if ($Execute) {
-        # PowerShell 7 removes links inside a tree without traversing their targets.
         if ($PSVersionTable.PSVersion.Major -lt 7) { throw 'Execute cleanup with PowerShell 7 or newer.' }
-        Remove-Item -LiteralPath $candidate -Recurse -Force
+        Remove-CleanupTree $candidate
         Write-Output "Removed: $candidate"
     }
     else { Write-Output "Would remove: $candidate" }
