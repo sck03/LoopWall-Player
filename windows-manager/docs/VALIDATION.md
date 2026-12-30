@@ -1,6 +1,6 @@
 # 构建与桌面验证
 
-验证日期：2026-12-30。目标为 Windows 10/11 x64 的便携桌面程序；当前开发验证主机为 Windows x64。当前修订为 v0.1.1，增加程序旁 `data`、较大字号、画布缩放和专注模式；本轮 release 原生复验及最终打包尚待完成。下文 v0.1.0 原生结果保留为上一轮证据，不替代本轮验收。
+验证日期：2026-12-30。目标为 Windows 10/11 x64 的便携桌面程序；当前开发验证主机为 Windows x64。当前修订为 v0.1.1，增加程序旁 `data`、较大字号、画布缩放和专注模式。完整版与精简版 release 的原生集成各 12 项通过，关闭保护、首次便携存储、整目录移动和原生工作区复验通过；最终双包生成与摘要校验单独记录。下文 v0.1.0 结果明确保留为历史证据。
 
 ## 已完成的自动检查
 
@@ -18,6 +18,18 @@
 npm run build
 cargo build --release --features custom-protocol --manifest-path src-tauri/Cargo.toml
 ```
+
+## 本轮 v0.1.1 release 原生复验
+
+所有本轮原生检查使用独立便携目录或 `GARLIC_MANAGER_DATA_DIR`，不写入正式包的个人 `data`，未操作现场设备。仅设置 `WEBVIEW2_USER_DATA_FOLDER` 不能隔离本版数据。文件选择结果仍只在对话框传输层注入路径，实际读写与业务调用由 Rust 执行；Windows 原生文件选择器窗口不在脚本覆盖范围内。
+
+- 完整版 **12 项通过、0 失败**，报告为 [`validation/native-v011-full/report.json`](../validation/native-v011-full/report.json)。覆盖横竖屏与自定义画布、拖动撤销、真实图片/网页/H.264 播放与跳转、网页预览的后端 ACL 拒绝、日历编辑、SMIL 编译与导出、工程保存重开和高级 XML 原文保留。本轮显式跳过设备连接；页面异常与控制台错误均为 0。
+- 精简版 **12 项通过、0 失败**，报告为 [`validation/native-v011-lite/report.json`](../validation/native-v011-lite/report.json)。真实 H.264 播放及跳转通过，页面异常与控制台错误均为 0。实际引擎来自系统 `Microsoft/EdgeWebView/Application/159.0.4402.78/msedgewebview2.exe`，浏览器数据位于隔离程序的 `data/webview/EBWebView`，证据为 [`lite-system-runtime-processes.json`](../validation/storage-e2e/lite-system-runtime-processes.json)。
+- 真实首次许可拒绝通过：初始编辑器未挂载、复选框未勾选、同意按钮禁用，拒绝后原生窗口关闭。报告为 [`decline-report.json`](../validation/portable-smoke/decline-report.json)。原生关闭复验也通过：未修改工程直接退出；未保存工程取消后保留窗口和修改，再次关闭并明确放弃后退出，见 [`close-clean-report.json`](../validation/portable-smoke/close-clean-report.json) 与 [`close-dirty-report.json`](../validation/portable-smoke/close-dirty-report.json)。
+- 原生工作区通过：1480×940 视口中竖屏画布由普通模式高 **605px** 扩大到专注模式 **713px**；1100×700 中由 **365px** 扩大到 **473px**。表单 15px、Escape 恢复、100% 双轴滚动、横屏/自定义布局及 25%/50%/100% 拖动和撤销通过，见 [`v1480-full-report.json`](../validation/native-workspace/v1480-full-report.json) 与 [`v1100-small-report.json`](../validation/native-workspace/v1100-small-report.json)。小视口报告只复核布局与专注恢复，完整拖动检查在 1480×940 执行。
+- 便携存储首次运行通过：真实 ZIP 解压、原子设置保存、浏览器与临时目录均落在隔离 EXE 旁 `data`，旧有效设备设置被复制，见 [`first-report.json`](../validation/storage-e2e/first-report.json)。将整个隔离程序从 `app-before` 移到 `app-after` 后，设置、已解压网页包、工程相对资源与许可确认保留，网页实际预览通过，见 [`restart-report.json`](../validation/storage-e2e/restart-report.json)。首次重启脚本在 CDP target 尚未出现时过早枚举，留下无检查项的 [`restart-initial-startup-report.json`](../validation/storage-e2e/restart-initial-startup-report.json)；同一就绪进程重跑通过，此记录不算产品失败。
+
+本轮可复现脚本包括 `scripts/native-e2e.mjs`、`scripts/native-close-e2e.mjs`、`scripts/native-workspace-e2e.mjs` 与 `scripts/native-storage-e2e.mjs`，经 WebView2 CDP 验证实际原生程序。正常发布启动不打开调试端口。
 
 ## 上一轮 v0.1.0 原生桌面与便携包
 
@@ -37,11 +49,11 @@ cargo build --release --features custom-protocol --manifest-path src-tauri/Cargo
 - 启动前 `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` 为空，由程序自行发现同目录的 `webview2`。
 - 实际浏览器进程路径为 `release/Garlic-Manager-Windows-x64/webview2/msedgewebview2.exe`，证据见 [`runtime-processes.json`](../validation/portable-smoke/runtime-processes.json)。
 
-真实首次许可页验证通过：编辑器尚未挂载、复选框未勾选、同意按钮禁用；点击拒绝后原生应用窗口关闭。此测试未模拟 IPC 或修改许可存储，报告为 [`decline-report.json`](../validation/portable-smoke/decline-report.json)。随后重新启动，在显式允许测试确认许可的条件下完成全部 13 项原生检查；报告记录 `runtimeLicense.shown=true`、明确同意及确认时间，页面异常和控制台错误均为 0。
+上一轮也曾验证真实首次许可拒绝，随后重新启动，在显式允许测试确认许可的条件下完成全部 13 项原生检查；`portable-e2e/report.json` 记录 `runtimeLicense.shown=true`、明确同意及确认时间，页面异常和控制台错误均为 0。首次拒绝及关闭脚本的同名报告已在本轮复验更新，当前结果以上一节为准。
 
 以上最终原生测试使用独立的 `WEBVIEW2_USER_DATA_FOLDER=validation/portable-smoke/final-webview-profile`，仅在隔离测试配置中记录同意，不会替用户保存正常首次运行的许可确认。
 
-编辑器关闭复测通过：未修改工程通过真实 Tauri 关闭请求与销毁链退出；未保存工程取消后保留窗口和修改，再次关闭并明确放弃后退出。报告为 [`close-clean-report.json`](../validation/portable-smoke/close-clean-report.json) 和 [`close-dirty-report.json`](../validation/portable-smoke/close-dirty-report.json)，未模拟 IPC 或修改许可存储。关闭保护等待确认结果后放行本次关闭，避免递归调用关闭。
+上一轮编辑器关闭复测通过。关闭保护等待确认结果后放行本次关闭，避免递归调用关闭；当前同名关闭报告记录的是本轮 v0.1.1 复验。
 
 无调试参数的普通启动与原生标题栏关闭也已通过：使用随包 WebView2、9223 端口未监听，原生窗口正常显示默认未命名的 1080×1920 方案；通过 Windows UI Automation 调用原生标题栏 X 后，进程退出码为 0，剩余 Garlic 窗口为 0。证据见 [`normal-startup.json`](../validation/portable-smoke/normal-startup.json)。
 
@@ -51,8 +63,8 @@ cargo build --release --features custom-protocol --manifest-path src-tauri/Cargo
 
 - 便携目录：`release/Garlic-Manager-Windows-x64/`。
 - 压缩包：`release/Garlic-Manager-Windows-x64.zip`；解压后保留完整目录再运行 `Garlic-Manager.exe`。
-- v0.1.1 增加精简版目录与压缩包：`release/Garlic-Manager-Windows-x64-Lite/` 和 `.zip`，需要目标电脑已有 Microsoft WebView2 Runtime；本轮双包尚待最终构建与验证。
-- 上一轮 v0.1.0 已测 EXE SHA-256：`ac99bc18385ed268894e28ea33a4f80b3bc06de5f83c4a00ca95510bf6e7bb2e`；本轮 v0.1.1 最终交付值待原生复验与打包后更新。
+- 精简版目录与压缩包：`release/Garlic-Manager-Windows-x64-Lite/` 和 `.zip`，需要目标电脑已有 Microsoft WebView2 Runtime。最终双包的体积、ZIP 摘要及静态清单检查在打包后记录于外部分析文档及 `validation`，不将 ZIP 自身摘要写回包内文件。
+- 本轮已测 v0.1.1 EXE：**7,077,376 bytes**；SHA-256：`74ab8b711a7d8320b7f3bf0a67cd969e136a1c929be20a88eb87a7f3963aa8d9`。最终打包检查须核对两版 EXE 与该 release 一致。
 
 ## 验收边界
 

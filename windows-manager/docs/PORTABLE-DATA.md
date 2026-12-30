@@ -39,7 +39,7 @@ $env:GARLIC_MANAGER_DATA_DIR = 'E:\GarlicManagerData'
 
 提交时，原始便携目录及其原始 `data` 保留在 `.previous-*`，新便携目录包含校验后的数据副本，因此同路径更新后仍可访问原数据。请保留 `-KeepPrevious`，不要删除 `.previous-*`。正式打包仅继承当前便携目录下的 `data`，不会读取 `validation` 中的测试数据。
 
-完整版目录为 `Garlic-Manager-Windows-x64`，精简版目录为 `Garlic-Manager-Windows-x64-Lite`，两者的默认 `data` 各自独立。精简版只省略随包 `webview2` 引擎，需要电脑已有 Microsoft WebView2 Runtime；它仍将浏览器配置、缓存和许可确认保存在自己的 `data/webview`。若要在两版之间沿用数据，请先关闭程序，备份后复制完整 `data`，或为两版设置同一个明确的数据目录；不要同时用同一数据目录运行。
+完整版目录为 `Garlic-Manager-Windows-x64`，精简版目录为 `Garlic-Manager-Windows-x64-Lite`，两者的默认 `data` 各自独立；打包只继承同模式目的目录中的数据，不自动从另一模式目录迁移。精简版只省略随包 `webview2` 引擎，需要电脑已有 Microsoft WebView2 Runtime；它仍将浏览器配置、缓存和许可确认保存在自己的 `data/webview`。若要在两版之间沿用数据，请先关闭程序，备份后复制完整 `data`，或为两版设置同一个明确的数据目录；不要同时用同一数据目录运行。
 
 精简版启动时会清除继承的 Fixed Runtime 路径，自动寻找本机 Evergreen Runtime；没有可用引擎时显示原生中文提示，用户可安装微软 WebView2 Runtime 或改用完整版。完整版优先使用自身 `webview2`，不对引擎内部文件做体积裁剪。
 

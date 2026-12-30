@@ -51,6 +51,8 @@ Rust + Tauri 2 编写的独立 Windows SMIL 编排与设备文件管理工具。
 - [构建与桌面测试结果](docs/VALIDATION.md)
 - [便携数据与升级](docs/PORTABLE-DATA.md)
 
+v0.1.1 的完整版与精简版均通过 12 项 Windows 原生界面集成检查，另已验证未保存关闭保护、15px 表单、缩放与专注模式，以及整个便携目录移动后的设置、网页包、工程相对资源和许可保留。原生检查使用独立数据目录，未操作现场设备；结果与范围见上方验证文档。
+
 当前基线为 RK3288 / Android 7.1.2 / Garlic Player `v2.0.0-dev.1081`。本次文件管理与投放测试使用独立临时目录，保留现有 Bridge 播放入口。日历排期、视频解码及应用后的现场画面仍须使用实际投放内容在目标播放器复核。
 
 ## 开发构建
@@ -81,7 +83,7 @@ node .\scripts\verify-package.mjs .\release\Garlic-Manager-Windows-x64-Lite
 .\scripts\verify-zip.ps1 -ZipPath .\release\Garlic-Manager-Windows-x64-Lite.zip
 ```
 
-打包脚本使用已构建的 release EXE，不会代替 Cargo 构建。请先关闭目的便携目录中的程序和 WebView2 进程；脚本不停止共享 ADB 服务。两版各自的 `data` 独立。已有 `data` 会复制到新目录并逐文件校验，原始数据随旧目录保留；`-KeepPrevious` 保留 `.previous-*`，不要删除这些备份。`-Zip` 只将静态发布文件写入 ZIP，排除个人 `data`。`SHA256SUMS` 与目录检查也将根 `data` 视为运行时可变目录。`PACKAGE.json` 记录包名与完整/精简模式并受摘要保护，两项验证脚本会按模式核对组件，拒绝未知包名、模式不符或 ZIP 内的个人数据。数据复制或校验失败时，不替换现有目录。
+打包脚本使用已构建的 release EXE，不会代替 Cargo 构建。请先关闭目的便携目录中的程序和 WebView2 进程；脚本不停止共享 ADB 服务。两版各自的 `data` 独立，打包仅继承同模式目的目录中的数据，不自动跨模式迁移。切换版本时如需沿用数据，请关闭程序、备份后复制完整 `data`，或设置同一个 `GARLIC_MANAGER_DATA_DIR`；不要同时共用数据目录运行。已有 `data` 会复制到新目录并逐文件校验，原始数据随旧目录保留；`-KeepPrevious` 保留 `.previous-*`，不要删除这些备份。`-Zip` 只将静态发布文件写入 ZIP，排除个人 `data`。`SHA256SUMS` 与目录检查也将根 `data` 视为运行时可变目录。`PACKAGE.json` 记录包名与完整/精简模式并受摘要保护，两项验证脚本会按模式核对组件，拒绝未知包名、模式不符或 ZIP 内的个人数据。数据复制或校验失败时，不替换现有目录。
 
 打包数据保护可通过 `.\scripts\package-data.test.ps1` 独立验证，夹具保存在 `validation/package-data/`。发布应检查 WebView2 和 ADB 的许可及依赖清单，完整运行时来源记录在 `THIRD-PARTY-NOTICES.md`。
 

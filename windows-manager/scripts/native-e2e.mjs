@@ -105,7 +105,7 @@ try {
     await runtimeNotice.getByRole('button', { name: '同意并继续', exact: true }).click();
     report.runtimeLicense.acceptedAt = new Date().toISOString();
   } else {
-    report.runtimeLicense = { shown: false, acceptanceExplicitlyEnabled: acceptRuntimeLicense, reason: 'Current license was already accepted in this Windows user profile.' };
+    report.runtimeLicense = { shown: false, acceptanceExplicitlyEnabled: acceptRuntimeLicense, reason: 'The portable data directory already contains acceptance of the current runtime license.' };
   }
   await page.locator('.app-shell').waitFor();
   await waitIdle();
