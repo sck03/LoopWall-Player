@@ -1,0 +1,9 @@
+* text=auto
+*.png binary
+*.ico binary
+*.mp4 binary
+*.exe binary
+*.dll binary
+# Preserve vendor license documents exactly as received.
+windows-manager/licenses/** -text -whitespace
+windows-manager/tools/NOTICE.txt -text -whitespace

@@ -1,0 +1,8 @@
+{
+  "fetchedAt": "2026-12-30T06:48:14.230Z",
+  "source": "https://developer.microsoft.com/microsoft-edge/api/eula/webview2?locale=en-us&fixed=true",
+  "responseField": "fixedHtml",
+  "version": "159.0.4402.78",
+  "originalHtmlSha256": "13abe52770be9206cd86a6f4564c2923813d4fbaef8913d6a8704e4ec5c51b03",
+  "note": "HTML body preserved verbatim from the license popup used by Microsoft's official Fixed Version Runtime download page. Text file is a convenience conversion; HTML is authoritative."
+}

@@ -1,0 +1,14 @@
+The published package does not include a standalone license file.
+The attached text is the canonical Apache-2.0 text, supplied for the license declared in upstream package metadata; it is not an upstream copyright notice.
+No upstream copyright statement has been invented or replaced.
+
+{
+  "name": "winapi-x86_64-pc-windows-gnu",
+  "version": "0.4.0",
+  "license": "MIT/Apache-2.0",
+  "authors": [
+    "Peter Atashian <retep998@gmail.com>"
+  ],
+  "repository": "https://github.com/retep998/winapi-rs",
+  "source": "registry+https://github.com/rust-lang/crates.io-index"
+}

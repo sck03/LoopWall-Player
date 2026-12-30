@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-upload-path"
+description = "Enables the upload_path command without any pre-configured scope."
+commands.allow = ["upload_path"]
+
+[[permission]]
+identifier = "deny-upload-path"
+description = "Denies the upload_path command without any pre-configured scope."
+commands.deny = ["upload_path"]

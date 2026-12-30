@@ -1,0 +1,1 @@
+html,body{height:100%;margin:0}body{display:grid;place-items:center;background:#101b24;color:#d6f5e9;font-family:Segoe UI,Microsoft YaHei,sans-serif}small{letter-spacing:3px;color:#79b7a7}h1{font-size:clamp(30px,12vw,150px);font-weight:300;letter-spacing:5px;margin:15px 0}p{color:#9fbeb4;margin:0}div{text-align:center}

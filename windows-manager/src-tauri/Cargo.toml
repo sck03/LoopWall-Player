@@ -1,0 +1,39 @@
+[package]
+name = "garlic-manager"
+version = "0.1.1"
+description = "Garlic Player Windows SMIL manager"
+edition = "2021"
+
+[lib]
+name = "garlic_manager_lib"
+# Desktop executable only: avoid building unused mobile/static/dynamic libraries.
+crate-type = ["rlib"]
+
+[features]
+# Tauri CLI enables this for production; direct Cargo release builds must too.
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+roxmltree = "0.21"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+walkdir = "2"
+tiny_http = "0.12"
+mime_guess = "2"
+percent-encoding = "2"
+sha1 = "0.10"
+regex = "1"
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true
+panic = "abort"

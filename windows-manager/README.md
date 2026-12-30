@@ -1,0 +1,88 @@
+# Garlic Manager
+
+Rust + Tauri 2 编写的独立 Windows SMIL 编排与设备文件管理工具。界面使用 React + TypeScript；设备通过 ADB 连接。无需 PHP、数据库、云端服务或部署 Web 服务器。
+
+## 运行
+
+支持 Windows 10/11 x64。按电脑环境选择便携包，解压后运行目录中的 `Garlic-Manager.exe`，保留整个目录，在本地磁盘运行：
+
+| 版本 | 目录 | 运行条件 |
+| --- | --- | --- |
+| 完整版 | `release/Garlic-Manager-Windows-x64/` | 随附完整 Microsoft WebView2 Fixed Version，无需另外安装浏览器运行时 |
+| 精简版 | `release/Garlic-Manager-Windows-x64-Lite/` | 目标电脑需要已有 Microsoft WebView2 Runtime；省略随包浏览器引擎，其余功能相同 |
+
+两版均附带所需 ADB 与原生 DLL，不需要安装 Rust 或 Node.js。请勿从 UNC 网络共享运行。没有 WebView2 或需要随包固定版本时使用完整版。
+
+首次运行需阅读并确认 WebView2 许可与隐私说明，之后可在侧栏“关于与运行组件许可”中重看。完整版解压后约 1 GB，主要来自完整 Chromium 浏览器引擎；精简版省去该组件，实际交付大小见校验结果。请勿自行删除完整版 `webview2` 内部文件。
+
+从 v0.1.1 起，应用数据默认保存在 `Garlic-Manager.exe` 旁的 `data/`：设备设置为 `data/device.json`，ZIP 解压资源位于 `data/packages/`，浏览器数据和许可确认位于 `data/webview/`，应用临时文件位于 `data/temp/`，新启动 ADB 服务的日志定向到 `data/adb/`。将完整便携目录移到其他磁盘时，请一起保留 `data`；工程 JSON 仍保存在用户选择的位置。设备设置页会显示实际使用的本机数据目录。
+
+需要独立目录时，可在启动前将 `GARLIC_MANAGER_DATA_DIR` 设置为绝对、可写的目录；不可写时程序会提示并停止，不会回退到 AppData。旧版有效设备设置会复制到首次使用的新数据目录；旧 ZIP 资源与浏览器数据不自动移动或删除，新浏览器目录需重新确认许可。旧工程若引用旧 ZIP 解压路径，请重新导入 ZIP 或调整素材路径后再清理旧目录。详见 [便携数据与升级](docs/PORTABLE-DATA.md)。ADB 的 Windows 主密钥仍可能使用系统用户目录，已有共享 ADB 服务与 Windows 自身也可能写入系统磁盘。
+
+网页预览使用应用自管的随机端口、随机令牌的回环服务，仅监听 `127.0.0.1`；无需配置服务器。退出应用后服务随程序停止。
+
+## 使用
+
+1. 新建工程。默认 **1080 × 1920 竖屏**；画布上可切换 **1920 × 1080 横屏**和自定义分辨率。尺寸变更按比例缩放分区，输出 SMIL 使用相同尺寸。布局切换不修改 Android 的系统旋转。
+2. 导入图片、视频、HTML、网页目录或 ZIP，或添加在线地址。完整网页请选择目录并确认相对入口。ZIP 在电脑端解压后按目录上传，保留 CSS/JS/图片等目录结构。
+3. 在画布拖动分区，在属性中设置精确位置、大小、层次和缩放。把素材加入选中分区的播放列表，调整顺序、时长和循环。不同分区并行播放。
+4. 按需给内容添加日期、星期、每日时段和优先级。未设置排期的内容构成时段外默认列表；跨午夜以开始日为准，起止时间相同表示 24 小时。设备使用自身时钟执行排期，Windows 程序无需常驻。
+5. 保存工程，或查看/导出 SMIL。`examples/portrait.garlic.json`、`examples/landscape.garlic.json` 提供两种布局及离线网页包。
+6. 首次使用时，在设备设置中填写自己的 ADB 地址和管理根目录，再点击连接；程序和示例工程的设备地址默认为空，不内置现场地址。默认投放入口为 `/sdcard/garlic-player/manager.smil`，不会自动覆盖当前 `bridge.smil`。
+7. 在设备文件页直接浏览现有目录，上传、下载、新建、重命名/移动和删除。覆盖上传保留 `.gm-backup-*` 备份；删除会真正删除设备文件，请确认路径和已知引用。程序不自动清理网页动态依赖。
+8. 投放前检查每份素材的设备目标路径。投放先暂存全部资源，逐文件比较大小及完整性摘要，通过引用和空间检查后更新资源，最后提交 SMIL。勾选应用才会向播放器发送入口切换请求；也可仅上传，再手动点击应用。
+
+主编排区支持自适应画布、10%–200% 缩放和滚动浏览；100% 对应设计像素与屏幕 CSS 像素 1:1。“专注画布”会收起两侧栏及页头，按 Escape 返回。主文字和表单为 15px，属性栏独立滚动；窄窗口会将属性移到画布下方。
+
+本机视频预览使用 WebView2，推荐 H.264/AAC MP4；容器扩展名不保证编码可播放。桌面模拟预览用于检查内容和布局，不等同于 Garlic 的完整 SMIL 引擎。在线页面可能禁止 iframe 嵌入，可使用外部浏览器检查。预览页面不授予文件和 ADB 后端权限。
+
+单文件预览只授权读取该文件；需要相邻 CSS/JS/图片的 HTML 应通过“网页目录”导入。工程保存时，同目录下的素材使用相对路径，复制整个工程目录后仍可重新打开；其他位置的素材保留绝对路径，移动后需在素材属性中更新。
+
+## 现有 SMIL
+
+工具生成的 SMIL 包含工程元数据，可重新打开继续可视化编辑。外部修改过的 SMIL 和任意第三方 SMIL 使用“原文保留”模式：提取布局摘要供查看，导出及投放保留 XML 原文、未知节点、命名空间和属性。可在 XML 页直接修改；只有明确选择转换后才按可视化模型重新生成，转换会提示高级内容边界。导入时不主动迁移现有 Bridge 文件。
+
+关闭窗口时，未保存的工程会提示确认；取消会保留窗口和修改，确认放弃后退出。
+
+## 实现与验证
+
+- [SMIL 兼容性与排期说明](docs/SMIL-COMPATIBILITY.md)
+- [真实广告机文件投放验证](docs/DEVICE-VALIDATION.md)
+- [构建与桌面测试结果](docs/VALIDATION.md)
+- [便携数据与升级](docs/PORTABLE-DATA.md)
+
+当前基线为 RK3288 / Android 7.1.2 / Garlic Player `v2.0.0-dev.1081`。本次文件管理与投放测试使用独立临时目录，保留现有 Bridge 播放入口。日历排期、视频解码及应用后的现场画面仍须使用实际投放内容在目标播放器复核。
+
+## 开发构建
+
+需要 Node.js 22+、Rust stable、Windows GNU/MinGW 或相应 Windows Rust 构建工具链。
+
+```powershell
+npm ci
+npm run tauri dev
+npm run build
+cargo test --manifest-path src-tauri/Cargo.toml --lib
+cargo build --release --features custom-protocol --manifest-path src-tauri/Cargo.toml
+```
+
+准备好 Fixed WebView2、ADB 及对应许可后，生成并检查便携包：
+
+```powershell
+.\scripts\package.ps1 -KeepPrevious -Zip
+node .\scripts\verify-package.mjs
+.\scripts\verify-zip.ps1
+```
+
+精简版使用独立目录和 ZIP：
+
+```powershell
+.\scripts\package.ps1 -WithoutWebViewRuntime -KeepPrevious -Zip
+node .\scripts\verify-package.mjs .\release\Garlic-Manager-Windows-x64-Lite
+.\scripts\verify-zip.ps1 -ZipPath .\release\Garlic-Manager-Windows-x64-Lite.zip
+```
+
+打包脚本使用已构建的 release EXE，不会代替 Cargo 构建。请先关闭目的便携目录中的程序和 WebView2 进程；脚本不停止共享 ADB 服务。两版各自的 `data` 独立。已有 `data` 会复制到新目录并逐文件校验，原始数据随旧目录保留；`-KeepPrevious` 保留 `.previous-*`，不要删除这些备份。`-Zip` 只将静态发布文件写入 ZIP，排除个人 `data`。`SHA256SUMS` 与目录检查也将根 `data` 视为运行时可变目录。`PACKAGE.json` 记录包名与完整/精简模式并受摘要保护，两项验证脚本会按模式核对组件，拒绝未知包名、模式不符或 ZIP 内的个人数据。数据复制或校验失败时，不替换现有目录。
+
+打包数据保护可通过 `.\scripts\package-data.test.ps1` 独立验证，夹具保存在 `validation/package-data/`。发布应检查 WebView2 和 ADB 的许可及依赖清单，完整运行时来源记录在 `THIRD-PARTY-NOTICES.md`。
+
+独立设备测试使用 `GARLIC_TEST_ADB` / `GARLIC_TEST_DEVICE` / `GARLIC_TEST_ROOT` 环境变量，再运行 `cargo test ... adb_roundtrip -- --ignored`；该测试不切换播放器入口。

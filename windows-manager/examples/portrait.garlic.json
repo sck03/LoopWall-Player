@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "name": "竖屏示例",
+  "width": 1080,
+  "height": 1920,
+  "background": "#101b24",
+  "regions": [
+    {
+      "id": "main",
+      "name": "欢迎画面与 H.264 视频",
+      "x": 0,
+      "y": 0,
+      "width": 1080,
+      "height": 1500,
+      "z": 0,
+      "fit": "slice",
+      "repeat": "indefinite",
+      "items": [
+        {
+          "id": "welcome-item",
+          "assetId": "welcome",
+          "duration": "6s",
+          "repeat": "1"
+        },
+        {
+          "id": "video-item",
+          "assetId": "video",
+          "duration": "4s",
+          "repeat": "1"
+        }
+      ]
+    },
+    {
+      "id": "clock",
+      "name": "离线网页时钟",
+      "x": 0,
+      "y": 1500,
+      "width": 1080,
+      "height": 420,
+      "z": 1,
+      "fit": "fill",
+      "repeat": "indefinite",
+      "items": [
+        {
+          "id": "clock-item",
+          "assetId": "clock",
+          "duration": "indefinite",
+          "repeat": "1"
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "welcome",
+      "name": "欢迎画面.svg",
+      "kind": "image",
+      "source": "assets/welcome.svg",
+      "entry": "",
+      "devicePath": "/sdcard/garlic-player/manager-demo/welcome.svg",
+      "isDirectory": false
+    },
+    {
+      "id": "video",
+      "name": "无声 H.264 测试视频",
+      "kind": "video",
+      "source": "assets/test-h264.mp4",
+      "entry": "",
+      "devicePath": "/sdcard/garlic-player/manager-demo/test-h264.mp4",
+      "isDirectory": false
+    },
+    {
+      "id": "clock",
+      "name": "离线网页时钟",
+      "kind": "web",
+      "source": "assets/clock",
+      "entry": "index.html",
+      "devicePath": "/sdcard/garlic-player/manager-demo/clock/index.html",
+      "isDirectory": true
+    }
+  ],
+  "device": {
+    "adbPath": "",
+    "address": "",
+    "root": "/sdcard/garlic-player",
+    "smilPath": "/sdcard/garlic-player/manager-demo/portrait.smil",
+    "packageName": "com.sagiadinos.garlic.player",
+    "activity": ""
+  },
+  "smilMode": "generated"
+}
