@@ -1,0 +1,205 @@
+/* garlic-player in the browser: the stage covers the window, regions and media are placed by player.js */
+html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: black;
+    font-family: system-ui, sans-serif;
+}
+
+body.hide-cursor {
+    cursor: none;
+}
+
+#stage {
+    position: absolute;
+    inset: 0;
+    background-color: black;
+    background-position: left top;
+}
+
+.region {
+    position: absolute;
+    overflow: hidden;
+    background-position: left top;
+    isolation: isolate; /* the z-index of a still image counts only in its region (stage.js) */
+}
+
+.media {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+.media[hidden] {
+    display: none;
+}
+
+/* "Loading 2 / 7" while downloads run and no medium is shown (stage.js) */
+#loading {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 12px;
+    color: #e8e8eb;
+    font: 20px sans-serif;
+    pointer-events: none;
+}
+
+#loading[hidden] {
+    display: none;
+}
+
+#loading .bar {
+    width: min(400px, calc(100vw - 40px));
+    height: 10px;
+    background: #232323;
+}
+
+#loading .bar > div {
+    height: 100%;
+    width: 0;
+    background: #3e70ac;
+}
+
+.message {
+    color: #888;
+    display: grid;
+    place-items: center;
+    height: 100%;
+}
+
+/* adapi:blankScreen: black over the whole screen, below menu and dialogs; takes the clicks of the media under it
+   (stage.js) */
+#black {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    background: black;
+}
+
+#black[hidden] {
+    display: none;
+}
+
+/* the menu: ten fast clicks or one held for 10 s */
+#menu {
+    position: fixed;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    min-width: 220px;
+    padding: 4px 0;
+    background: #f4f4f4;
+    border: 1px solid #aaa;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+#menu[hidden] {
+    display: none;
+}
+
+#menu button {
+    display: flex;
+    justify-content: space-between;
+    gap: 32px;
+    padding: 6px 12px;
+    border: 0;
+    background: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+#menu button:hover, #menu button:focus {
+    background: #dde6f5;
+}
+
+.keys {
+    opacity: 0.6;
+}
+
+dialog {
+    width: min(600px, calc(100vw - 32px));
+    border: 1px solid #aaa;
+    padding: 16px;
+}
+
+dialog#debug {
+    width: min(680px, calc(100vw - 32px));
+}
+
+dialog h1 {
+    margin: 0 0 12px;
+    font-size: 1.1em;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 8px 12px;
+    align-items: center;
+}
+
+.grid input:not([type=checkbox]) {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* the debug dialog like the sdl player: rows of 30 px, every value in one line, cut with "…" */
+dialog#debug .grid {
+    grid-template-columns: max-content minmax(0, 1fr);
+    row-gap: 0;
+}
+
+dialog#debug .grid > span,
+[data-info="playing"] > div {
+    min-width: 0;
+    line-height: 30px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.error {
+    color: red;
+}
+
+dialog footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+dialog footer.center {
+    justify-content: center;
+}
+
+dialog footer .default {
+    font-weight: bold;
+}
+
+/* the running downloads in the debug dialog: the name cut on the left, percent and MiB aligned on the right */
+[data-info="downloads"] .download {
+    display: flex;
+    gap: 16px;
+}
+
+[data-info="downloads"] .download > span:first-child {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+[data-info="downloads"] .download > span:last-child {
+    white-space: pre;
+    font-variant-numeric: tabular-nums;
+}

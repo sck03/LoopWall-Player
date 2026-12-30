@@ -1,0 +1,12 @@
+{
+	"_comment": "Third party components of the garlic-player 2.0 (the core). scripts/sbom/create-sbom.py reads the versions from the build directory: CMake packages (<name>_DIR in CMakeCache.txt), FetchContent (_deps/<name>-src with the GIT_TAG of the CMakeLists), else pkg-config. 'option': only when this CMake option is ON. A component that is not found is left out, unless it is 'required'.",
+	"components": [
+		{"name": "libcurl",             "license": "curl",          "purl": "pkg:generic/curl@{version}",            "option": "GARLIC_CORE_WITH_CURL", "sources": [{"pkgconfig": "libcurl"}]},
+		{"name": "OpenSSL",             "license": "Apache-2.0",    "purl": "pkg:generic/openssl@{version}",         "option": "GARLIC_CORE_WITH_CURL", "sources": [{"pkgconfig": "openssl"}]},
+		{"name": "libmicrohttpd",       "license": "LGPL-2.1-or-later", "purl": "pkg:generic/libmicrohttpd@{version}", "option": "GARLIC_CORE_WITH_HTTPD", "sources": [{"pkgconfig": "libmicrohttpd"}]},
+		{"name": "SQLite",              "license": "blessing",      "purl": "pkg:generic/sqlite@{version}",          "required": true, "sources": [{"pkgconfig": "sqlite3"}]},
+		{"name": "libxml2",             "license": "MIT",           "purl": "pkg:generic/libxml2@{version}",         "required": true, "sources": [{"pkgconfig": "libxml-2.0"}]},
+		{"name": "nlohmann/json",       "license": "MIT",           "purl": "pkg:github/nlohmann/json@{version}",    "required": true, "sources": [{"fetchcontent": "nlohmann_json", "file": "src/core/CMakeLists.txt"}, {"cmake_package": "nlohmann_json"}, {"pkgconfig": "nlohmann_json"}]},
+		{"name": "miniz",               "license": "MIT",           "purl": "pkg:github/richgel999/miniz@{version}", "required": true, "sources": [{"fetchcontent": "miniz", "file": "src/core/CMakeLists.txt"}, {"cmake_package": "miniz"}, {"pkgconfig": "miniz"}]}
+	]
+}
