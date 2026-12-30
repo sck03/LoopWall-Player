@@ -28,7 +28,9 @@ import android.text.InputType;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.method.LinkMovementMethod;
 import android.text.style.ForegroundColorSpan;
+import android.text.util.Linkify;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.ContextThemeWrapper;
@@ -43,6 +45,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.sagiadinos.garlic.player.NativeCore;
+import com.sagiadinos.garlic.player.R;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -111,8 +114,11 @@ final class Dialogs
     /** Settings, Information, Exit */
     static void menu(Activity activity, Runnable settings, Runnable debug, Runnable exit)
     {
-        new AlertDialog.Builder(scaled(activity), DIALOG_THEME)
-            .setItems(new CharSequence[]{"Settings", "Information", "Exit"}, (dialog, which) -> {
+        Context ui = scaled(activity);
+        new AlertDialog.Builder(ui, DIALOG_THEME)
+            .setTitle(R.string.app_name)
+            .setItems(new CharSequence[]{ui.getString(R.string.menu_settings), ui.getString(R.string.menu_information),
+                                        ui.getString(R.string.menu_exit)}, (dialog, which) -> {
                 if (which == 0)
                     settings.run();
                 else if (which == 1)
@@ -139,36 +145,49 @@ final class Dialogs
         }
         Context      ui     = scaled(activity);
         LinearLayout form   = column(ui);
-        EditText     name   = field(ui, form, "Player name", current.optString("playerName"), false);
-        EditText     index  = field(ui, form, "Content URL", current.optString("indexUri"), false);
+        paragraph(ui, form, R.string.settings_description);
+        EditText     name   = field(ui, form, ui.getString(R.string.settings_player_name), current.optString("playerName"), false);
+        EditText     index  = field(ui, form, ui.getString(R.string.settings_content_url), current.optString("indexUri"), false);
+        index.setHint(R.string.settings_content_hint);
+        paragraph(ui, form, R.string.settings_content_help);
         CheckBox     server = new CheckBox(ui);
-        server.setText("HTTP server");
+        server.setText(R.string.settings_http_server);
         server.setChecked(current.optBoolean("httpdEnabled", true));
         form.addView(server);
-        EditText port  = field(ui, form, "Port", String.valueOf(current.optInt("httpdPort", 8080)), true);
+        paragraph(ui, form, R.string.settings_http_help);
+        EditText port  = field(ui, form, ui.getString(R.string.settings_port), String.valueOf(current.optInt("httpdPort", 8080)), true);
         TextView error = new TextView(ui);
         error.setTextColor(Color.rgb(235, 90, 90));
         error.setVisibility(View.GONE);
         form.addView(error);
+        ScrollView scroll = new ScrollView(ui);
+        scroll.addView(form);
 
         AlertDialog dialog = new AlertDialog.Builder(ui, DIALOG_THEME)
-            .setTitle("Settings")
-            .setView(form)
-            .setPositiveButton("OK", null)
-            .setNegativeButton("Cancel", (d, w) -> {
+            .setTitle(R.string.settings_title)
+            .setView(scroll)
+            .setPositiveButton(R.string.action_save, null)
+            .setNegativeButton(R.string.action_cancel, (d, w) -> {
                 if (cancelled != null)
                     cancelled.run();
             })
             .setCancelable(!required)
             .create();
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            int chosenPort = parsePort(port.getText().toString());
+            if (chosenPort < 1 || chosenPort > 65535)
+            {
+                error.setText(R.string.error_port);
+                error.setVisibility(View.VISIBLE);
+                return;
+            }
             JSONObject next = new JSONObject();
             try
             {
                 next.put("playerName", name.getText().toString().trim());
                 next.put("indexUri", index.getText().toString().trim());
                 next.put("httpdEnabled", server.isChecked());
-                next.put("httpdPort", parsePort(port.getText().toString()));
+                next.put("httpdPort", chosenPort);
             }
             catch (JSONException ignored)
             {
@@ -179,7 +198,7 @@ final class Dialogs
                 dialog.dismiss();
                 return;
             }
-            error.setText(failed);
+            error.setText(settingsError(ui, failed));
             error.setVisibility(View.VISIBLE);
         }));
         dialog.show();
@@ -198,18 +217,29 @@ final class Dialogs
         LinearLayout content = column(ui);
         ScrollView   scroll  = new ScrollView(ui);
         scroll.addView(content);
+        paragraph(ui, content, R.string.information_attribution);
+        paragraph(ui, content, R.string.information_original_author);
+        TextView source = paragraph(ui, content, R.string.information_source_url);
+        source.setAutoLinkMask(Linkify.WEB_URLS);
+        source.setText(R.string.information_source_url);
+        source.setMovementMethod(LinkMovementMethod.getInstance());
+        source.setLinkTextColor(Color.rgb(130, 222, 202));
+        paragraph(ui, content, R.string.information_menu_help);
+        LinearLayout values = new LinearLayout(ui);
+        values.setOrientation(LinearLayout.VERTICAL);
+        content.addView(values);
 
         Handler  timer   = new Handler(Looper.getMainLooper());
         Runnable[] tick  = new Runnable[1];
         int[]    seconds = {0};
         tick[0] = () -> {
-            content.removeAllViews();
+            values.removeAllViews();
             if (launcher != null && seconds[0]++ % 5 == 0)
                 launcher.fetchThermal(); // the answer comes for the next second
             Integer cpu        = launcher != null ? launcher.getTemperatureCpu() : null;
             Boolean throttling = launcher != null ? launcher.getThrottling() : null;
-            for (String[] row : debugRows(core.debugInfo(), playing.get(), cpu, throttling))
-                content.addView(debugRow(ui, row));
+            for (String[] row : debugRows(ui, core.debugInfo(), playing.get(), cpu, throttling))
+                values.addView(debugRow(ui, row));
             timer.postDelayed(tick[0], 1000);
         };
         String version = "";
@@ -222,9 +252,10 @@ final class Dialogs
             // the title without the version
         }
         AlertDialog dialog = new AlertDialog.Builder(ui, DIALOG_THEME)
-            .setTitle(version.isEmpty() ? "Information" : "Information · " + version)
+            .setTitle(version.isEmpty() ? ui.getString(R.string.information_title)
+                                       : ui.getString(R.string.information_title_version, version))
             .setView(scroll)
-            .setPositiveButton("Close", null) // the only button, centered; quitting is in the menu
+            .setPositiveButton(R.string.action_close, null) // the only button, centered; quitting is in the menu
             .create();
         dialog.setOnDismissListener(d -> timer.removeCallbacks(tick[0]));
         tick[0].run();
@@ -236,38 +267,39 @@ final class Dialogs
      * label (empty: continues the one above), value, amount (empty or "42 %  136.0 / 323.0 MiB"); launcher_cpu only
      * where the core has no CPU temperature, launcher_throttling only where it has no throttling (like the system report)
      */
-    static List<String[]> debugRows(String json, List<String> playing, Integer launcher_cpu, Boolean launcher_throttling)
+    static List<String[]> debugRows(Context ui, String json, List<String> playing, Integer launcher_cpu, Boolean launcher_throttling)
     {
         List<String[]> rows = new ArrayList<>();
         try
         {
             JSONObject info = new JSONObject(json);
-            rows.add(row("Playlist", info.optString("title").isEmpty() ? "-" : info.optString("title")));
-            rows.add(row("User agent", info.optString("userAgent")));
-            rows.add(row("Disk (cache)", freeOf(info, "diskFree", "diskTotal")));
-            rows.add(row("System memory", freeOf(info, "memoryFree", "memoryTotal")));
+            rows.add(row(ui.getString(R.string.information_playlist), info.optString("title").isEmpty() ? "-" : info.optString("title")));
+            rows.add(row(ui.getString(R.string.information_user_agent), info.optString("userAgent")));
+            rows.add(row(ui.getString(R.string.information_disk), freeOf(ui, info, "diskFree", "diskTotal")));
+            rows.add(row(ui.getString(R.string.information_system_memory), freeOf(ui, info, "memoryFree", "memoryTotal")));
             long used = info.optLong("memoryUsed");
-            rows.add(row("Player memory", used == 0 ? "-"
-                : bytes(used) + ", max " + bytes(info.optLong("memoryMax")) + " at " + info.optString("memoryMaxTime")));
+            rows.add(row(ui.getString(R.string.information_player_memory), used == 0 ? "-"
+                : ui.getString(R.string.information_memory_peak, bytes(used), bytes(info.optLong("memoryMax")), info.optString("memoryMaxTime"))));
             int threads = info.optInt("threads");
-            rows.add(row("Threads", threads == 0 ? "-" : threads + ", max " + info.optInt("threadsMax")));
+            rows.add(row(ui.getString(R.string.information_threads), threads == 0 ? "-"
+                : ui.getString(R.string.information_thread_peak, threads, info.optInt("threadsMax"))));
             // Android: the player process only, MediaCodec and the WebView renderer run in processes of the system;
             // the system load stays "-", Android 8+ does not let an app read /proc/stat
-            rows.add(row("CPU", "Player " + (info.isNull("cpu") ? "-"
-                : info.optInt("cpu") + " %" + (info.isNull("cpuMax") ? ""
-                    : ", max " + info.optInt("cpuMax") + " % at " + info.optString("cpuMaxTime") + " (5 min)"))
-                + " · System " + (info.isNull("cpuSystem") ? "-" : info.optInt("cpuSystem") + " %")));
+            String playerCpu = info.isNull("cpu") ? "-" : (info.isNull("cpuMax") ? info.optInt("cpu") + " %"
+                : ui.getString(R.string.information_cpu_peak, info.optInt("cpu"), info.optInt("cpuMax"), info.optString("cpuMaxTime")));
+            rows.add(row(ui.getString(R.string.information_cpu), ui.getString(R.string.information_player_system,
+                playerCpu, info.isNull("cpuSystem") ? "-" : info.optInt("cpuSystem") + " %")));
             // a red or green circle after the text, "-" where neither launcher nor Android tell it (core: before 11)
             String cpu = !info.isNull("temperatureCpu") || launcher_cpu == null ? celsius(info, "temperatureCpu")
                                                                                 : launcher_cpu + " °C";
             Boolean throttling = !info.isNull("throttling") ? Boolean.valueOf(info.optBoolean("throttling"))
                                                             : launcher_throttling;
-            String temperatures = "CPU " + cpu + " · RAM " + celsius(info, "temperatureRam")
-                + " · SSD " + celsius(info, "temperatureSsd") + " · Throttling ";
-            rows.add(throttling == null ? row("Temperature", temperatures + "-")
-                : new String[]{"Temperature", temperatures + "●", "", throttling ? "red" : "green"});
-            rows.add(row("Uptime", "Player " + duration(info, "uptimePlayer")
-                + " · System " + duration(info, "uptimeSystem")));
+            String temperatures = ui.getString(R.string.information_temperatures, cpu,
+                                               celsius(info, "temperatureRam"), celsius(info, "temperatureSsd"));
+            rows.add(throttling == null ? row(ui.getString(R.string.information_temperature), temperatures + "-")
+                : new String[]{ui.getString(R.string.information_temperature), temperatures + "●", "", throttling ? "red" : "green"});
+            rows.add(row(ui.getString(R.string.information_uptime), ui.getString(R.string.information_player_system,
+                duration(ui, info, "uptimePlayer"), duration(ui, info, "uptimeSystem"))));
             JSONArray downloads = info.optJSONArray("downloads");
             boolean   first     = true;
             for (int i = 0; downloads != null && i < downloads.length(); ++i)
@@ -277,39 +309,40 @@ final class Dialogs
                 long       total    = d.optLong("total");
                 String amount = total == 0 ? mib(received) + " MiB"
                     : (received * 100 / total) + " %  " + mib(received) + " / " + mib(total) + " MiB";
-                rows.add(new String[]{first ? "Downloading" : "", d.optString("name"), amount});
+                rows.add(new String[]{first ? ui.getString(R.string.information_downloading) : "", d.optString("name"), amount});
                 first = false;
             }
             long waiting = info.optLong("downloadsWaiting");
             if (waiting > 0)
-                rows.add(row(first ? "Downloading" : "", "+" + waiting + " waiting"));
+                rows.add(row(first ? ui.getString(R.string.information_downloading) : "",
+                             ui.getString(R.string.information_download_waiting, waiting)));
             else if (first)
-                rows.add(row("Downloading", "-"));
+                rows.add(row(ui.getString(R.string.information_downloading), "-"));
         }
         catch (JSONException error)
         {
-            rows.add(row("Error", error.getMessage()));
+            rows.add(row(ui.getString(R.string.information_error), error.getMessage()));
         }
         if (playing.isEmpty())
-            rows.add(row("Playing", "-"));
+            rows.add(row(ui.getString(R.string.information_playing), "-"));
         for (int i = 0; i < playing.size(); ++i)
-            rows.add(row(i == 0 ? "Playing" : "", playing.get(i)));
+            rows.add(row(i == 0 ? ui.getString(R.string.information_playing) : "", playing.get(i)));
         return rows;
     }
 
     /// "2d 3h 15m", "3h 15m", "15m"; "-" if the core does not know it
-    private static String duration(JSONObject info, String key)
+    private static String duration(Context ui, JSONObject info, String key)
     {
         if (info.isNull(key) || !info.has(key))
             return "-";
         long   minutes = info.optLong(key) / 60;
         long   days    = minutes / (24 * 60);
         long   hours   = minutes / 60 % 24;
-        String text    = minutes % 60 + "m";
+        String text    = ui.getString(R.string.information_minutes, minutes % 60);
         if (days > 0 || hours > 0)
-            text = hours + "h " + text;
+            text = ui.getString(R.string.information_hours, hours, text);
         if (days > 0)
-            text = days + "d " + text;
+            text = ui.getString(R.string.information_days, days, text);
         return text;
     }
 
@@ -364,17 +397,17 @@ final class Dialogs
         return view;
     }
 
-    private static String freeOf(JSONObject info, String free, String total)
+    private static String freeOf(Context ui, JSONObject info, String free, String total)
     {
         if (info.isNull(free) || info.isNull(total))
             return "-";
-        return bytes(info.optLong(free)) + " free of " + bytes(info.optLong(total));
+        return ui.getString(R.string.information_free_total, bytes(info.optLong(free)), bytes(info.optLong(total)));
     }
 
     /** Like QLocale::formattedDataSize: "1.50 GiB" */
     static String bytes(long value)
     {
-        String[] units = {"bytes", "KiB", "MiB", "GiB", "TiB"};
+        String[] units = {"字节", "KiB", "MiB", "GiB", "TiB"};
         double   size  = value;
         int      unit  = 0;
         while (size >= 1024 && unit < 4)
@@ -382,7 +415,7 @@ final class Dialogs
             size /= 1024;
             ++unit;
         }
-        return unit == 0 ? value + " bytes" : String.format(Locale.ROOT, "%.2f %s", size, units[unit]);
+        return unit == 0 ? value + " 字节" : String.format(Locale.ROOT, "%.2f %s", size, units[unit]);
     }
 
     private static String mib(long value)
@@ -409,6 +442,33 @@ final class Dialogs
         int padding = Math.round(20 * context.getResources().getDisplayMetrics().density);
         layout.setPadding(padding, padding / 2, padding, 0);
         return layout;
+    }
+
+    private static String settingsError(Context ui, String message)
+    {
+        if (message.equals("invalid port"))
+            return ui.getString(R.string.error_port);
+        if (message.equals("invalid settings"))
+            return ui.getString(R.string.error_settings_invalid);
+        if (message.equals("A content-url is necessary"))
+            return ui.getString(R.string.error_content_required);
+        if (message.startsWith("Url scheme is not valid!"))
+            return ui.getString(R.string.error_content_scheme);
+        if (message.startsWith("Relative path to SMIL-Index is not allowed!"))
+            return ui.getString(R.string.error_content_relative);
+        return ui.getString(R.string.error_settings_failed, message);
+    }
+
+    private static TextView paragraph(Context context, ViewGroup parent, int resource)
+    {
+        TextView text = new TextView(context);
+        text.setText(resource);
+        text.setTextColor(Color.rgb(190, 196, 201));
+        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        int gap = Math.round(8 * context.getResources().getDisplayMetrics().density);
+        text.setPadding(0, gap, 0, gap);
+        parent.addView(text);
+        return text;
     }
 
     private static EditText field(Context context, ViewGroup form, String label, String value, boolean number)

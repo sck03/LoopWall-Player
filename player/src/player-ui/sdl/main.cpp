@@ -45,18 +45,19 @@
 
 namespace
 {
-    constexpr const char *usage = R"(Usage: garlic-player [options] [SMIL_INDEX]
+    constexpr const char *usage = R"(LoopWall Player · 基于 Garlic Player 2.x · AGPLv3
+用法：garlic-player [选项] [SMIL_INDEX]
 
-  SMIL_INDEX                    URI or path of the SMIL index; empty: the one in the settings
+  SMIL_INDEX                    SMIL 入口地址或路径；留空时使用已保存的内容地址
 
-  -c, --config <config>         path to a config.xml, applied at every start (e.g. by a launcher)
-  -m, --windows-mode <mode>     fullscreen, bigscreen (over all screens) or windowed (default)
-  -z, --windows-size <size>     size in windows mode, e.g. 980x540 (default)
-  -s, --screen-select <screen>  number of the screen to start on (default 0)
-      --supervisor <endpoint>   endpoint of the supervisor (garlic-daemon: Unix socket)
-      --video-quality <quality> auto (default: low on a Raspberry Pi, otherwise normal), low, normal or high
-  -h, --help                    this help
-  -v, --version                 the version
+  -c, --config <config>         config.xml 路径，每次启动时应用（例如由启动器传入）
+  -m, --windows-mode <mode>     fullscreen 全屏、bigscreen 跨屏或 windowed 窗口（默认）
+  -z, --windows-size <size>     窗口尺寸，默认 980x540
+  -s, --screen-select <screen>  启动屏幕编号，默认 0
+      --supervisor <endpoint>   设备守护进程地址（garlic-daemon：Unix socket）
+      --video-quality <quality> auto（默认，树莓派为 low，其余为 normal）、low、normal 或 high
+  -h, --help                    显示帮助
+  -v, --version                 显示版本
 )";
 
     /// The options of the legacy player: "-m windowed", "--windows-mode windowed", "--windows-mode=windowed"
@@ -97,14 +98,14 @@ namespace
                 auto name = names.find(arg);
                 if (name == names.end())
                 {
-                    std::cerr << "unknown option " << arg << "\n";
+                    std::cerr << "未知选项：" << arg << "\n";
                     return std::nullopt;
                 }
                 if (!inline_value)
                 {
                     if (i + 1 >= argc)
                     {
-                        std::cerr << "missing value for " << arg << "\n";
+                        std::cerr << "选项缺少参数：" << arg << "\n";
                         return std::nullopt;
                     }
                     value = argv[++i];
@@ -147,7 +148,7 @@ namespace
         return config;
     }
 
-    /// The font of the menu and the dialogs, copied next to the program at build time
+    /// Base font path; SdlCanvas prefers a bundled or system CJK font after checking its glyphs.
     std::string fontFile()
     {
         const char *base = SDL_GetBasePath();
@@ -174,7 +175,7 @@ int main(int argc, char *argv[])
     }
     if (options->version)
     {
-        std::cout << "garlic-player " << PLAYER_VERSION << "\n";
+        std::cout << "LoopWall Player (Garlic Player 2.x) " << PLAYER_VERSION << "\n";
         return 0;
     }
 
@@ -184,7 +185,7 @@ int main(int argc, char *argv[])
         auto valid = garlic::core::configuration::Configuration::validateIndexUri(options->positional.front());
         if (!valid)
         {
-            std::cerr << valid.error() << "\n";
+            std::cerr << "内容地址无效：" << valid.error() << "\n";
             return 1;
         }
         index_uri = *valid;
@@ -207,7 +208,7 @@ int main(int argc, char *argv[])
     std::string quality = value(*options, "video-quality", "auto");
     if (quality != "auto" && quality != "low" && quality != "normal" && quality != "high")
     {
-        std::cerr << "unknown video quality: " << quality << "\n" << usage;
+        std::cerr << "未知视频质量：" << quality << "\n" << usage;
         return 1;
     }
 #ifdef PLAYER_SDL_WITH_MPV
@@ -223,6 +224,8 @@ int main(int argc, char *argv[])
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) || !TTF_Init())
     {
         std::cerr << "garlic-player cannot start SDL: " << SDL_GetError() << "\n";
+        std::string message = std::string("无法启动播放器显示或文字组件。诊断信息：") + SDL_GetError();
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "LoopWall Player 启动失败", message.c_str(), nullptr);
         return 1;
     }
     std::uint32_t wake_event = SDL_RegisterEvents(1);
@@ -258,6 +261,7 @@ int main(int argc, char *argv[])
             !opened)
         {
             std::cerr << "garlic-player cannot start: " << opened.error() << "\n";
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "LoopWall Player 启动失败", opened.error().c_str(), nullptr);
             TTF_Quit();
             SDL_Quit();
             return 1;
@@ -265,6 +269,8 @@ int main(int argc, char *argv[])
         if (auto started = runtime.start(); !started)
         {
             std::cerr << "garlic-player cannot start: " << started.error() << "\n";
+            std::string message = "无法启动播放引擎。诊断信息：" + started.error();
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "LoopWall Player 启动失败", message.c_str(), nullptr);
             TTF_Quit();
             SDL_Quit();
             return 1;

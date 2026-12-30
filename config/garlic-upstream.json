@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/garlic-signage/garlic-player.git",
+  "branch": "master",
+  "prefix": "player",
+  "syncBranch": "automation/garlic-upstream",
+  "baselineCommit": "755856e2a203fecab9d7a3f4f25f019facd63c98",
+  "lastSyncedCommit": "755856e2a203fecab9d7a3f4f25f019facd63c98",
+  "lastSyncedAt": null
+}

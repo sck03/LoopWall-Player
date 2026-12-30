@@ -61,6 +61,8 @@ namespace player
             virtual void draw(ui::Canvas &canvas) const = 0;
             virtual void pointer(const ui::PointerEvent &event) = 0;
             virtual void input(const ui::KeyboardInput &input) = 0;
+            /// Scrolls the information panel; settings keep their fixed form.
+            virtual void scroll(float /*lines*/) {}
             /// Once a second, e.g. to refresh what it shows
             virtual void tick() {}
             /// Whether it takes typed text (the window starts text input then)
@@ -96,10 +98,10 @@ namespace player
             ui::Rect                       area;
             ui::TextField                  player_name;
             ui::TextField                  index_uri;
-            ui::CheckBox                   httpd_enabled{"active"};
+            ui::CheckBox                   httpd_enabled{"启用"};
             ui::TextField                  httpd_port;
-            ui::TextButton                 ok{"OK"};
-            ui::TextButton                 cancel{"Cancel"};
+            ui::TextButton                 ok{"确定"};
+            ui::TextButton                 cancel{"取消"};
             ui::PointerRouter              router;
             std::string                    error;
 
@@ -120,19 +122,22 @@ namespace player
             void draw(ui::Canvas &canvas) const override;
             void pointer(const ui::PointerEvent &event) override { router.handle(event); check(); }
             void input(const ui::KeyboardInput &input) override;
+            void scroll(float lines) override;
             void tick() override { refresh(); }
 
         private:
             garlic::core::ThreadedRuntime &runtime;
             Playing                        playing;
             ui::Rect                       area;
-            ui::TextButton                 close{"Close"};
+            ui::TextButton                 close{"关闭"};
             ui::PointerRouter              router;
             std::vector<std::pair<std::string, std::string>> rows;
             std::vector<std::string>                         media;
             std::vector<std::pair<std::string, std::string>> loading; // name, "42 %  136.0 / 323.0 MiB"
             std::optional<bool>                              throttling; // the circle after the temperatures
             std::string                                      version;    // of the player, in the title
+            float                                            scroll_offset = 0;
+            float                                            scroll_limit = 0;
 
             void refresh();
             void check();

@@ -55,6 +55,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import com.sagiadinos.garlic.player.NativeCore;
+import com.sagiadinos.garlic.player.R;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -272,7 +273,7 @@ public class GarlicActivity extends Activity implements Media.Reports
         if (error != null)
         {
             Log.e(TAG, "garlic-player cannot start: " + error);
-            showMessage("garlic-player cannot start: " + error);
+            showMessage(getString(R.string.startup_failed, error));
             return;
         }
         if (launcher != null && core.standbyMode().equals("deep")) // before the first blankScreen of drain()
@@ -826,7 +827,7 @@ public class GarlicActivity extends Activity implements Media.Reports
         long done        = downloads.optLong("done");
         long bytes_done  = downloads.optLong("bytesDone");
         long bytes_total = downloads.optLong("bytesTotal");
-        loading_text.setText("Loading " + Math.min(done + 1, total) + " / " + total);
+        loading_text.setText(getString(R.string.loading_progress, Math.min(done + 1, total), total));
         double fraction = bytes_total > 0 ? (double) bytes_done / bytes_total : (double) done / total;
         loading_bar.setProgress((int) Math.round(1000 * Math.min(fraction, 1)));
         loading.setVisibility(View.VISIBLE);

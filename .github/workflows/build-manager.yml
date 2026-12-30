@@ -1,0 +1,101 @@
+name: Build Windows manager
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Portable package (Lite uses the installed WebView2)
+        type: choice
+        options: [Lite, Full, Both]
+        default: Lite
+  push:
+    tags: ['manager-v*']
+  pull_request:
+    paths:
+      - 'windows-manager/**'
+      - 'scripts/build-manager.ps1'
+      - 'config/manager-runtime.json'
+      - '.github/workflows/build-manager.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manager-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: windows-manager/package-lock.json
+      - name: Install x64 MinGW
+        id: msys
+        uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-binutils
+      - name: Select stable GNU Rust toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
+          if ($LASTEXITCODE -ne 0) { throw 'Rust installation failed' }
+          '${{ steps.msys.outputs.msys2-location }}\mingw64\bin' >> $env:GITHUB_PATH
+          'RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu' >> $env:GITHUB_ENV
+      - name: Check release version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          $version = (Get-Content windows-manager/package.json -Raw | ConvertFrom-Json).version
+          if ($env:RELEASE_TAG -cne "manager-v$version") { throw 'Tag must match the manager package version' }
+      - name: Build, test and verify portable archives
+        shell: pwsh
+        env:
+          PACKAGE_MODE: ${{ github.event_name == 'push' && 'Both' || inputs.package || 'Lite' }}
+        run: ./scripts/build-manager.ps1 -Package $env:PACKAGE_MODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-manager-x64
+          path: |
+            windows-manager/release/*.zip
+            windows-manager/release/*.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/manager-v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-manager-x64
+          path: artifacts
+      - name: Publish verified archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            is_draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)
+            [[ $is_draft == true ]] || { echo 'Release is already public; use a new version tag.' >&2; exit 1; }
+          else
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "LoopWall Manager ${RELEASE_TAG#manager-}" --notes 'Windows x64 portable manager. Lite requires an installed Microsoft WebView2 Runtime; Full includes the fixed runtime. Unsigned executable. Source and build instructions are available in this tagged repository.'
+          fi
+          gh release upload "$RELEASE_TAG" artifacts/*.zip artifacts/*.sha256 --clobber
+          gh release edit "$RELEASE_TAG" --draft=false

@@ -5,6 +5,7 @@
 **/gen/
 **/release/
 **/build-cache/
+/build/
 **/validation/
 /windows-manager/docs/reference/
 **/data/

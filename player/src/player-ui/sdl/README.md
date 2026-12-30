@@ -1,4 +1,18 @@
-# sdl
+# LoopWall Player · SDL 桌面界面
+
+这是基于 Garlic Player 2.x 的 LoopWall 分支，保留上游原作者 Nikolaos Sagiadinos / GarlicSignage 的版权与 AGPLv3 许可。源码：<https://github.com/sck03/LoopWall-Player>。界面默认使用简体中文，不跟随操作系统语言；菜单、设置、信息页、加载提示和已知设置错误均已中文化。协议标识、配置/缓存目录、设备 ID 和播放内容保持上游兼容。
+
+信息页显示版本、原作者、源码地址及运行指标；内容较多时可用滚轮、上下键或 PageUp/PageDown 滚动，关闭按钮固定可见。
+
+## 中文字体
+
+SDL_ttf 不会自动调用系统的中文字体回退。程序依次尝试 `LOOPWALL_UI_FONT` 指定的字体、程序 `fonts/` 内的 `NotoSansCJKsc-Regular.otf` / `NotoSansSC-Regular.ttf` / `NotoSansCJK-Regular.ttc`，以及系统中文字体；每个候选先检查中文和标点字形，无法显示中文的 DejaVu 不会被静默接受。
+
+- Windows：从 `%WINDIR%/Fonts` 查找微软雅黑、黑体、宋体或等线；不复制或分发微软字体。
+- Linux：查找 Noto CJK / 文泉驿常见安装路径；Debian/Ubuntu 可安装 `fonts-noto-cjk`，Arch 可安装 `noto-fonts-cjk`。
+- macOS：查找系统苹方、华文黑体或 Arial Unicode。
+
+如果系统没有可用的中文字体，启动时会通过系统原生对话框显示中英文说明并退出，避免显示方框。可安装系统字体，或用 `LOOPWALL_UI_FONT` 指向合法授权的 CJK 字体；随程序分发字体时须同时遵守该字体的许可。本分支没有额外内置大型中文字体。
 
 The desktop frontend of the garlic-player for Linux, Windows and macOS: SDL3 on the core (`PlayerRuntimeApi` in a
 `ThreadedRuntime`). Everything is drawn by one SDL renderer (OpenGL, OpenGL ES on the Raspberry Pi), so images, video
@@ -43,7 +57,7 @@ Windows: `garlic-player.exe` without console window, CEF and `libmpv-2.dll` next
 `garlic-player.app` with the CEF framework, the five CEF helper apps and the dylibs of libmpv in
 `Contents/Frameworks`, the font in `Contents/Resources`.
 
-The font (`../fonts/DejaVuSans.ttf`) is copied to `fonts/` next to the program.
+The upstream Latin font (`../fonts/DejaVuSans.ttf`) is still copied to `fonts/` next to the program; it is not sufficient for the Chinese UI. See the CJK font selection above.
 
 | Dependency                  | Where from                                                           |
 |-----------------------------|----------------------------------------------------------------------|

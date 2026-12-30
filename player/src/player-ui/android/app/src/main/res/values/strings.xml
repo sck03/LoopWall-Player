@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- LoopWall's own UI defaults to Chinese on every system language. Protocol identifiers stay in code. -->
+<resources>
+    <string name="app_name">LoopWall 播放器</string>
+    <string name="menu_settings">播放设置</string>
+    <string name="menu_information">播放器信息</string>
+    <string name="menu_exit">退出播放器</string>
+    <string name="settings_title">LoopWall 播放设置</string>
+    <string name="settings_description">设置 SMIL 播放入口。保存后将重新加载播放内容。</string>
+    <string name="settings_player_name">播放器名称</string>
+    <string name="settings_content_url">SMIL 入口地址</string>
+    <string name="settings_content_hint">https://example.com/index.smil 或 /sdcard/index.smil</string>
+    <string name="settings_content_help">支持 HTTP、HTTPS、file:// 地址或本地绝对路径；离线素材路径由 SMIL 文件指定。</string>
+    <string name="settings_http_server">启用播放器 HTTP 服务</string>
+    <string name="settings_http_help">允许通过局域网访问播放器自带的 HTTP 接口；此端口不是内容服务器的端口。</string>
+    <string name="settings_port">HTTP 服务端口（1–65535）</string>
+    <string name="action_save">保存</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_close">关闭</string>
+    <string name="error_port">请输入 1–65535 之间的 HTTP 服务端口。</string>
+    <string name="error_settings_invalid">播放设置数据格式不正确，请重新打开设置后重试。</string>
+    <string name="error_content_required">请填写 SMIL 入口地址。</string>
+    <string name="error_content_scheme">入口地址格式不正确，请使用 http://、https://、file:// 地址或本地绝对路径。</string>
+    <string name="error_content_relative">不能使用相对路径。请填写网络地址或以 / 开头的本地绝对路径。</string>
+    <string name="error_settings_failed">设置未保存：%1$s</string>
+    <string name="information_title">LoopWall 播放器信息</string>
+    <string name="information_title_version">LoopWall 播放器信息 · %1$s</string>
+    <string name="information_attribution">LoopWall Player · 基于 Garlic Player 2.x · AGPLv3</string>
+    <string name="information_original_author">原作者：Nikolaos Sagiadinos（© 2026）。保留上游版权与许可。</string>
+    <string name="information_source_url" translatable="false">https://github.com/sck03/LoopWall-Player</string>
+    <string name="information_menu_help">打开菜单：长按屏幕 10 秒，或连续快速点按 10 次。</string>
+    <string name="information_playlist">播放列表</string>
+    <string name="information_user_agent">用户代理</string>
+    <string name="information_disk">缓存磁盘</string>
+    <string name="information_system_memory">系统内存</string>
+    <string name="information_player_memory">播放器内存</string>
+    <string name="information_memory_peak">%1$s，峰值 %2$s（%3$s）</string>
+    <string name="information_threads">线程数</string>
+    <string name="information_thread_peak">%1$d，峰值 %2$d</string>
+    <string name="information_cpu">CPU</string>
+    <string name="information_cpu_peak">%1$d%%，峰值 %2$d%%（%3$s，最近 5 分钟）</string>
+    <string name="information_player_system">播放器 %1$s · 系统 %2$s</string>
+    <string name="information_temperatures">CPU %1$s · 内存 %2$s · 存储 %3$s · 降频：</string>
+    <string name="information_temperature">温度与降频</string>
+    <string name="information_uptime">运行时长</string>
+    <string name="information_downloading">正在下载</string>
+    <string name="information_download_waiting">另有 %1$d 项等待下载</string>
+    <string name="information_error">读取信息失败</string>
+    <string name="information_playing">正在播放</string>
+    <string name="information_minutes">%1$d 分钟</string>
+    <string name="information_hours">%1$d 小时 %2$s</string>
+    <string name="information_days">%1$d 天 %2$s</string>
+    <string name="information_free_total">%1$s 可用 / 共 %2$s</string>
+    <string name="loading_progress">正在加载 %1$d / %2$d</string>
+    <string name="startup_failed">LoopWall 播放器无法启动：%1$s</string>
+</resources>

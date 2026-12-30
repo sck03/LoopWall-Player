@@ -18,10 +18,12 @@
 #include "sdl_canvas.hpp"
 
 #include <SDL3/SDL_error.h>
+#include <SDL3/SDL_stdinc.h>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <string_view>
 #include <vector>
 
 namespace player::ui
@@ -29,19 +31,70 @@ namespace player::ui
     namespace
     {
         constexpr std::string_view ellipsis = "…";
+
+        // SDL_ttf does not automatically use the operating system's font fallback. Pick a font that actually
+        // covers Chinese before creating any text; DejaVuSans alone would silently render the UI as boxes.
+        TTF_Font *openChineseFont(const std::string &base_font)
+        {
+            std::vector<std::string> candidates;
+            if (const char *override_font = SDL_getenv("LOOPWALL_UI_FONT"); override_font != nullptr && *override_font)
+                candidates.emplace_back(override_font);
+
+            auto slash = base_font.find_last_of("/\\");
+            std::string directory = slash == std::string::npos ? "" : base_font.substr(0, slash + 1);
+            for (const char *name : {"NotoSansCJKsc-Regular.otf", "NotoSansSC-Regular.ttf", "NotoSansCJK-Regular.ttc"})
+                candidates.emplace_back(directory + name);
+
+#if defined(_WIN32)
+            const char *windows = SDL_getenv("WINDIR");
+            std::string fonts = std::string(windows != nullptr && *windows ? windows : "C:/Windows") + "/Fonts/";
+            for (const char *name : {"msyh.ttc", "msyh.ttf", "simhei.ttf", "simsun.ttc", "Deng.ttf"})
+                candidates.emplace_back(fonts + name);
+#elif defined(__APPLE__)
+            candidates.emplace_back("/System/Library/Fonts/PingFang.ttc");
+            candidates.emplace_back("/System/Library/Fonts/STHeiti Light.ttc");
+            candidates.emplace_back("/Library/Fonts/Arial Unicode.ttf");
+#else
+            for (const char *path : {"/usr/share/fonts/opentype/noto/NotoSansCJKsc-Regular.otf",
+                                     "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                                     "/usr/share/fonts/truetype/noto/NotoSansSC-Regular.ttf",
+                                     "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+                                     "/usr/share/fonts/noto-cjk/NotoSansCJKsc-Regular.otf",
+                                     "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+                                     "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+                                     "/usr/share/fonts/wenquanyi/wqy-microhei/wqy-microhei.ttc",
+                                     "/usr/share/fonts/wenquanyi/wqy-zenhei/wqy-zenhei.ttc"})
+                candidates.emplace_back(path);
+#endif
+            candidates.push_back(base_font); // an integrator may have supplied a CJK-capable replacement
+            constexpr std::u32string_view required = U"中文播放器设置信息确认取消关闭加载源代码，。：…·";
+            for (const std::string &candidate : candidates)
+            {
+                TTF_Font *font = TTF_OpenFont(candidate.c_str(), SdlCanvas::font_points);
+                if (font == nullptr)
+                    continue;
+                if (std::ranges::all_of(required, [font](char32_t glyph) { return TTF_FontHasGlyph(font, glyph); }))
+                    return font;
+                TTF_CloseFont(font);
+            }
+            return nullptr;
+        }
     }
 
     std::expected<std::unique_ptr<SdlCanvas>, std::string> SdlCanvas::open(SDL_Renderer &renderer,
                                                                           const std::string &font_file)
     {
-        TTF_Font *font = TTF_OpenFont(font_file.c_str(), font_points);
+        TTF_Font *font = openChineseFont(font_file);
         if (font == nullptr)
-            return std::unexpected("cannot open font " + font_file + ": " + SDL_GetError());
+            return std::unexpected("未找到可显示中文的界面字体。Windows 请启用微软雅黑或黑体；Linux 请安装 "
+                                   "fonts-noto-cjk；macOS 请启用苹方。也可将合法授权的 NotoSansCJKsc-Regular.otf "
+                                   "放入程序的 fonts 目录，或用 LOOPWALL_UI_FONT 指定字体文件。\n"
+                                   "No Chinese-capable UI font found. Install a CJK font or set LOOPWALL_UI_FONT.");
         TTF_TextEngine *engine = TTF_CreateRendererTextEngine(&renderer);
         if (engine == nullptr)
         {
             TTF_CloseFont(font);
-            return std::unexpected(std::string("cannot create text engine: ") + SDL_GetError());
+            return std::unexpected(std::string("无法创建文字渲染引擎：") + SDL_GetError());
         }
         return std::unique_ptr<SdlCanvas>(new SdlCanvas(renderer, engine, font));
     }

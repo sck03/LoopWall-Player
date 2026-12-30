@@ -47,7 +47,7 @@ namespace player
         /// Like QLocale::formattedDataSize: "1.5 GiB"
         std::string bytes(std::uint64_t value)
         {
-            const char *units[] = {"bytes", "KiB", "MiB", "GiB", "TiB"};
+            const char *units[] = {"字节", "KiB", "MiB", "GiB", "TiB"};
             double      size    = static_cast<double>(value);
             int         unit    = 0;
             while (size >= 1024 && unit < 4)
@@ -57,7 +57,7 @@ namespace player
             }
             char text[32];
             if (unit == 0)
-                std::snprintf(text, sizeof(text), "%llu bytes", static_cast<unsigned long long>(value));
+                std::snprintf(text, sizeof(text), "%llu 字节", static_cast<unsigned long long>(value));
             else
                 std::snprintf(text, sizeof(text), "%.2f %s", size, units[unit]);
             return text;
@@ -71,11 +71,11 @@ namespace player
             long long minutes = value->count() / 60;
             long long days    = minutes / (24 * 60);
             long long hours   = minutes / 60 % 24;
-            std::string text  = std::to_string(minutes % 60) + "m";
+            std::string text  = std::to_string(minutes % 60) + "分钟";
             if (days > 0 || hours > 0)
-                text = std::to_string(hours) + "h " + text;
+                text = std::to_string(hours) + "小时 " + text;
             if (days > 0)
-                text = std::to_string(days) + "d " + text;
+                text = std::to_string(days) + "天 " + text;
             return text;
         }
 
@@ -90,7 +90,20 @@ namespace player
         {
             if (!free || !total)
                 return "-";
-            return bytes(*free) + " free of " + bytes(*total);
+            return "可用 " + bytes(*free) + " / 共 " + bytes(*total);
+        }
+
+        std::string settingsError(const std::string &detail)
+        {
+            if (detail == "A content-url is necessary")
+                return "请填写内容地址。";
+            if (detail.starts_with("Url scheme is not valid!"))
+                return "内容地址格式无效，请使用 https://、http:// 或 file:// 地址。";
+            if (detail.starts_with("Relative path to SMIL-Index is not allowed!"))
+                return "请使用 SMIL 的绝对路径或完整的 http://、https://、file:// 地址。";
+            if (detail == "invalid port")
+                return "端口无效，请输入 1–65535 之间的数字。";
+            return "无法保存设置，请检查端口是否占用及配置文件权限。诊断信息：" + detail;
         }
     }
 
@@ -121,7 +134,7 @@ namespace player
 
     SettingsDialog::SettingsDialog(garlic::core::ThreadedRuntime &r) : runtime(r)
     {
-        index_uri.setPlaceholder("e.g. https://indexes.smil-control.com");
+        index_uri.setPlaceholder("例如：https://example.com/index.smil");
         httpd_port.setDigitsOnly(true);
         ok.setHighlighted(true);
         for (ui::Widget *widget : std::initializer_list<ui::Widget *>{&player_name, &index_uri, &httpd_enabled,
@@ -173,14 +186,14 @@ namespace player
 
     void SettingsDialog::draw(ui::Canvas &canvas) const
     {
-        drawPanel(canvas, area, "garlic-player settings");
+        drawPanel(canvas, area, "LoopWall Player 设置");
         float y = area.y + margin + row_height;
         if (!error.empty())
         {
             canvas.textElided({area.x + margin, y}, error, ui::look::error, area.width - 2 * margin);
             y += row_height;
         }
-        for (const char *label : {"Player name", "Content URL", "HTTP server", "Port"})
+        for (const char *label : {"播放器名称", "内容地址", "HTTP 服务", "端口"})
         {
             canvas.text({area.x + margin, y + (row_height - canvas.textHeight()) / 2}, label, ui::look::text);
             y += row_height;
@@ -256,7 +269,7 @@ namespace player
             runtime, [next](PlayerRuntimeApi &api) { return api.changePlayerSettings(next); });
         if (!changed)
         {
-            error = changed.error();
+            error = settingsError(changed.error());
             return;
         }
         state = Result::Accepted;
@@ -274,30 +287,33 @@ namespace player
     void DebugDialog::refresh()
     {
         DebugInfo info = ask<DebugInfo>(runtime, [](PlayerRuntimeApi &api) { return api.debugInfo(); });
+        version        = info.version;
         rows           = {
-            {"Playlist", info.index_title.empty() ? "-" : info.index_title},
-            {"User agent", info.user_agent},
-            {"Disk (cache)", freeOf(info.disk_free, info.disk_total)},
-            {"System memory", freeOf(info.memory_free, info.memory_total)},
-            {"Player memory", info.memory_used == 0 ? "-"
-                                                    : bytes(info.memory_used) + ", max " + bytes(info.memory_max) +
-                                                          " at " + info.memory_max_time},
-            {"Threads", info.threads == 0 ? "-"
-                                          : std::to_string(info.threads) + ", max " + std::to_string(info.threads_max)},
-            {"CPU", "Player " +
+            {"播放器版本", version.empty() ? "-" : version},
+            {"上游原作者", "Nikolaos Sagiadinos / GarlicSignage"},
+            {"项目源码", "https://github.com/sck03/LoopWall-Player"},
+            {"播放列表", info.index_title.empty() ? "-" : info.index_title},
+            {"用户代理", info.user_agent},
+            {"缓存磁盘", freeOf(info.disk_free, info.disk_total)},
+            {"系统内存", freeOf(info.memory_free, info.memory_total)},
+            {"播放器内存", info.memory_used == 0 ? "-"
+                                                    : bytes(info.memory_used) + "，峰值 " + bytes(info.memory_max) +
+                                                          "，时间 " + info.memory_max_time},
+            {"线程数", info.threads == 0 ? "-"
+                                          : std::to_string(info.threads) + "，峰值 " + std::to_string(info.threads_max)},
+            {"CPU", "播放器 " +
                         (!info.cpu ? std::string("-")
                                    : std::to_string(*info.cpu) + " %" +
-                                         (info.cpu_max ? ", max " + std::to_string(*info.cpu_max) + " % at " +
-                                                             info.cpu_max_time + " (5 min)"
+                                         (info.cpu_max ? "，峰值 " + std::to_string(*info.cpu_max) + " %，时间 " +
+                                                             info.cpu_max_time + "（5 分钟）"
                                                        : "")) +
-                        " · System " + (info.cpu_system ? std::to_string(*info.cpu_system) + " %" : "-")},
-            {"Temperature", "CPU " + celsius(info.temperature_cpu) + " · RAM " + celsius(info.temperature_ram) +
-                                " · SSD " + celsius(info.temperature_ssd) + " · Throttling" +
+                        " · 系统 " + (info.cpu_system ? std::to_string(*info.cpu_system) + " %" : "-")},
+            {"温度", "CPU " + celsius(info.temperature_cpu) + " · RAM " + celsius(info.temperature_ram) +
+                                " · SSD " + celsius(info.temperature_ssd) + " · 降频" +
                                 (info.throttling ? "" : " -")},
-            {"Uptime", "Player " + duration(info.uptime_player) + " · System " + duration(info.uptime_system)},
+            {"运行时间", "播放器 " + duration(info.uptime_player) + " · 系统 " + duration(info.uptime_system)},
         };
         throttling = info.throttling;
-        version    = info.version;
         // the running downloads: the name left (cut), "42 %  136.0 / 323.0 MiB" right; then how many wait
         auto mib = [](std::uint64_t value)
         {
@@ -313,7 +329,7 @@ namespace player
                                      : std::to_string(download.received * 100 / download.total) + " %  " +
                                            mib(download.received) + " / " + mib(download.total) + " MiB");
         if (info.downloads_waiting > 0)
-            loading.emplace_back("+" + std::to_string(info.downloads_waiting) + " waiting", "");
+            loading.emplace_back("另有 " + std::to_string(info.downloads_waiting) + " 项等待下载", "");
         media = playing ? playing() : std::vector<std::string>();
     }
 
@@ -324,32 +340,44 @@ namespace player
         area        = panel(window, 760, margin * 3 + row_height * (2 + lines * 0.75F));
         float bottom = area.y + area.height - margin - row_height;
         close.setBounds({area.x + (area.width - button_width) / 2, bottom, button_width, row_height}); // centered
+        float content_height = lines * row_height * 0.75F;
+        float visible_height = std::max(0.0F, bottom - (area.y + margin + row_height) - 8.0F);
+        scroll_limit         = std::max(0.0F, content_height - visible_height);
+        scroll_offset        = std::clamp(scroll_offset, 0.0F, scroll_limit);
+    }
+
+    void DebugDialog::scroll(float lines)
+    {
+        scroll_offset = std::clamp(scroll_offset + lines * row_height * 0.75F, 0.0F, scroll_limit);
     }
 
     void DebugDialog::draw(ui::Canvas &canvas) const
     {
-        drawPanel(canvas, area, version.empty() ? "Information" : "Information · " + version);
+        drawPanel(canvas, area, "LoopWall Player · 基于 Garlic Player 2.x · AGPLv3");
         float line  = row_height * 0.75F;
-        float y     = area.y + margin + row_height;
+        float top   = area.y + margin + row_height;
+        float bottom = area.y + area.height - margin - row_height - 8.0F;
+        canvas.setClip(ui::Rect{area.x + margin, top, area.width - 2 * margin, std::max(0.0F, bottom - top)});
+        float y     = top - scroll_offset;
         float x     = area.x + margin + label_width;
         float width = area.width - 2 * margin - label_width;
         for (const auto &[label, value] : rows)
         {
             canvas.text({area.x + margin, y}, label, ui::look::text_dim);
             canvas.textElided({x, y}, value, ui::look::text, width);
-            if (label == "Temperature" && throttling) // a red or green circle after the text
+            if (label == "温度" && throttling) // a red or green circle after the text
             {
                 // centered on the letters, not on the line: the text sits at the top of the line, and its height
                 // holds the descenders below the letters
                 float     size   = canvas.textHeight() * 0.5F;
                 float     left   = x + std::min(canvas.textWidth(value) + size * 0.5F, width - size);
-                float     top    = y + canvas.textHeight() * 0.45F - size / 2;
+                float     circle_top = y + canvas.textHeight() * 0.45F - size / 2;
                 ui::Color color  = *throttling ? ui::look::error : ui::look::check;
-                canvas.fillRoundedRect({left, top, size, size}, size / 2, color, color);
+                canvas.fillRoundedRect({left, circle_top, size, size}, size / 2, color, color);
             }
             y += line;
         }
-        canvas.text({area.x + margin, y}, "Downloading", ui::look::text_dim);
+        canvas.text({area.x + margin, y}, "正在下载", ui::look::text_dim);
         if (loading.empty())
         {
             canvas.text({x, y}, "-", ui::look::text);
@@ -362,7 +390,7 @@ namespace player
             canvas.text({x + width - right, y}, amount, ui::look::text);
             y += line;
         }
-        canvas.text({area.x + margin, y}, "Playing", ui::look::text_dim);
+        canvas.text({area.x + margin, y}, "正在播放", ui::look::text_dim);
         if (media.empty())
             canvas.text({x, y}, "-", ui::look::text);
         for (const std::string &each : media)
@@ -370,6 +398,10 @@ namespace player
             canvas.textElided({x, y}, each, ui::look::text, width);
             y += line;
         }
+        canvas.setClip(std::nullopt);
+        if (scroll_limit > 0)
+            canvas.textElided({area.x + margin, bottom + 18.0F}, "滚轮或方向键滚动", ui::look::text_dim,
+                              std::max(0.0F, (area.width - button_width) / 2 - 2 * margin));
         close.draw(canvas);
     }
 

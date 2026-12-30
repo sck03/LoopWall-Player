@@ -9,6 +9,14 @@ plugins {
 def playerVersion = file('../../VERSION').readLines().first().trim()
 def stamped       = playerVersion =~ /^v?\d+\.\d+\.\d+(-[0-9A-Za-z]+)?\.(\d+)$/
 def build         = stamped.matches() ? stamped.group(2).toInteger() : 1 // 1: a local build without the CD
+if (build < 1 || build > 2079999999)
+    throw new GradleException('Player build number must be between 1 and 2079999999')
+def requestedAbi = providers.gradleProperty('playerAbi').orNull
+if (requestedAbi != null && !(requestedAbi in ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86']))
+    throw new GradleException("Unsupported playerAbi: $requestedAbi")
+def releaseKeystore = System.getenv('ANDROID_KEYSTORE_PATH')
+if (releaseKeystore && ['ANDROID_KEYSTORE_PASSWORD', 'ANDROID_KEY_ALIAS', 'ANDROID_KEY_PASSWORD'].any { !System.getenv(it) })
+    throw new GradleException('All ANDROID_* signing variables are required with ANDROID_KEYSTORE_PATH')
 gradle.taskGraph.whenReady { graph ->
     if (!stamped.matches() && graph.allTasks.any { it.name.toLowerCase().contains('release') })
         throw new GradleException("VERSION '$playerVersion' has no build number (v2.0.0.997, v2.0.0-dev.996): " +
@@ -26,11 +34,26 @@ android {
         targetSdk 29     // like the earlier players
         versionCode 20000000 + build
         versionName playerVersion
+        if (requestedAbi != null) {
+            ndk { abiFilters requestedAbi }
+        }
+    }
+
+    signingConfigs {
+        if (releaseKeystore) {
+            loopwallRelease {
+                storeFile file(releaseKeystore)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
+            if (releaseKeystore) signingConfig signingConfigs.loopwallRelease
         }
     }
 

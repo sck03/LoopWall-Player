@@ -73,8 +73,8 @@ namespace player
 
     PlayerWindow::PlayerWindow(ThreadedRuntime &r, std::uint32_t wake) : runtime(r), wake_event(wake)
     {
-        menu.setItems({{menu_settings, "Settings", "Ctrl+S"}, {menu_debug, "Information", "Ctrl+D"},
-                       {menu_exit, "Exit", "Ctrl+Q"}});
+        menu.setItems({{menu_settings, "设置", "Ctrl+S"}, {menu_debug, "信息与关于", "Ctrl+D"},
+                       {menu_exit, "退出", "Ctrl+Q"}});
     }
 
     PlayerWindow::~PlayerWindow()
@@ -101,14 +101,14 @@ namespace player
     {
         windowed_width  = width;
         windowed_height = height;
-        window = SDL_CreateWindow("garlic-player", width, height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+        window = SDL_CreateWindow("LoopWall Player", width, height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
         if (window == nullptr)
-            return std::unexpected(std::string("cannot open the window: ") + SDL_GetError());
+            return std::unexpected(std::string("无法创建播放器窗口：") + SDL_GetError());
         // OpenGL (OpenGL ES on the Raspberry Pi): libmpv renders in a context that shares textures with this one
         SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengl,opengles2");
         renderer = SDL_CreateRenderer(window, nullptr);
         if (renderer == nullptr)
-            return std::unexpected(std::string("cannot create the renderer: ") + SDL_GetError());
+            return std::unexpected(std::string("无法创建渲染器：") + SDL_GetError());
         SDL_SetRenderVSync(renderer, 1);
         auto opened = ui::SdlCanvas::open(*renderer, font_file);
         if (!opened)
@@ -232,7 +232,16 @@ namespace player
                 if (event.motion.which != SDL_TOUCH_MOUSEID)
                     forwardMouse(event, event.motion.x, event.motion.y);
                 break;
-            case SDL_EVENT_MOUSE_WHEEL: forwardMouse(event, event.wheel.mouse_x, event.wheel.mouse_y); break;
+            case SDL_EVENT_MOUSE_WHEEL:
+                if (dialog)
+                {
+                    float direction = event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? 1.0F : -1.0F;
+                    dialog->scroll(event.wheel.y * direction * 3.0F);
+                    dirty = true;
+                }
+                else
+                    forwardMouse(event, event.wheel.mouse_x, event.wheel.mouse_y);
+                break;
             case SDL_EVENT_FINGER_DOWN:
             case SDL_EVENT_FINGER_UP:
             case SDL_EVENT_FINGER_MOTION:
@@ -273,6 +282,10 @@ namespace player
                 case SDLK_KP_ENTER: dialog->input(EditKey::Enter); break;
                 case SDLK_ESCAPE: dialog->input(EditKey::Escape); break;
                 case SDLK_TAB: dialog->input(shift ? EditKey::BackTab : EditKey::Tab); break;
+                case SDLK_UP: dialog->scroll(-1); break;
+                case SDLK_DOWN: dialog->scroll(1); break;
+                case SDLK_PAGEUP: dialog->scroll(-5); break;
+                case SDLK_PAGEDOWN: dialog->scroll(5); break;
                 case SDLK_LEFT:
                     ctrl ? pick(EditKey::WordLeft, EditKey::SelectWordLeft) : pick(EditKey::Left, EditKey::SelectLeft);
                     break;
@@ -1284,7 +1297,7 @@ namespace player
             return;
         canvas->setScale(uiScale());
         ui::Rect    window = windowPoints();
-        std::string label  = "Loading " + std::to_string(std::min(downloads.done + 1, downloads.total)) + " / " +
+        std::string label  = "正在加载 " + std::to_string(std::min(downloads.done + 1, downloads.total)) + " / " +
                             std::to_string(downloads.total);
         float width = std::min(400.0F, window.width - 40.0F);
         float x     = window.x + (window.width - width) / 2;

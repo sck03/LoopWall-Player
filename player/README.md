@@ -1,4 +1,10 @@
-# garlic-player - SMIL Player for Digital Signage
+# LoopWall Player（基于 Garlic Player 2.x）
+
+本目录由 LoopWall 项目独立维护，来源为 [garlic-signage/garlic-player](https://github.com/garlic-signage/garlic-player) 的 `755856e2a203fecab9d7a3f4f25f019facd63c98`。**修改日期：2026-12-30**，增加 Android 与 SDL 桌面界面的默认中文、LoopWall 品牌、源码说明，以及独立构建和上游同步入口。保留原作者 Nikolaos Sagiadinos / SmilControl 的版权与 [AGPLv3](LICENSE) 声明。
+
+本项目源码：[sck03/LoopWall-Player](https://github.com/sck03/LoopWall-Player)。详见 [LoopWall 修改说明](LOOPWALL.md)、[构建与发布](../docs/BUILD-RELEASE.md)及[上游同步](../docs/UPSTREAM-SYNC.md)。下方保留上游说明，其中测试结果与官方二进制链接属于上游，不代表本修改版已完成相同验收。
+
+## 上游说明：garlic-player - SMIL Player for Digital Signage
 
 [![CI](https://github.com/garlic-signage/garlic-player/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/garlic-signage/garlic-player/actions/workflows/ci.yml)
 ![coverage](https://raw.githubusercontent.com/garlic-signage/garlic-player/badges/coverage.svg)

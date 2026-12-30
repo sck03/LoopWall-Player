@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original LoopWall tile-and-loop mark; the upstream icons remain available in the source tree. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#14383F"
+        android:pathData="M24,4H84C95.05,4 104,12.95 104,24V84C104,95.05 95.05,104 84,104H24C12.95,104 4,95.05 4,84V24C4,12.95 12.95,4 24,4Z" />
+    <path android:fillColor="#82DECA" android:pathData="M24,24H49V49H24Z M59,24H84V49H59Z M24,59H49V84H24Z" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#F1FFF9"
+        android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M63,62C71,56 85,61 85,72C85,83 72,88 64,81C58,76 59,67 65,63" />
+</vector>

@@ -1,8 +1,8 @@
 # Garlic Player 2.x 上游源码与许可核查
 
-查询日期：**2026-12-30**。本次仅通过 GitHub API、官方原始文件及官网下载页只读核查，没有下载或克隆整份 Garlic 源码，没有实施播放器 fork，也没有向上游写入内容。
+查询与修改日期：**2026-12-30**。先通过 GitHub API、官方原始文件及官网下载页核查，随后按用户要求将下述固定提交通过 Git subtree 引入本仓库 `player/`，开始以 LoopWall 品牌维护中文修改版。没有向官方仓库写入内容。
 
-**可以修改 Garlic Player 2.x、改为自己的产品名称并自行维护和收费分发，但基于其代码的衍生播放器须继续遵守 AGPLv3，不能仅改名后将上游代码变成闭源私有代码。** 目前这个 Rust + Tauri 管理器是独立实现，通过 SMIL 文件和 ADB 与播放器互通；发布管理器源码与创建 Garlic 播放器 fork 是两项独立工作，仓库取名 `LoopWall-Player` 本身不会生成一个新播放器。
+**可以修改 Garlic Player 2.x、改为自己的产品名称并自行维护和收费分发，但基于其代码的衍生播放器须继续遵守 AGPLv3。** 本仓库现包含独立的 Rust + Tauri 管理器与 AGPL 衍生播放器两部分；管理器通过 SMIL 和 ADB 与播放器互通。中文化范围、修改与构建边界见 [LoopWall 修改说明](../player/LOOPWALL.md)。
 
 ## 2.x 源码在哪里
 
@@ -66,4 +66,4 @@ AGPL 是版权许可，不能把代码许可当作对 Garlic 名称、Logo 或�
 - **CEF / Chromium**：当前上游 [CMake 第 258–264 行](https://github.com/garlic-signage/garlic-player/blob/755856e2a203fecab9d7a3f4f25f019facd63c98/src/player-ui/sdl/CMakeLists.txt#L258-L264) 指定 CEF `156.0.30+g6028375+chromium-156.0.8078.96`。[CEF 许可证](https://github.com/chromiumembedded/cef/blob/master/LICENSE.txt) 要求源码保留版权与条款，二进制在文档/随附材料中重现，未经许可不得用 Google/CEF/贡献者名称背书。实际 CEF 包的 Chromium 第三方声明和许可也应一起核对，不能只附 CEF 这一份文本。
 - **核心依赖、字体与平台库**：[`src/core/vcpkg.json`](https://github.com/garlic-signage/garlic-player/blob/755856e2a203fecab9d7a3f4f25f019facd63c98/src/core/vcpkg.json) 列有 curl/OpenSSL、SQLite、libmicrohttpd、nlohmann-json、libxml2、miniz；另有 DejaVu 字体、Android/NDK 及前端组件。应以实际锁定与随包内容生成许可清单，记录来源、版本、修改、源码获取方式和相应声明。
 
-本记录核实了上游代码位置、许可证条款与构建依赖入口，没有审计一个新播放器成品中的所有文件。未来 fork 的二进制发布应单独完成对应源码、构建说明和随包第三方许可的核对；当前 Rust + Tauri 管理器继续按它自身实际使用的依赖和源码归属维护许可清单。
+本记录核实了上游代码位置、许可证条款与构建依赖入口，播放器源码现已纳入本项目并增加中文界面。二进制发布仍应按实际产物核对对应源码、构建说明和第三方许可；不能把静态检查或上游测试记录当作本项目 APK、桌面播放器或目标硬件验收。自动同步规则见 [UPSTREAM-SYNC.md](UPSTREAM-SYNC.md)，构建入口见 [BUILD-RELEASE.md](BUILD-RELEASE.md)。管理器继续按自身实际依赖与源码归属维护许可清单。

@@ -1,5 +1,67 @@
 # android
 
+## LoopWall Player 中文分支
+
+本分支将应用显示名、菜单、设置、加载提示与播放器信息默认显示为中文，使用 LoopWall 图标。
+默认中文直接位于 `app/src/main/res/values/strings.xml`，英文系统也会显示中文，不需要切换系统语言。
+信息页保留原作者 Nikolaos Sagiadinos、Garlic Player 2.x 和 AGPLv3 归属，并提供本分支的
+[完整源码地址](https://github.com/sck03/LoopWall-Player)。系统权限对话框、系统 WebView 与播放的网页内容由 Android/内容提供方控制。
+
+长按播放画面 10 秒，或连续快速点按 10 次，可打开中文菜单。设置中的“SMIL 入口地址”支持网络地址与本地绝对路径；
+离线图片、视频、网页资源的位置由 SMIL 文档指定。“HTTP 服务端口”属于播放器自带接口，不是内容服务器的端口。
+
+兼容性标识沿用上游：`com.sagiadinos.garlic.player`、`GarlicActivity`、JNI 方法/库名、配置和缓存路径、
+Launcher 包名、广播 action、provider authority 及协议字段均保持不变。品牌修改不提供上游签名密钥；
+APK 能否覆盖已安装版本仍取决于签名一致性与递增的 versionCode。
+
+本分支补齐了导入基线缺少的 `build-native.sh`，并增加独立产品入口
+[`scripts/build-player-android.sh`](../../../../scripts/build-player-android.sh) 和独立工作流
+[`build-player.yml`](../../../../.github/workflows/build-player.yml)。优先提供 `arm64-v8a` 和 `armeabi-v7a` 两种 APK；
+与管理工具分开构建、下载与发布。仅完成脚本、Java 语法或资源检查不代表 APK 已完成构建或真机验证。
+
+### 构建 LoopWall Android 产品
+
+当前固定的构建组合为 JDK 17（CI: Temurin `17.0.21.1+2`）、Android SDK 34 / Build Tools `34.0.0`、
+NDK r27d `27.3.13750724`、CMake `3.31.6`、Ninja `1.11.1.4`、Gradle `8.13`、AGP `8.6.0`。
+NDK 27 自带的 libc++ 完整支持此核心需要的 `std::format`，避免 NDK 26 的实验库链接。
+vcpkg 源码和 port baseline 固定为 `080c143a31f5a773e45ab6c161dace7804d4e939`；先检出该提交并运行其 bootstrap 脚本。
+Linux 构建主机还需要 autoconf、automake、libtool、pkg-config、nasm、bison、flex、gperf、gettext。
+
+在仓库根目录运行（Linux/macOS Bash，或具备上述工具的 Windows Git Bash）：
+
+```bash
+export ANDROID_HOME=/absolute/path/to/Android/Sdk
+export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724"
+export VCPKG_ROOT=/absolute/path/to/pinned/vcpkg
+bash scripts/build-player-android.sh --abi arm64-v8a --version 2.0.0-loopwall.100
+bash scripts/build-player-android.sh --abi armeabi-v7a --version 2.0.0-loopwall.100
+```
+
+脚本检查环境、构建 C++ 核心/JNI、校验 ELF 架构和动态依赖、打包 APK 并验证签名。
+Gradle 仅打包指定 ABI，不会把以前暂存的其他架构混进产物。版本文件在构建结束（包括失败）时恢复。
+默认原生中间目录是 `build/player-android`，产物位于 `dist/player-android`，包含 APK、AGPL 许可、
+对应源码位置和 SHA256。脚本不连接、安装、卸载或重启任何设备。
+
+默认是**可安装的 debug 签名 APK**。CI 每次产生的临时 debug 密钥可能不同，无法保证跨构建覆盖安装；
+与官方签名不同，也不能直接覆盖官方 APK。不要为更新而直接删除现场应用数据。
+正式长期使用应配置自有密钥，并持续增加版本末尾的数字（Android versionCode = 20000000 + 数字）。
+本地使用 `--release` 时必须同时设置 `ANDROID_KEYSTORE_PATH`、`ANDROID_KEYSTORE_PASSWORD`、
+`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`，脚本拒绝产生未签名 release 包。
+私钥只存放在本机或 GitHub 加密 secrets，不能提交到源码仓库。
+
+### GitHub 下载与发布
+
+在仓库 Actions 选择 **Build Android player** → **Run workflow**，完成后分别下载
+`LoopWall-Player-Android-arm64-v8a` 和 `LoopWall-Player-Android-armeabi-v7a` artifacts。
+手动勾选 `publish`，或推送例如 `player-v2.0.0-loopwall.100` 的专属标签，会发布独立的 GitHub 预发布，
+附带两种 APK、许可、校验信息和构建提交的完整对应源码归档。`main` 下播放器相关改动也会构建，但不会自动发布。
+
+若需正式签名，在仓库配置 `ANDROID_KEYSTORE_BASE64`（keystore 的 base64），以及上述另外三个
+密码/别名 secrets；工作流将自动改为 release 构建。未设置 keystore 时明确产生 debug 包。
+Android 和 Windows 管理端的工作流与标签各自独立。构建产物仍需在目标硬件验证媒体、系统 WebView 和 Launcher 配合。
+
+下方保留上游技术说明，其中原始测试记录描述上游作者的环境，并非本分支新增的真机验收记录。
+
 The Android frontend of the garlic-player: Java on the core (`PlayerRuntimeApi` in a `ThreadedRuntime`), like the sdl
 and the JS player. Video and audio with `android.media.MediaPlayer` (the player of the system, as in the Qt player), web
 pages with the WebView of the system, images with `BitmapFactory`; all are views of one hierarchy, so they stack by
@@ -30,7 +92,7 @@ reliable order among each other. Android 7.1.1 (API 25) or newer.
 ## Build
 
 ```
-export ANDROID_NDK_HOME=…/Sdk/ndk/26.1.10909125 VCPKG_ROOT=… JAVA_HOME=/usr/lib/jvm/java-17-openjdk
+export ANDROID_NDK_HOME=…/Sdk/ndk/27.3.13750724 VCPKG_ROOT=… JAVA_HOME=/usr/lib/jvm/java-17-openjdk
 ./build-native.sh x86_64          # or x86, arm64-v8a, armeabi-v7a; Release by default
 ./gradlew assembleDebug           # app/build/outputs/apk/debug/app-debug.apk
 ```

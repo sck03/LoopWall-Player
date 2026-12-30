@@ -76,6 +76,8 @@ set_target_properties(sdl PROPERTIES OUTPUT_NAME garlic-player CXX_EXTENSIONS OF
 target_compile_features(sdl PRIVATE cxx_std_23)
 if(NOT MSVC)
     target_compile_options(sdl PRIVATE -Wall -Wextra -Wpedantic)
+else()
+    target_compile_options(sdl PRIVATE /utf-8)
 endif()
 target_include_directories(sdl PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 include(${CMAKE_CURRENT_SOURCE_DIR}/../player_version.cmake)
@@ -102,7 +104,7 @@ if(APPLE)
     set_source_files_properties(${_garlic_icon} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     set_target_properties(sdl PROPERTIES
         MACOSX_BUNDLE ON
-        MACOSX_BUNDLE_BUNDLE_NAME garlic-player
+        MACOSX_BUNDLE_BUNDLE_NAME "LoopWall Player"
         MACOSX_BUNDLE_ICON_FILE garlic-player.icns
         MACOSX_BUNDLE_GUI_IDENTIFIER com.garlic-signage.garlic-player
         BUILD_RPATH "@executable_path/../Frameworks" # libmpv and its libraries
