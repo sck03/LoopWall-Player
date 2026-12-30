@@ -57,6 +57,7 @@ Gradle 仅打包指定 ABI，不会把以前暂存的其他架构混进产物。
 `LoopWall-Player-Android-arm64-v8a` 和 `LoopWall-Player-Android-armeabi-v7a` artifacts。
 手动勾选 `publish`，或推送例如 `player-v2.0.0-loopwall.100` 的专属标签，会发布独立的 GitHub 预发布，
 附带两种 APK、许可、校验信息和构建提交的完整对应源码归档。`main` 下播放器相关改动也会构建，但不会自动发布。
+发布先创建草稿，完整上传后再公开；重跑只能覆盖草稿中的产物，已公开版本必须使用新的播放器版本标签。
 
 若需正式签名，在仓库配置 `ANDROID_KEYSTORE_BASE64`（keystore 的 base64），以及上述另外三个
 密码/别名 secrets；工作流将自动改为 release 构建。未设置 keystore 时明确产生 debug 包。

@@ -179,7 +179,10 @@ jobs:
           本产物尚需目标设备验证；Android 系统 WebView、视频编解码和厂商 Launcher 行为受设备固件影响。
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release upload "$tag" dist/player-android/* --clobber --repo "$GITHUB_REPOSITORY"
+            is_draft=$(gh release view "$tag" --json isDraft --jq .isDraft --repo "$GITHUB_REPOSITORY")
+            [[ $is_draft == true ]] || { printf 'Release is already public; use a new player version tag.\n' >&2; exit 1; }
           else
-            gh release create "$tag" dist/player-android/* --target "$GITHUB_SHA" --prerelease --title "LoopWall Player Android $tag" --notes-file "$notes" --repo "$GITHUB_REPOSITORY"
+            gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "LoopWall Player Android $tag" --notes-file "$notes" --repo "$GITHUB_REPOSITORY"
           fi
+          gh release upload "$tag" dist/player-android/* --clobber --repo "$GITHUB_REPOSITORY"
+          gh release edit "$tag" --draft=false --repo "$GITHUB_REPOSITORY"
