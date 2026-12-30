@@ -5,6 +5,7 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 
 import com.sagiadinos.garlic.launcher.BuildConfig;
+import com.sagiadinos.garlic.launcher.R;
 
 
 public class VersionInformation
@@ -20,7 +21,7 @@ public class VersionInformation
     {
         String debug = "";
         if (BuildConfig.DEBUG)
-            debug = "debug";
+            debug = ctx.getString(R.string.version_debug_suffix);
 
         return determineVersion(DeviceOwner.LAUNCHER_PACKAGE_NAME) + debug;
     }
@@ -40,7 +41,7 @@ public class VersionInformation
         }
         catch (PackageManager.NameNotFoundException e)
         {
-            version = "not found";
+            version = ctx.getString(R.string.version_not_installed);
         }
 
         return version;

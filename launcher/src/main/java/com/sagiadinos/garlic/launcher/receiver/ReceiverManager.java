@@ -20,6 +20,9 @@
 package com.sagiadinos.garlic.launcher.receiver;
 
 import android.content.IntentFilter;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.os.Build;
 import com.sagiadinos.garlic.launcher.MainActivity;
 
 public class ReceiverManager
@@ -36,19 +39,28 @@ public class ReceiverManager
     public void registerAllReceiver()
     {
         MyPlayerNotInForegroundReceiver =  new InForegroundReceiver();
-        MyMainActivity.registerReceiver(
+        MyPlayerNotInForegroundReceiver.setMyActivity(MyMainActivity);
+        registerInternalReceiver(
                 MyPlayerNotInForegroundReceiver,
                 createIntentFilter("InForegroundReceiver")
         );
-        MyPlayerNotInForegroundReceiver.setMyActivity(MyMainActivity);
 
         MyPlayerClosedReceiver =  new PlayerClosedReceiver();
-        MyMainActivity.registerReceiver(
+        MyPlayerClosedReceiver.setMyActivity(MyMainActivity);
+        registerInternalReceiver(
                 MyPlayerClosedReceiver,
                 createIntentFilter("PlayerClosedReceiver")
         );
-        MyPlayerClosedReceiver.setMyActivity(MyMainActivity);
 
+    }
+
+    private void registerInternalReceiver(BroadcastReceiver receiver, IntentFilter filter)
+    {
+        String permission = "com.sagiadinos.garlic.launcher.permission.CONTROL";
+        if (Build.VERSION.SDK_INT >= 33)
+            MyMainActivity.registerReceiver(receiver, filter, permission, null, Context.RECEIVER_NOT_EXPORTED);
+        else
+            MyMainActivity.registerReceiver(receiver, filter, permission, null);
     }
 
     public void unregisterAllReceiver()

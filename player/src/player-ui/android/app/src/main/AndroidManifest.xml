@@ -16,6 +16,7 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="com.sagiadinos.garlic.launcher.permission.CONTROL" />
 
     <!-- Android 11+: the launcher packages must be visible to find them and to query the SettingsProvider -->
     <queries>

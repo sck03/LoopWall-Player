@@ -1,8 +1,15 @@
-# Garlic Player 上游同步
+# Player 与 Launcher 上游同步
 
 播放器源码在 `player/`，以 Git subtree 引入官方 [garlic-signage/garlic-player](https://github.com/garlic-signage/garlic-player) 的 `master`。LoopWall 的品牌、中文界面及其他修改继续作为本仓库提交维护；同步采用三方合并，有冲突时交由维护者处理。
 
-当前自动同步只覆盖播放器，不包含官方 Garlic Launcher。更新通过 PR 审查后，可分别运行现有 Android 与 Windows 管理器构建入口；播放器更新通常不要求重编独立管理器，但若 SMIL、配置或设备接口发生变化，仍须调整兼容层并验证。C++/JNI、Android 工具链或依赖升级可能需要人工修复，自动合并不代表自动通过目标硬件播放验收。Launcher 的独立模块及配对签名方案见 [Launcher 设计](LAUNCHER.md)。
+Launcher 源码在 `launcher/`，同样通过 subtree 引入官方 [garlic-signage/garlic-launcher](https://github.com/garlic-signage/garlic-launcher) 的 `master`，基线为 `5ef4f7f3974950cf80e1eab7e59ea97f0b6e9c0c`。两模块复用同步实现，各自配置、临时分支、PR 和日志，不能互相修改来源或前缀。更新审查后分别运行构建；接口改变时重新验证 Provider 契约、同签名配对与目标设备。C++/JNI、Java、工具链或固件差异可能需要人工修复。管理器通常无需随播放端重编；SMIL 或设备协议变更时须检查兼容层。
+
+| 组件 | 配置 | 工作流 / UTC 时间 | 临时分支 |
+| --- | --- | --- | --- |
+| Player | `config/garlic-upstream.json` | `sync-garlic-upstream.yml` / 02:17 | `automation/garlic-upstream` |
+| Launcher | `config/launcher-upstream.json` | `sync-launcher-upstream.yml` / 02:47 | `automation/launcher-upstream` |
+
+两个 workflow 都调用 `scripts/sync-garlic-upstream.sh`，Launcher 设置 `SYNC_COMPONENT=launcher`，Player 默认 `player`。`scripts/upstream-config.py` 白名单校验来源 URL、`master`、子树前缀和分支，fixture 验证模块隔离。下文以 Player 为例，Launcher 使用上表对应值。
 
 ## 自动运行
 
@@ -10,7 +17,7 @@
 
 首次启用时，在仓库 **Settings → Actions → General → Workflow permissions** 允许 Actions 创建 Pull Request：勾选 **Allow GitHub Actions to create and approve pull requests**。组织策略也必须允许。工作流显式只申请 `contents: write`、`pull-requests: write`，使用内置 `GITHUB_TOKEN`，无需添加 PAT 或其他秘密。若仓库/组织策略禁止建 PR，步骤会明确失败，已经推送的分支保留，可从该分支手动建立 PR；修正设置后也可重跑。
 
-在 **Settings → General → Pull Requests** 启用 **Automatically delete head branches**。仓库平时只保留 `main`；`automation/garlic-upstream` 仅在有待审上游同步 PR 时临时存在，PR 合并后删除。工作流不会自动把上游代码合入 `main`。
+在 **Settings → General → Pull Requests** 启用 **Automatically delete head branches**。仓库平时只保留 `main`；两个 `automation/*-upstream` 分支仅在有待审同步 PR 时临时存在，合并后删除。工作流不会自动把上游代码合入 `main`。
 
 运行顺序：
 
@@ -51,7 +58,9 @@
 
 ```bash
 bash -n scripts/sync-garlic-upstream.sh
+python3 -B -m unittest discover -s scripts/tests -p 'test_upstream_config.py' -v
 python3 -m json.tool config/garlic-upstream.json > /dev/null
+python3 -m json.tool config/launcher-upstream.json > /dev/null
 ```
 
 实际执行同步脚本会推送分支并创建/修改 PR，只应在干净的独立克隆中执行。需要 Bash、Git（含 subtree）、Python 3 与已认证的 GitHub CLI，并设置 `GITHUB_REPOSITORY=owner/repository`、`BASE_BRANCH=main` 和合适的 `GH_TOKEN`；本地已有同名同步分支时脚本拒绝运行，以保留本地工作。CI 通过内置 token 认证即可。源码与许可边界见 [上游源码与许可核查](UPSTREAM-GARLIC.md)。

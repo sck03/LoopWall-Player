@@ -8,6 +8,7 @@ import android.os.Looper;
 import android.widget.TextView;
 
 import com.sagiadinos.garlic.launcher.configuration.MainConfiguration;
+import com.sagiadinos.garlic.launcher.R;
 
 import org.jetbrains.annotations.NotNull;
 
@@ -73,10 +74,8 @@ public class InfoLine extends ConnectivityManager.NetworkCallback
     public void displayAppInformation() {
         // calculate in background
         new Thread(() -> {
-            final String value = "Model: " + android.os.Build.MODEL + " \n Launcher: " +
-                    MyVersionInformation.forLauncher() +
-                    " | Player: " + MyVersionInformation.forPlayer() +
-                    " | UUID: " + MyMainConfiguration.getUUID();
+            final String value = MyActivity.getString(R.string.device_info_format, android.os.Build.MODEL,
+                    MyVersionInformation.forLauncher(), MyVersionInformation.forPlayer(), MyMainConfiguration.getUUID());
 
             // UI-Update in main thread
             MyActivity.runOnUiThread(() -> tvAppVersion.setText(value));
@@ -89,7 +88,7 @@ public class InfoLine extends ConnectivityManager.NetworkCallback
         // calculate in background
         new Thread(() -> {
             MyDiscSpace.refresh();
-            final String value = "Free: " + MyDiscSpace.getFreePercent() + " %";
+            final String value = MyActivity.getString(R.string.free_space_format, MyDiscSpace.getFreePercent());
 
             // UI-Update in main thread
             MyActivity.runOnUiThread(() -> tvFreeDiscSpace.setText(value));
@@ -102,7 +101,7 @@ public class InfoLine extends ConnectivityManager.NetworkCallback
         if (ip.isEmpty())
             return;
 
-        final String value =" | IP: " + ip;
+        final String value = MyActivity.getString(R.string.ip_format, ip);
 
         MyActivity.runOnUiThread(new Runnable()
         {

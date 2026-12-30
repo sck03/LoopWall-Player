@@ -29,7 +29,6 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.ArrayAdapter;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.NumberPicker;
@@ -44,11 +43,7 @@ import com.sagiadinos.garlic.launcher.configuration.MainConfiguration;
 import com.sagiadinos.garlic.launcher.helper.ShellExecute;
 import com.sagiadinos.garlic.launcher.services.HUD;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
 public class ActivityConfigAdmin extends Activity implements NumberPicker.OnValueChangeListener
 {
@@ -79,14 +74,14 @@ public class ActivityConfigAdmin extends Activity implements NumberPicker.OnValu
         tvInformation            = findViewById(R.id.textViewInformation);
         editContentUrl           = findViewById(R.id.editContentUrl);
         editPlayerStartDelay     = findViewById(R.id.editPlayerStartDelay);
-        List<String> items = new ArrayList<>();
-        for (MainConfiguration.STANDBY_MODE mode : MainConfiguration.STANDBY_MODE.values())
-        {
-            items.add(mode.toString());
-        }
         MyAppPermissions         = new AppPermissions(this, MyMainConfiguration, new ShellExecute(Runtime.getRuntime()));
         editContentUrl.setText(MyMainConfiguration.getSmilIndex());
         player_delay             = MyMainConfiguration.getPlayerStartDelay();
+        if (savedInstanceState != null)
+        {
+            player_delay = savedInstanceState.getInt("loopwall.player_delay", player_delay);
+            is_password_changed = savedInstanceState.getBoolean("loopwall.password_changed", false);
+        }
 
         String str = String.format(getString(R.string.start_delay_text), String.valueOf(player_delay));
         editPlayerStartDelay.setText(str);
@@ -98,6 +93,14 @@ public class ActivityConfigAdmin extends Activity implements NumberPicker.OnValu
 
         prepareOptionsVisibility();
    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState)
+    {
+        outState.putInt("loopwall.player_delay", player_delay);
+        outState.putBoolean("loopwall.password_changed", is_password_changed);
+        super.onSaveInstanceState(outState);
+    }
 
     public void saveAndClose(View view)
     {
@@ -145,10 +148,10 @@ public class ActivityConfigAdmin extends Activity implements NumberPicker.OnValu
     }
 
     @Override
-    public void onValueChange(NumberPicker numberPicker, int i, int i1)
+    public void onValueChange(NumberPicker numberPicker, int oldValue, int newValue)
     {
-        player_delay = i;
-        String str = String.format(getString(R.string.start_delay_text), String.valueOf(i));
+        player_delay = newValue;
+        String str = String.format(getString(R.string.start_delay_text), String.valueOf(newValue));
         editPlayerStartDelay.setText(str);
     }
 
@@ -158,7 +161,7 @@ public class ActivityConfigAdmin extends Activity implements NumberPicker.OnValu
     {
         NumberPickerDialog newFragment = new NumberPickerDialog();
         newFragment.setValueChangeListener(this);
-        newFragment.show(getFragmentManager(), "Select a start delay.");
+        newFragment.show(getFragmentManager(), "loopwall.start_delay");
     }
 
 
@@ -233,7 +236,8 @@ public class ActivityConfigAdmin extends Activity implements NumberPicker.OnValu
     {
         String password = editServicePassword.getText().toString();
 
-        if (cbActiveServicePassword.isChecked() && is_password_changed && password.isEmpty())
+        if (cbActiveServicePassword.isChecked() &&
+                (is_password_changed || !MyMainConfiguration.hasActiveServicePassword()) && password.isEmpty())
         {
             throw new GarlicLauncherException(getString(R.string.missing_password));
         }

@@ -28,12 +28,16 @@ import android.util.Log;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.concurrent.ExecutorService;
+import java.util.Collections;
+import java.util.Map;
+import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 /**
- * garlic-launcher 1.x: commands as broadcasts, device information from its ContentProvider. The broadcasts give no
- * answer. The names of actions and extras must stay as they are.
+ * Garlic Launcher commands and deliberate exit use its signature-checked SettingsProvider. Calls are ordered off the
+ * UI thread, and accepted/rejected/error results are logged. An old or untrusted provider is reported; there is no
+ * fallback to unauthenticated command or lifecycle broadcasts. Package, provider and extra names remain compatible.
  *
  * The player keeps its own settings; the launcher keeps a copy of name and content URL for a new player (after a new
  * installation or deleted app data), see GarlicActivity.takeLauncherDefaults(). Brightness, name and content URL go to
@@ -41,8 +45,8 @@ import java.util.concurrent.Executors;
  * call("apply_config") of the SettingsProvider; the launcher applies only the props the XML has. Only what differs
  * from the launcher. The master volume the player sets itself. A launcher without apply_config: only logged.
  *
- * Unlike the legacy player the broadcasts name the package of the launcher: its CommandReceiver and
- * InstallAppReceiver are declared in its manifest, and Android 8+ does not deliver implicit broadcasts to them.
+ * APK installation retains its separate package-scoped InstallAppReceiver protocol, protected in both directions by
+ * the launcher's CONTROL signature permission. It is never a provider fallback.
  *
  * Temperature and throttling from the keys temperature_cpu ("47") and throttling ("true"/"false") of the
  * ContentProvider, when the launcher has them; it can read them as device owner (HardwarePropertiesManager).
@@ -54,10 +58,12 @@ public class GarlicLauncher implements LauncherInterface
     private static final String TAG           = "GarlicLauncher";
     private static final String PROVIDER_NAME = PACKAGE_NAME + ".SettingsProvider";
     private static final String RECEIVER      = PACKAGE_NAME + ".receiver.";
+    private static final String CONTROL_PERMISSION = PACKAGE_NAME + ".permission.CONTROL";
 
     private final Context context;
     private final UpdateApk update_apk;
-    private final ExecutorService provider_calls = Executors.newSingleThreadExecutor(); // in order, not in the UI thread
+    private final Executor provider_calls; // shared serial queue, not in the UI thread
+    private final LauncherProviderClient provider_client;
     private String content_url      = ""; // of the launcher, then the last one sent
     private String player_name      = ""; // the same; launcher 1.x has none
     private Integer brightness;           // the last one sent
@@ -72,7 +78,28 @@ public class GarlicLauncher implements LauncherInterface
 
     public GarlicLauncher(Context c)
     {
+        this(c, null);
+    }
+
+    public GarlicLauncher(Context c, Consumer<String> warning)
+    {
+        this(c, Executors.newSingleThreadExecutor(), warning);
+    }
+
+    GarlicLauncher(Context c, Executor calls, Consumer<String> warning)
+    {
         context    = c;
+        provider_calls = calls;
+        provider_client = new LauncherProviderClient(provider_calls, this::callProvider, result -> {
+            if (result.accepted())
+                Log.i(TAG, result.message());
+            else
+            {
+                Log.w(TAG, result.message());
+                if (warning != null)
+                    warning.accept(result.message());
+            }
+        });
         update_apk = new UpdateApk(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS));
         provider_calls.execute(update_apk::cleanUp); // the copy of the last update
     }
@@ -158,21 +185,19 @@ public class GarlicLauncher implements LauncherInterface
     @Override
     public void setScreenOff()
     {
-        sendCommand(command("screen_off"));
+        provider_client.command("screen_off", null);
     }
 
     @Override
     public void setScreenOn()
     {
-        sendCommand(command("screen_on"));
+        provider_client.command("screen_on", null);
     }
 
     @Override
     public void activateDeepStandBy(String seconds_to_wakeup)
     {
-        Intent intent = command("deep_standby");
-        intent.putExtra("seconds_to_wakeup", seconds_to_wakeup);
-        sendCommand(intent);
+        provider_client.command("deep_standby", Collections.singletonMap("seconds_to_wakeup", seconds_to_wakeup));
     }
 
     @Override
@@ -253,9 +278,7 @@ public class GarlicLauncher implements LauncherInterface
     @Override
     public void rebootOS(String task_id)
     {
-        Intent intent = command("reboot");
-        intent.putExtra("task_id", task_id);
-        sendCommand(intent);
+        provider_client.command("reboot", Collections.singletonMap("task_id", task_id));
     }
 
     /// The launcher gets a copy in /sdcard/Download, see UpdateApk; copied in the thread of the provider calls
@@ -274,16 +297,15 @@ public class GarlicLauncher implements LauncherInterface
             }
             Intent intent = new Intent(RECEIVER + "InstallAppReceiver");
             intent.putExtra("apk_path", path);
-            sendCommand(intent);
+            intent.setPackage(PACKAGE_NAME);
+            context.sendBroadcast(intent, CONTROL_PERMISSION);
         });
     }
 
     @Override
     public void closedCorrectly()
     {
-        Intent intent = new Intent(RECEIVER + "PlayerClosedReceiver");
-        intent.addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
-        sendCommand(intent);
+        provider_client.playerClosed();
     }
 
     @Override
@@ -342,17 +364,19 @@ public class GarlicLauncher implements LauncherInterface
         return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
     }
 
-    private Intent command(String name)
+    /// The provider performs the signature check; only its exact string response is accepted.
+    private String callProvider(String method, String argument, Map<String, String> extras)
     {
-        Intent intent = new Intent(RECEIVER + "CommandReceiver");
-        intent.putExtra("command", name);
-        return intent;
-    }
-
-    private void sendCommand(Intent intent)
-    {
-        intent.setPackage(PACKAGE_NAME);
-        context.sendBroadcast(intent);
+        Bundle data = null;
+        if (extras != null)
+        {
+            data = new Bundle();
+            for (Map.Entry<String, String> extra : extras.entrySet())
+                data.putString(extra.getKey(), extra.getValue());
+        }
+        Bundle answer = context.getContentResolver().call(Uri.parse("content://" + PROVIDER_NAME), method, argument, data);
+        Object result = answer != null ? answer.get("result") : null;
+        return result instanceof String ? (String) result : null;
     }
 
     /// content://com.sagiadinos.garlic.launcher.SettingsProvider/<key>, the first column of the first row

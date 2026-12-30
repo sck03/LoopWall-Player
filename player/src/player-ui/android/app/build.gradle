@@ -51,6 +51,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Paired development builds use one ephemeral key for both APKs.
+            if (releaseKeystore) signingConfig signingConfigs.loopwallRelease
+        }
         release {
             minifyEnabled false
             if (releaseKeystore) signingConfig signingConfigs.loopwallRelease

@@ -6,6 +6,7 @@ import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Binder;
 
 import com.sagiadinos.garlic.launcher.configuration.MainConfiguration;
 import com.sagiadinos.garlic.launcher.configuration.PasswordHasher;
@@ -196,7 +197,33 @@ public class SettingsProviderContractTest
     @Test
     public void unknownCallMethodIsRejected()
     {
+        int callerBefore = Binder.getCallingUid();
         assertThrows(IllegalArgumentException.class, () -> resolver.call(uri(""), "unknown", null, null));
+        assertEquals(callerBefore, Binder.getCallingUid());
+        assertEquals("rejected", resolver.call(uri(""), "command", "unknown", null).getString("result"));
+        assertEquals(callerBefore, Binder.getCallingUid());
+    }
+
+    @Test
+    public void authenticatedCloseUsesPackageLimitedInternalNotification()
+    {
+        Context context = RuntimeEnvironment.getApplication();
+        int before = org.robolectric.Shadows.shadowOf((android.app.Application) context).getBroadcastIntents().size();
+        assertEquals("accepted", resolver.call(uri(""), "player_lifecycle", "closed", null).getString("result"));
+        java.util.List<android.content.Intent> sent = org.robolectric.Shadows.shadowOf((android.app.Application) context).getBroadcastIntents();
+        assertEquals(before + 1, sent.size());
+        assertEquals(context.getPackageName(), sent.get(sent.size() - 1).getPackage());
+        assertEquals("com.sagiadinos.garlic.launcher.receiver.PlayerClosedReceiver", sent.get(sent.size() - 1).getAction());
+    }
+
+    @Test
+    public void unknownLifecycleDoesNotSendNotification()
+    {
+        android.app.Application app = RuntimeEnvironment.getApplication();
+        int before = org.robolectric.Shadows.shadowOf(app).getBroadcastIntents().size();
+        assertEquals("rejected", resolver.call(uri(""), "player_lifecycle", "started", null).getString("result"));
+        assertEquals("rejected", resolver.call(uri(""), "player_lifecycle", null, null).getString("result"));
+        assertEquals(before, org.robolectric.Shadows.shadowOf(app).getBroadcastIntents().size());
     }
 
     private Bundle applyConfig(String xml)

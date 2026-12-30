@@ -6,6 +6,7 @@ import android.app.DialogFragment;
 import android.content.DialogInterface;
 import android.os.Bundle;
 import android.widget.NumberPicker;
+import com.sagiadinos.garlic.launcher.R;
 
 import com.sagiadinos.garlic.launcher.configuration.MainConfiguration;
 import com.sagiadinos.garlic.launcher.configuration.SharedPreferencesModel;
@@ -28,18 +29,22 @@ public class NumberPickerDialog extends DialogFragment
         numberPicker.setMaxValue(300);
 
         AlertDialog.Builder builder = new AlertDialog.Builder(getActivity());
-        builder.setTitle("Choose Value");
-        builder.setMessage("Choose a number :");
-        numberPicker.setValue(MyMainConfiguration.getPlayerStartDelay());
-        builder.setPositiveButton("Store", new DialogInterface.OnClickListener() {
+        builder.setTitle(R.string.choose_delay_title);
+        builder.setMessage(R.string.choose_delay_message);
+        numberPicker.setValue(Math.max(5, Math.min(300, MyMainConfiguration.getPlayerStartDelay())));
+        builder.setPositiveButton(R.string.confirm, new DialogInterface.OnClickListener() {
             @Override
             public void onClick(DialogInterface dialog, int which)
             {
-                valueChangeListener.onValueChange(numberPicker, numberPicker.getValue(), numberPicker.getValue());
+                NumberPicker.OnValueChangeListener listener = valueChangeListener;
+                if (listener == null && getActivity() instanceof NumberPicker.OnValueChangeListener)
+                    listener = (NumberPicker.OnValueChangeListener) getActivity();
+                if (listener != null)
+                    listener.onValueChange(numberPicker, MyMainConfiguration.getPlayerStartDelay(), numberPicker.getValue());
             }
         });
 
-        builder.setNegativeButton("CANCEL", new DialogInterface.OnClickListener() {
+        builder.setNegativeButton(R.string.cancel, new DialogInterface.OnClickListener() {
             @Override
             public void onClick(DialogInterface dialog, int which)
             {
@@ -47,8 +52,7 @@ public class NumberPickerDialog extends DialogFragment
         });
 
         builder.setView(numberPicker);
-        builder.create();
-        return builder.show();
+        return builder.create();
     }
 
     public NumberPicker.OnValueChangeListener getValueChangeListener()

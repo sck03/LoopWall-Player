@@ -131,7 +131,7 @@ public class GarlicActivity extends Activity implements Media.Reports
         setContentView(root);
 
         if (isPackageInstalled(GarlicLauncher.PACKAGE_NAME))
-            launcher = new GarlicLauncher(getApplicationContext());
+            launcher = new GarlicLauncher(getApplicationContext(), this::logLauncherWarning);
         else if (isPackageInstalled(PhilipsLauncher.PACKAGE_NAME))
             launcher = new PhilipsLauncher(getApplicationContext());
         blank_screen.setControl(launcher);
@@ -654,6 +654,15 @@ public class GarlicActivity extends Activity implements Media.Reports
         if (launcher != null)
             launcher.closedCorrectly();
         finishAndRemoveTask();
+    }
+
+    /** Provider callbacks run off the UI thread; serialize with core creation/destruction before logging. */
+    private void logLauncherWarning(String message)
+    {
+        ui.post(() -> {
+            if (core != null)
+                core.logWarning("GarlicLauncher", message);
+        });
     }
 
     /**

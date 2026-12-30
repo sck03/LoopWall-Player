@@ -16,6 +16,8 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.never;
@@ -23,8 +25,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 /**
- * The two receivers for garlic-player are registered at runtime
- * without permission, so every player version can reach them.
+ * Internal lifecycle receivers require the launcher's signature permission.
+ * Cross-app lifecycle notifications enter through the authenticated provider.
  */
 class ReceiverManagerTest
 {
@@ -47,7 +49,8 @@ class ReceiverManagerTest
 
             ArgumentCaptor<BroadcastReceiver> receivers = ArgumentCaptor.forClass(BroadcastReceiver.class);
             ArgumentCaptor<IntentFilter> registered     = ArgumentCaptor.forClass(IntentFilter.class);
-            verify(MainActivityMocked, times(2)).registerReceiver(receivers.capture(), registered.capture());
+            verify(MainActivityMocked, times(2)).registerReceiver(receivers.capture(), registered.capture(),
+                    eq("com.sagiadinos.garlic.launcher.permission.CONTROL"), isNull());
 
             assertEquals(List.of(
                     "com.sagiadinos.garlic.launcher.receiver.InForegroundReceiver",
@@ -78,7 +81,8 @@ class ReceiverManagerTest
             MyTestClass.registerAllReceiver();
 
             ArgumentCaptor<BroadcastReceiver> receivers = ArgumentCaptor.forClass(BroadcastReceiver.class);
-            verify(MainActivityMocked, times(2)).registerReceiver(receivers.capture(), any(IntentFilter.class));
+            verify(MainActivityMocked, times(2)).registerReceiver(receivers.capture(), any(IntentFilter.class),
+                    eq("com.sagiadinos.garlic.launcher.permission.CONTROL"), isNull());
 
             MyTestClass.unregisterAllReceiver();
 

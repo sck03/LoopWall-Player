@@ -32,8 +32,8 @@ import android.content.pm.ResolveInfo;
 import android.net.ConnectivityManager;
 import android.os.Bundle;
 
-import android.os.Environment;
 import android.os.StatFs;
+import android.text.InputType;
 import android.support.annotation.NonNull;
 import android.util.DisplayMetrics;
 import android.util.Log;
@@ -42,18 +42,15 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import com.sagiadinos.garlic.launcher.configuration.SharedPreferencesModel;
-import com.sagiadinos.garlic.launcher.helper.CleanUp;
 import com.sagiadinos.garlic.launcher.helper.DiscSpace;
 import com.sagiadinos.garlic.launcher.helper.InfoLine;
 import com.sagiadinos.garlic.launcher.helper.Installer;
 import com.sagiadinos.garlic.launcher.helper.LauncherCountDownTimer;
 import com.sagiadinos.garlic.launcher.helper.NavigationBar;
 import com.sagiadinos.garlic.launcher.configuration.PasswordHasher;
-import com.sagiadinos.garlic.launcher.helper.PlayerDownloader;
 import com.sagiadinos.garlic.launcher.configuration.MainConfiguration;
 import com.sagiadinos.garlic.launcher.helper.DeviceOwner;
 import com.sagiadinos.garlic.launcher.helper.HomeLauncherManager;
@@ -68,8 +65,6 @@ import com.sagiadinos.garlic.launcher.receiver.ReceiverManager;
 import com.sagiadinos.garlic.launcher.services.HUD;
 import com.sagiadinos.garlic.launcher.services.WatchDogService;
 
-import java.io.File;
-import java.util.Objects;
 
 public class MainActivity extends Activity
 {
@@ -126,14 +121,7 @@ public class MainActivity extends Activity
                 new ComponentName(this, MainActivity.class),
                 new IntentFilter(Intent.ACTION_MAIN)
         );
-        // if not Device Ownder
-        if (!MyDeviceOwner.isDeviceOwner() && MyMainConfiguration.isDeviceRooted())
-        {
-            displayInformationText(getString(R.string.root_found_set_device_owner));
-            if (!MyDeviceOwner.makeDeviceOwner(new ShellExecute(Runtime.getRuntime())))
-                displayInformationText("Device is rooted, but set device owner failed. If you created a Google account, delete it. Otherwise contact support.");
-        }
-
+        // Device Owner provisioning is an explicit administrator deployment step.
         if (!MyDeviceOwner.isDeviceOwner())
         {
             displayInformationText(getString(R.string.no_device_owner));
@@ -145,26 +133,10 @@ public class MainActivity extends Activity
         if (!AppPermissions.hasAllPermissions(this))
             MyAppPermissions.handleAllPermissions();
 
-        // ATTENTION!
-        // Do not insert the rows below in a onStart -method, cause it will slow down an back to app
-        // respectively a restart dramatically! e.g. when you close a player regular
-        // continue only when permissions are granted
-
-// temporary getPackageManager().canRequestPackageInstalls() in AppPermissions.hasAllPermissions() always
-// returns false as we target Minimum API 25. Even in Android >= 8. With minimum API 26 in build.gradle it works as expected
-// Google make a big shit hole of Android
-
-/*       if (AppPermissions.hasAllPermissions(this))
-        {
- */           cleanUp(Environment.getExternalStorageDirectory().getAbsolutePath());
-            cleanUp(Objects.requireNonNull(getExternalFilesDir(null)).getAbsolutePath().replace("garlic.launcher","garlic.player"));
- /*       }
-        else
-        {
-            displayInformationText(getString(R.string.no_basic_permissions));
-            return;
-        }
-*/
+        // Observe this app's storage only. Player owns its resources and cache;
+        // starting the launcher must never remove shared/offline player content.
+        String storagePath = getFilesDir().getAbsolutePath();
+        MyDiscSpace = new DiscSpace(new StatFs(storagePath), storagePath);
         boolean is_player_installed = Installer.isMediaPlayerInstalled(this);
         MyMainConfiguration.togglePlayerInstalled(is_player_installed);
         if (is_player_installed && !Installer.hasPlayerPermissions(this)
@@ -176,7 +148,6 @@ public class MainActivity extends Activity
             );
         */}
 
-        // MyTaskExecutionReport = new TaskExecutionReport(Objects.requireNonNull(getExternalFilesDir("logs")).getAbsolutePath());
         MyKiosk = new KioskManager(MyDeviceOwner,
                 new HomeLauncherManager(this, new Intent(Intent.ACTION_MAIN)),
                 this,
@@ -327,21 +298,6 @@ public class MainActivity extends Activity
     }
 
 
-    private void checkForPlayerDownload()
-    {
-        if (!BuildConfig.DEBUG) {
-            ConnectivityManager connectivityManager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
-            ProgressBar downloadProgressBar = findViewById(R.id.progressDownload);
-            downloadProgressBar.setVisibility(View.VISIBLE);
-            downloadProgressBar.setProgress(0);
-
-            if (connectivityManager != null)
-                connectivityManager.registerDefaultNetworkCallback(new PlayerDownloader(this, downloadProgressBar, tvInformation));
-            else
-                displayInformationText(getString(R.string.no_network));
-        }
-    }
-
     private void checkForInstalledPlayer()
     {
         if (Installer.hasPlayerPermissions(this) && MyMainConfiguration.isPlayerInstalled())
@@ -350,7 +306,8 @@ public class MainActivity extends Activity
             return;
         }
 
-        checkForPlayerDownload();
+        // Never fetch an upstream APK automatically: its signing key differs
+        // from our paired launcher/player release key.
         displayInformationText(getString(R.string.no_garlic));
    }
 
@@ -408,12 +365,15 @@ public class MainActivity extends Activity
         stopPlayerRestart(); // otherwise we start the countdown multiple times when recreate
 
         final AlertDialog.Builder alert = new AlertDialog.Builder(this);
-        alert.setTitle("Service Login");
-        alert.setMessage("Enter your password");
+        alert.setTitle(R.string.service_login_title);
+        alert.setMessage(R.string.service_login_message);
         final EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        input.setTextSize(18);
+        input.setHint(R.string.service_password);
         alert.setView(input);
 
-        alert.setPositiveButton("Ok", (dialog, whichButton) ->
+        alert.setPositiveButton(R.string.confirm, (dialog, whichButton) ->
         {
             String value = input.getText().toString();
             if (value.isEmpty())
@@ -446,10 +406,18 @@ public class MainActivity extends Activity
             }
             else
             {
+                displayInformationText(getString(R.string.password_incorrect));
                 startGarlicPlayerDelayed();
             }
         });
+        alert.setNegativeButton(R.string.cancel, (dialog, which) -> startGarlicPlayerDelayed());
+        alert.setOnCancelListener(dialog -> startGarlicPlayerDelayed());
         alert.show();
+    }
+
+    public void showAbout(View view)
+    {
+        LauncherAboutDialog.show(this);
     }
 
     public void startGarlicPlayer()
@@ -546,7 +514,7 @@ public class MainActivity extends Activity
         Intent intent = getPackageManager().getLaunchIntentForPackage(package_name);
         if (intent == null)
         {
-            displayInformationText(package_name + " do not exist");
+            displayInformationText(getString(R.string.player_missing, package_name));
             return;
         }
         startActivity(intent);
@@ -571,20 +539,6 @@ public class MainActivity extends Activity
         else
         {
             btToggleServiceMode.setVisibility(View.GONE);
-        }
-    }
-
-    private void cleanUp(String path)
-    {
-        File f = new File(path);
-        if (f.exists())
-        {
-            if (MyDiscSpace == null) // because we need it only one time
-            {
-                MyDiscSpace  = new DiscSpace(new StatFs(path), path);
-            }
-            CleanUp MyCleanUp = new CleanUp(path, MyDiscSpace);
-            MyCleanUp.removeAll();
         }
     }
 

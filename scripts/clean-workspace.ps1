@@ -79,6 +79,18 @@ function Remove-CleanupTree([string]$Directory) {
     }
 }
 $plan = [Collections.Generic.List[string]]::new()
+# These are rebuildable Android outputs, never device/shared-storage directories.
+# Keep the current dist products and test source/fixtures.
+foreach ($relative in @('launcher/build', 'launcher/.gradle',
+        'player/src/player-ui/android/.gradle', 'player/src/player-ui/android/build',
+        'player/src/player-ui/android/app/build')) {
+    $candidate = Assert-Child $repositoryRoot (Join-Path $repositoryRoot $relative)
+    Assert-NoReparseAncestors $candidate
+    if (Test-Path -LiteralPath $candidate -PathType Container) {
+        Assert-NoUserData $candidate
+        $plan.Add($candidate)
+    }
+}
 foreach ($managerRoot in $managerRoots) {
     Assert-NoReparseAncestors $managerRoot
     foreach ($relative in @('src-tauri/target', 'build-cache', 'node_modules', 'dist', 'validation')) {

@@ -12,8 +12,11 @@ import android.content.IntentFilter;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.os.Build;
+import android.os.Environment;
 import android.os.Looper;
 import android.os.Process;
+import android.net.ConnectivityManager;
+import com.sagiadinos.garlic.launcher.helper.InfoLine;
 import android.util.DisplayMetrics;
 import android.view.MotionEvent;
 import android.view.View;
@@ -43,9 +46,13 @@ import org.robolectric.shadows.ShadowApplication;
 import org.robolectric.shadows.ShadowEnvironment;
 
 import java.time.Duration;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -119,15 +126,14 @@ public class MainActivityTest
     }
 
     @Test
-    public void rootedDeviceTriesToBecomeDeviceOwner()
+    public void rootedDeviceRequiresExplicitDeviceOwnerProvisioning()
     {
         ShadowRootChecker.setRooted(true);
 
         MainActivity activity = Robolectric.buildActivity(MainActivity.class).setup().get();
 
         assertTrue(MyMainConfiguration.isDeviceRooted());
-        assertEquals(List.of("dpm set-device-owner com.sagiadinos.garlic.launcher/.receiver.AdminReceiver"),
-                ShadowShellExecute.getCommands());
+        assertTrue(ShadowShellExecute.getCommands().isEmpty());
         assertEquals(app.getString(R.string.no_device_owner), text(activity, R.id.tvInformation));
     }
 
@@ -188,6 +194,34 @@ public class MainActivityTest
         assertEquals(app.getString(R.string.no_garlic), text(activity, R.id.tvInformation));
         assertEquals(View.INVISIBLE, activity.findViewById(R.id.btStartPlayer).getVisibility());
         assertFalse(MyMainConfiguration.isPlayerInstalled());
+        ConnectivityManager connectivity = (ConnectivityManager) app.getSystemService(Context.CONNECTIVITY_SERVICE);
+        assertEquals(1, shadowOf(connectivity).getNetworkCallbacks().size());
+        assertTrue(shadowOf(connectivity).getNetworkCallbacks().iterator().next() instanceof InfoLine);
+        assertEquals(View.GONE, activity.findViewById(R.id.progressDownload).getVisibility());
+    }
+
+    @Test
+    public void launcherStartupPreservesSharedOfflinePlayerResources() throws Exception
+    {
+        becomeDeviceOwner();
+        grantAllPermissions();
+        File cache = new File(Environment.getExternalStorageDirectory(), "garlic-player/cache");
+        assertTrue(cache.mkdirs() || cache.isDirectory());
+        String[] resources = {"offline.xml", "garlic-player.apk", "web/index.html", "video.mp4"};
+        byte[] expected = "offline playback resources must survive launcher startup".getBytes(StandardCharsets.UTF_8);
+        for (String resource : resources)
+        {
+            File file = new File(cache, resource);
+            assertTrue(file.getParentFile().mkdirs() || file.getParentFile().isDirectory());
+            Files.write(file.toPath(), expected);
+        }
+
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup();
+        controller.recreate();
+
+        for (String resource : resources)
+            assertArrayEquals(resource, expected, Files.readAllBytes(new File(cache, resource).toPath()));
+        controller.pause().stop().destroy();
     }
 
     @Test
@@ -574,7 +608,7 @@ public class MainActivityTest
 
         activity.startGarlicPlayerInstantly(null);
 
-        assertEquals(PLAYER_PACKAGE + " do not exist", text(activity, R.id.tvInformation));
+        assertEquals(activity.getString(R.string.player_missing, PLAYER_PACKAGE), text(activity, R.id.tvInformation));
     }
 
     @Test

@@ -19,6 +19,13 @@ repositories {
     mavenCentral()
 }
 
+// LoopWall: the two Android products share a controlled signing identity.
+// Never persist CI credentials in this source tree.
+def environmentKeystore = System.getenv('ANDROID_KEYSTORE_PATH')
+if (environmentKeystore && ['ANDROID_KEYSTORE_PASSWORD', 'ANDROID_KEY_ALIAS', 'ANDROID_KEY_PASSWORD'].any { !System.getenv(it) })
+    throw new GradleException('All ANDROID_* signing variables are required with ANDROID_KEYSTORE_PATH')
+def legacySigning = project.rootProject.file('keystore.properties').exists()
+
 android {
     namespace = "com.sagiadinos.garlic.launcher"
     // AGP 8.12 is tested up to compile SDK 36; 37.x would need AGP 9
@@ -27,15 +34,27 @@ android {
     defaultConfig {
         applicationId "com.sagiadinos.garlic.launcher"
         minSdk = 25
+        targetSdk = 29 // Same compatibility baseline as the paired Android player.
         // version: base from gradle.properties, build number from the build server (see there); local builds get 1
-        def buildNumber = (project.findProperty('buildNumber') ?: '1') as int
+        def requestedBuild = (project.findProperty('buildNumber') ?: '1').toString()
+        if (!(requestedBuild ==~ /[0-9]{1,10}/) || requestedBuild.toLong() < 1 || requestedBuild.toLong() > 2100000000)
+            throw new GradleException('Launcher buildNumber must be between 1 and 2100000000')
+        def buildNumber = requestedBuild.toInteger()
         versionCode = buildNumber
         versionName = "v${project.property('launcherVersion')}.${buildNumber}"
     }
     signingConfigs {
         // For singing keystore.properties includes the credentials
         // but is not uploaded in git
-        if (project.rootProject.file('keystore.properties').exists()) {
+        if (environmentKeystore) {
+            loopwallRelease {
+                storeFile = file(environmentKeystore)
+                storePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias = System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword = System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+        if (legacySigning) {
             release {
                 def keystorePropertiesFile = rootProject.file("keystore.properties")
                 def keystoreProperties = new Properties()
@@ -71,7 +90,9 @@ android {
     }
     buildTypes {
         release {
-            if (project.rootProject.file('keystore.properties').exists()) {
+            if (environmentKeystore) {
+                signingConfig = signingConfigs.loopwallRelease
+            } else if (legacySigning) {
                 signingConfig = signingConfigs.release
             }
         }
@@ -79,7 +100,9 @@ android {
             enableUnitTestCoverage = true
             // same key as release: the launcher installs only APKs signed like itself,
             // so a debug launcher must accept the release player
-            if (project.rootProject.file('keystore.properties').exists()) {
+            if (environmentKeystore) {
+                signingConfig = signingConfigs.loopwallRelease
+            } else if (legacySigning) {
                 signingConfig = signingConfigs.release
             }
         }
@@ -90,7 +113,7 @@ android {
         GarlicLauncher {
             dimension = "brandings"
             manifestPlaceholders = [
-                    appIcon: "@drawable/ic_garlic_launcher"
+                    appIcon: "@drawable/ic_loopwall_launcher"
             ]
         }
         DS_DE {

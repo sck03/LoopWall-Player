@@ -5,6 +5,7 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 
 import com.sagiadinos.garlic.launcher.BuildConfig;
+import com.sagiadinos.garlic.launcher.R;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,6 +25,8 @@ class VersionInformationTest
         ContextMocked        = mock(Context.class);
         PackageManagerMocked = mock(PackageManager.class);
         when(ContextMocked.getPackageManager()).thenReturn(PackageManagerMocked);
+        when(ContextMocked.getString(R.string.version_debug_suffix)).thenReturn("（测试版）");
+        when(ContextMocked.getString(R.string.version_not_installed)).thenReturn("未安装");
     }
 
     @Test
@@ -31,7 +34,7 @@ class VersionInformationTest
     {
         mockVersion("com.sagiadinos.garlic.launcher", "v0.1.0.174");
 
-        String expected = "v0.1.0.174" + (BuildConfig.DEBUG ? "debug" : "");
+        String expected = "v0.1.0.174" + (BuildConfig.DEBUG ? "（测试版）" : "");
         assertEquals(expected, new VersionInformation(ContextMocked).forLauncher());
     }
 
@@ -49,7 +52,7 @@ class VersionInformationTest
         when(PackageManagerMocked.getPackageInfo("com.sagiadinos.garlic.player", 0))
                 .thenThrow(mock(PackageManager.NameNotFoundException.class));
 
-        assertEquals("not found", new VersionInformation(ContextMocked).forPlayer());
+        assertEquals("未安装", new VersionInformation(ContextMocked).forPlayer());
     }
 
     private void mockVersion(String package_name, String version_name) throws PackageManager.NameNotFoundException

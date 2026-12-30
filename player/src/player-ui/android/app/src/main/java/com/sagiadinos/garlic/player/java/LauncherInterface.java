@@ -18,7 +18,7 @@
 package com.sagiadinos.garlic.player.java;
 
 /**
- * What stands over the player on Android: the garlic-launcher 1.x or the firmware of a Philips display.
+ * What stands over the player on Android: Garlic Launcher or the firmware of a Philips display.
  * GarlicActivity finds it and calls it; without one it does nothing.
  */
 public interface LauncherInterface

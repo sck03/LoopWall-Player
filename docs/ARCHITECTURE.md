@@ -1,8 +1,8 @@
 # 架构与维护约定
 
-本项目以可独立构建、测试和替换的平台模块组成。`windows-manager/` 是独立 Rust/Tauri 应用；`player/` 是保留来源历史的 C++/Java/SDL 上游子树。两者的共同接口是 SMIL、资源目录与已有设备接口，不共享进程内对象或数据库。
+本项目以可独立构建、测试和替换的平台模块组成。`windows-manager/` 是独立 Rust/Tauri 应用；`player/` 是 C++/Java/SDL 上游子树；`launcher/` 是 Java 原生 Android 上游子树。通过 SMIL、资源目录、ADB 和稳定的 Provider 契约互通，不共享进程内对象或数据库。
 
-Android Launcher 采用独立应用边界，后续优先基于官方工程维护 `launcher/` 与独立 APK，不并入 SMIL 核心。当前尚未引入该模块；配对签名、通信接口、权限及上游维护方案见 [Launcher 设计](LAUNCHER.md)。
+Android Launcher 已采用独立 APK，负责设备运行管理；保留官方子树与技术身份，中文显示层和构建维护位于各自模块。签名配对、通信与设备权限见 [Launcher 说明](LAUNCHER.md)。
 
 ## 模块职责
 
@@ -20,7 +20,10 @@ Android Launcher 采用独立应用边界，后续优先基于官方工程维护
 | `player/src/core/` | SMIL、下载缓存、配置、运行时与协议 | 核心不依赖 Android 或 SDL 界面；技术协议值不做显示层翻译 |
 | `player/src/player-ui/android/` | Android Java/JNI、系统媒体与 WebView | 中文资源放 `res/values/strings.xml`；保留 Launcher/JNI 身份 |
 | `player/src/player-ui/sdl/` | SDL 桌面界面、mpv 视频、CEF 网页 | 中文字体需覆盖实际字形；缺视频/网页依赖的降级包不可作为全功能包 |
-| 根 `scripts/`、`config/`、`.github/` | 构建入口、依赖基线、CI/发布/同步 | 管理器和播放器分开构建，不把本机绝对路径写入脚本 |
+| `launcher/src/main/res/`、Activity 与 dialogs | 中文原生 HOME 与配置界面 | 共享样式、滚动表单、横竖屏；显示文字不改协议 |
+| `launcher/.../SettingsProvider.java`、receiver、helper | 同签名配置与命令、内部通知、设备控制 | 先验证调用身份；内部广播不对普通第三方开放；不自动清理 Player 缓存 |
+| `player/.../LauncherProviderClient.java` | Android Launcher 写操作适配 | 注入 transport/queue/observer，命令与退出有序执行，失败可观察，无不安全广播回退 |
+| 根 `scripts/`、`config/`、`.github/` | 构建入口、依赖基线、CI/发布/同步 | 三个模块独立构建；两个上游各自记录、同步与审查 |
 
 表中管理器 `src/` 与 `src-tauri/` 相对 `windows-manager/`。`App.tsx` 保留工作区状态、工程编辑和用户操作协调，通用 UI、字段对话框、预览与排期表单已提取到 `src/components/`。组件通过 props 与回调交互，不能反向导入 `App.tsx`；纯工程、画布和许可逻辑保留在各自模块。后续新增大型面板应提取为组件与独立状态逻辑，不继续把业务或设备命令堆入视图。
 
@@ -31,6 +34,8 @@ Android Launcher 采用独立应用边界，后续优先基于官方工程维护
 错误提示说明操作、影响与可执行的修复方式；未知底层错误可附原始技术详情。删除、覆盖、播放入口切换保留明确反馈，长任务显示进度。素材预览不等于完整 SMIL 引擎，预览与真实投放状态要在界面上区分。不能仅靠颜色表示状态；按钮保持文字或可访问名称，键盘焦点可见。
 
 Android 和 SDL 的中文化放在各自显示层；不翻译配置键、协议事件名、JNI 符号、包名、路径和第三方版权声明。用户网页与媒体内容不做翻译。新增语言时可扩展资源/显示适配，不修改核心协议。
+
+Launcher 主界面和配置页使用原生系统中文字体、18sp 基本文字、48dp 以上触摸控件与可滚动布局，不锁定方向；密码、数值选择和许可说明分别封装。首次运行不执行 root、设备所有者配置、官方下载或跨包缓存删除。设备控制能力由 Android 权限及固件决定，界面应清楚显示前提与失败原因。
 
 ## 扩展与兼容
 

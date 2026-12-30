@@ -27,3 +27,7 @@ adbkey.pub
 *.pfx
 *.p12
 *.key
+*.jks
+*.keystore
+__pycache__/
+*.py[cod]

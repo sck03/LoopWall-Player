@@ -41,7 +41,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
@@ -144,6 +146,14 @@ class SettingsProviderTest
     }
 
     @Test
+    void untrustedCallerCannotReportPlayerClosed()
+    {
+        doReturn(false).when(MyTestClass).isCallerTrusted();
+        assertThrows(SecurityException.class, () -> MyTestClass.call("player_lifecycle", "closed", null));
+        verify(ContextMocked, never()).sendBroadcast(any(android.content.Intent.class));
+    }
+
+    @Test
     void untrustedCallerDoesNotReachConfigApplier()
     {
         doReturn(false).when(MyTestClass).isCallerTrusted();
@@ -195,7 +205,62 @@ class SettingsProviderTest
     @Test
     void unknownCallMethodThrows()
     {
-        assertThrows(IllegalArgumentException.class, () -> MyTestClass.call("something", "x", null));
+        try (MockedStatic<Binder> binder = mockStatic(Binder.class))
+        {
+            binder.when(Binder::clearCallingIdentity).thenReturn(4711L);
+            assertThrows(IllegalArgumentException.class, () -> MyTestClass.call("something", "x", null));
+            binder.verify(Binder::clearCallingIdentity);
+            binder.verify(() -> Binder.restoreCallingIdentity(4711L));
+        }
+    }
+
+    @Test
+    void untrustedCallsNeverClearCallerIdentity()
+    {
+        doReturn(false).when(MyTestClass).isCallerTrusted();
+        try (MockedStatic<Binder> binder = mockStatic(Binder.class))
+        {
+            for (String method : List.of("command", "apply_config", "player_lifecycle", "unknown"))
+                assertThrows(SecurityException.class, () -> MyTestClass.call(method, "closed", null));
+            binder.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void trustedCallAuthenticatesThenClearsAndRestoresIdentity()
+    {
+        List<String> events = new ArrayList<>();
+        doAnswer(invocation -> { events.add("authenticate"); return true; }).when(MyTestClass).isCallerTrusted();
+        doAnswer(invocation -> { events.add("dispatch"); return true; }).when(MyTestClass).executeCommand("screen_on", null);
+        try (MockedStatic<Binder> binder = mockStatic(Binder.class);
+             MockedConstruction<Bundle> bundles = mockConstruction(Bundle.class))
+        {
+            binder.when(Binder::clearCallingIdentity).thenAnswer(invocation -> { events.add("clear"); return 97531L; });
+            binder.when(() -> Binder.restoreCallingIdentity(97531L)).thenAnswer(invocation -> { events.add("restore"); return null; });
+
+            Bundle result = MyTestClass.call("command", "screen_on", null);
+
+            assertSame(bundles.constructed().get(0), result);
+            verify(result).putString("result", "accepted");
+            assertEquals(List.of("authenticate", "clear", "dispatch", "restore"), events);
+            binder.verify(Binder::clearCallingIdentity);
+            binder.verify(() -> Binder.restoreCallingIdentity(97531L));
+        }
+    }
+
+    @Test
+    void dispatchExceptionRestoresOriginalIdentity()
+    {
+        SecurityException failure = new SecurityException("device owner permission denied");
+        doThrow(failure).when(MyTestClass).executeCommand("reboot", null);
+        try (MockedStatic<Binder> binder = mockStatic(Binder.class))
+        {
+            binder.when(Binder::clearCallingIdentity).thenReturn(86420L);
+            assertSame(failure, assertThrows(SecurityException.class,
+                    () -> MyTestClass.call("command", "reboot", null)));
+            binder.verify(Binder::clearCallingIdentity);
+            binder.verify(() -> Binder.restoreCallingIdentity(86420L));
+        }
     }
 
     @Test

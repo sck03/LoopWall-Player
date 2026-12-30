@@ -1,5 +1,7 @@
 package com.sagiadinos.garlic.launcher.helper;
 
+import com.sagiadinos.garlic.launcher.R;
+
 import android.app.Activity;
 import android.net.Network;
 import android.os.Looper;
@@ -66,7 +68,7 @@ public class InfoLineTest
         MyTestClass.displayAppInformation();
 
         waitForText(tvAppVersion);
-        assertEquals("Model: BT-4K \n Launcher: v1.0 | Player: not found | UUID: the-uuid", tvAppVersion.getText().toString());
+        assertEquals(activity.getString(R.string.device_info_format, "BT-4K", "v1.0", "not found", "the-uuid"), tvAppVersion.getText().toString());
     }
 
     @Test
@@ -78,7 +80,7 @@ public class InfoLineTest
 
         waitForText(tvFreeDiscSpace);
         verify(DiscSpaceMocked, times(1)).refresh();
-        assertEquals("Free: 42 %", tvFreeDiscSpace.getText().toString());
+        assertEquals(activity.getString(R.string.free_space_format, 42), tvFreeDiscSpace.getText().toString());
     }
 
     /**
@@ -100,7 +102,7 @@ public class InfoLineTest
         if (ip == null)
             assertEquals("", tvIP.getText().toString());
         else
-            assertEquals(" | IP: " + ip, tvIP.getText().toString());
+            assertEquals(activity.getString(R.string.ip_format, ip), tvIP.getText().toString());
     }
 
     @Test

@@ -62,7 +62,7 @@ public class ActivityConfigAdminTest
         ActivityConfigAdmin activity = start().get();
 
         assertEquals("https://example.com/index.smil", text(activity, R.id.editContentUrl));
-        assertEquals("< 30s Player start delay", text(activity, R.id.editPlayerStartDelay));
+        assertEquals(activity.getString(R.string.start_delay_text, "30"), text(activity, R.id.editPlayerStartDelay));
         assertTrue(checkBox(activity, R.id.cbRebootAfterInstall).isChecked());
         assertTrue(checkBox(activity, R.id.cbNoPlayerStartDelayAfterBoot).isChecked());
         assertFalse(checkBox(activity, R.id.cbActiveServicePassword).isChecked());
@@ -98,7 +98,7 @@ public class ActivityConfigAdminTest
         ((EditText) activity.findViewById(R.id.editContentUrl)).setText("  https://example.com/new.smil  ");
         checkBox(activity, R.id.cbRebootAfterInstall).setChecked(true);
         checkBox(activity, R.id.cbNoPlayerStartDelayAfterBoot).setChecked(true);
-        activity.onValueChange(null, 42, 0);
+        activity.onValueChange(null, 5, 42);
 
         activity.findViewById(R.id.btSave).performClick();
 
@@ -115,9 +115,9 @@ public class ActivityConfigAdminTest
     {
         ActivityConfigAdmin activity = start().get();
 
-        activity.onValueChange(null, 12, 0);
+        activity.onValueChange(null, 5, 12);
 
-        assertEquals("< 12s Player start delay", text(activity, R.id.editPlayerStartDelay));
+        assertEquals(activity.getString(R.string.start_delay_text, "12"), text(activity, R.id.editPlayerStartDelay));
     }
 
     @Test
@@ -125,7 +125,7 @@ public class ActivityConfigAdminTest
     {
         ActivityConfigAdmin activity = start().get();
 
-        activity.onValueChange(null, 2, 0);
+        activity.onValueChange(null, 5, 2);
         activity.findViewById(R.id.btSave).performClick();
 
         assertEquals(5, MyMainConfiguration.getPlayerStartDelay());
@@ -161,10 +161,39 @@ public class ActivityConfigAdminTest
 
         activity.findViewById(R.id.btSave).performClick();
 
-        assertEquals("There is no password set!", text(activity, R.id.textViewInformation));
+        assertEquals(activity.getString(R.string.missing_password), text(activity, R.id.textViewInformation));
         assertEquals(View.VISIBLE, activity.findViewById(R.id.textViewInformation).getVisibility());
         assertFalse(MyMainConfiguration.hasActiveServicePassword());
         assertFalse(activity.isFinishing());
+    }
+
+    @Test
+    public void enablingPasswordWithoutEnteringTextIsRejected()
+    {
+        ActivityConfigAdmin activity = start().get();
+        checkBox(activity, R.id.cbActiveServicePassword).performClick();
+
+        activity.findViewById(R.id.btSave).performClick();
+
+        assertEquals(activity.getString(R.string.missing_password), text(activity, R.id.textViewInformation));
+        assertFalse(MyMainConfiguration.hasActiveServicePassword());
+        assertFalse(activity.isFinishing());
+    }
+
+    @Test
+    public void unsavedDelaySurvivesRecreationAndIsSaved()
+    {
+        MyMainConfiguration.storePlayerStartDelay(30);
+        ActivityController<ActivityConfigAdmin> controller = start();
+        controller.get().onValueChange(null, 30, 90);
+
+        controller.recreate();
+
+        ActivityConfigAdmin recreated = controller.get();
+        assertEquals(recreated.getString(R.string.start_delay_text, "90"), text(recreated, R.id.editPlayerStartDelay));
+        assertEquals(30, MyMainConfiguration.getPlayerStartDelay());
+        recreated.findViewById(R.id.btSave).performClick();
+        assertEquals(90, MyMainConfiguration.getPlayerStartDelay());
     }
 
     @Test
@@ -213,7 +242,7 @@ public class ActivityConfigAdminTest
         picker.setValue(90);
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
         shadowOf(Looper.getMainLooper()).idle();
-        assertEquals("< 90s Player start delay", text(activity, R.id.editPlayerStartDelay));
+        assertEquals(activity.getString(R.string.start_delay_text, "90"), text(activity, R.id.editPlayerStartDelay));
 
         activity.findViewById(R.id.btSave).performClick();
         assertEquals(90, MyMainConfiguration.getPlayerStartDelay());
@@ -232,7 +261,7 @@ public class ActivityConfigAdminTest
         dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
         shadowOf(Looper.getMainLooper()).idle();
 
-        assertEquals("< 30s Player start delay", text(activity, R.id.editPlayerStartDelay));
+        assertEquals(activity.getString(R.string.start_delay_text, "30"), text(activity, R.id.editPlayerStartDelay));
     }
 
     private ActivityController<ActivityConfigAdmin> start()

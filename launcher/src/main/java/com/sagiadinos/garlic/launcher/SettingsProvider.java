@@ -20,6 +20,7 @@ package com.sagiadinos.garlic.launcher;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
+import android.content.Intent;
 import android.content.UriMatcher;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
@@ -64,6 +65,7 @@ public class SettingsProvider extends ContentProvider
 
     public static final String METHOD_APPLY_CONFIG = "apply_config";
     public static final String METHOD_COMMAND      = "command";
+    public static final String METHOD_PLAYER_LIFECYCLE = "player_lifecycle";
     public static final String RESULT_KEY          = "result";
     public static final String RESULT_ACCEPTED     = "accepted";
     public static final String RESULT_REJECTED     = "rejected";
@@ -142,6 +144,21 @@ public class SettingsProvider extends ContentProvider
         if (!isCallerTrusted())
             throw new SecurityException("caller is not signed like the launcher");
 
+        // Authenticate the original Binder caller first. Device-owner operations and
+        // internal notifications then run as the launcher, never as the player UID.
+        long callerIdentity = Binder.clearCallingIdentity();
+        try
+        {
+            return callAsLauncher(method, arg, extras);
+        }
+        finally
+        {
+            Binder.restoreCallingIdentity(callerIdentity);
+        }
+    }
+
+    private Bundle callAsLauncher(String method, String arg, Bundle extras)
+    {
         boolean accepted;
         switch (method)
         {
@@ -152,6 +169,14 @@ public class SettingsProvider extends ContentProvider
                 break;
             case METHOD_COMMAND:
                 accepted = executeCommand(arg, extras);
+                break;
+            case METHOD_PLAYER_LIFECYCLE:
+                accepted = "closed".equals(arg);
+                if (accepted) {
+                    android.content.Context context = Objects.requireNonNull(getContext());
+                    context.sendBroadcast(new Intent("com.sagiadinos.garlic.launcher.receiver.PlayerClosedReceiver")
+                            .setPackage(context.getPackageName()));
+                }
                 break;
             default:
                 throw new IllegalArgumentException("Unsupported method " + method);

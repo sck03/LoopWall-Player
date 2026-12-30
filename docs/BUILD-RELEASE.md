@@ -1,6 +1,6 @@
 # 构建与发布
 
-管理器和播放器分别构建，使用独立工作流、入口与标签，不要求 PHP、服务端或外部数据库。第三方 Actions 采用核查时最新稳定版并固定完整提交 SHA（2026-12-30：checkout 7.0.1、setup-node 7.2.0、upload-artifact 7.0.2、download-artifact 8.0.2）；应用依赖继续使用锁文件，平台工具链按各模块要求选择，不使用 preview/nightly 代替稳定工具链。
+管理器、播放器和 Launcher 分别构建，使用独立工作流、入口与标签，不要求 PHP、服务端或外部数据库。第三方 Actions 采用核查时最新稳定版并固定完整提交 SHA（2026-12-30：checkout 7.0.1、setup-node 7.2.0、setup-java 6.3.0、upload-artifact 7.0.2、download-artifact 8.0.2）；应用依赖继续使用锁文件，平台工具链按各模块要求选择，不使用 preview/nightly 代替稳定工具链。
 
 成品入口：[Windows 管理器 v0.1.3](https://github.com/sck03/LoopWall-Player/releases/tag/manager-v0.1.3)、[Android 中文播放器 1082 预发布](https://github.com/sck03/LoopWall-Player/releases/tag/player-v2.0.0-loopwall.1082)。源码提交、最终标签 CI、大小、摘要及验证边界见 [发布验证记录](VALIDATION.md)。
 
@@ -33,6 +33,25 @@ GitHub → Actions → **Build Android player** → Run workflow，输出 ARM64 
 默认生成可安装的开发 APK；可选签名 secrets 构建持续签名的 release APK。CI 临时 debug 密钥不保证不同构建间可覆盖升级。即使包名相同，本项目也没有官方签名，不能直接覆盖官方不同签名安装。不要自动卸载或清空现有播放器数据；在独立设备测试后再安排迁移。
 
 `player-v*` 标签触发播放器发布；它和管理器标签互不触发。构建产物、签名类别与实际源码提交须一起记录。源码入口保留本仓库与 `player/LICENSE`，二进制发布还需检查实际依赖的许可声明。
+
+## Android Launcher 与同签名配套包
+
+GitHub → Actions → **Build Android launcher** → Run workflow。`build_paired_player` 默认启用，构建 Launcher 通用 APK 与 Player ARM64/ARMv7 两包。只需 Launcher 时可关闭；三者使用同一次构建证书并逐包比较证书 SHA-256，报告为 `PAIRING.txt`。下载 `LoopWall-Launcher-Android` artifact，单测结果另存为 test-reports。
+
+Launcher 独立入口：
+
+```bash
+export ANDROID_HOME=/absolute/path/to/android-sdk
+bash scripts/build-launcher-android.sh --version 1.0.0-loopwall.1001
+# 长期密钥通过 ANDROID_* 环境变量提供，勿写入源码
+bash scripts/build-launcher-android.sh --version 1.0.0-loopwall.1002 --release
+```
+
+要求 Java 17、SDK 36 / build-tools 36.0.0；Gradle 8.13 的分发包有 SHA-256 固定，AGP 8.12.3。最低 API 25、target API 29；Java 原生通用 APK 不包含播放器的 C++ 解码库。独立脚本先运行全部 `testGarlicLauncherDebugUnitTest`（含 API25/35 Robolectric 契约），再构建 APK、生成 runtime CycloneDX SBOM，并校验包名、版本、最低 API、架构和签名。上游 flavor/task 名保留，显示品牌与图标使用 LoopWall。
+
+生产签名 secrets 为 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。配置后同 job 的两模块均 release 构建。未配置时，工作流生成一次临时开发密钥供两模块共用，构建结束移除、不上传私钥。不同运行的开发密钥不能保证覆盖升级，也不能覆盖官方签名；已有 1082 debug 包不能默认与新 Launcher 配对。长期使用应由仓库所有者妥善保管同一生产证书。
+
+`launcher-v<版本>` 标签独立发布 Launcher 与配套 Player；`publish` 手动输入也可发布预发布包。发布先创建 draft，上传全部 APK、SBOM、许可、第三方声明、配对报告、对应提交的完整源码和校验文件，成功后公开。已公开同名版本拒绝覆盖。发布流程不安装设备、不设置默认 HOME 或 Device Owner；相应设备权限前提见 [Launcher 说明](LAUNCHER.md)。实际构建与硬件验证分别记录在 [VALIDATION.md](VALIDATION.md)。
 
 ## SDL 桌面播放器
 

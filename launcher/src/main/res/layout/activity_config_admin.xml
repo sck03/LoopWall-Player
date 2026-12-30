@@ -1,168 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-    garlic-launcher: Android Launcher for the Digital Signage Software garlic-player
-
-    Copyright (C) 2020 Nikolaos Sagiadinos <ns@smil-control.com>
-    This file is part of the garlic-player source code
-
-    This program is free software: you can redistribute it and/or  modify
-    it under the terms of the GNU Affero General Public License, version 3,
-    as published by the Free Software Foundation.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU Affero General Public License for more details.
-
-    You should have received a copy of the GNU Affero General Public License
-    along with this program.  If not, see <http://www.gnu.org/licenses/>.
--->
+<!-- Based on Garlic Launcher, Copyright (C) 2020 Nikolaos Sagiadinos.
+     LoopWall Chinese interface and responsive layout, modified 2026-12-30. AGPLv3. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/main"
-    android:layout_width="fill_parent"
-    android:layout_height="fill_parent"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#101923"
     android:fillViewport="true">
-    
-    <LinearLayout
-        android:layout_width="fill_parent"
-        android:layout_height="wrap_content"
-        android:background="@android:drawable/screen_background_dark_transparent"
-        android:orientation="vertical"
-        android:focusable="true"
-        android:focusableInTouchMode="true"
-        android:paddingVertical="20dp"
-        android:paddingHorizontal="20dp">
-
-        <TextView
-            android:id="@+id/textViewInformation"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ems="10"
-            android:textColor="#FFFFFF" />
-
-        <CheckBox
-            android:id="@+id/cbOwnBackButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:clickable="true"
-            android:focusable="true"
-            android:minHeight="48dp"
-            android:text="@string/own_back_button"
-            android:textColor="#FFFFFF" />
-    
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-    
-            <CheckBox
-                android:id="@+id/cbActiveServicePassword"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:clickable="true"
-                android:focusable="true"
-                android:onClick="onServicePassWordClicked"
-                android:text="@string/active_service_password"
-                android:minHeight="48dp"
-                android:textColor="#FFFFFF" />
-    
-            <EditText
-                android:id="@+id/editServicePassword"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="5dp"
-                android:minHeight="48dp"
-                android:accessibilityTraversalAfter="@id/cbActiveServicePassword"
-                android:ems="10"
-                android:hint="@string/service_password"
-                android:inputType="textPassword"
-                android:visibility="visible" />
-    
-        </LinearLayout>
-        <CheckBox
-            android:id="@+id/cbRebootAfterInstall"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:clickable="true"
-            android:focusable="true"
-            android:minHeight="48dp"
-            android:text="@string/reboot_after_install"
-            android:textColor="#FFFFFF" />
-
-
-        <CheckBox
-            android:id="@+id/cbNoPlayerStartDelayAfterBoot"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:clickable="true"
-            android:focusable="true"
-            android:minHeight="48dp"
-            android:text="@string/no_player_start_delay_after_booting"
-            android:textColor="#FFFFFF" />
-
-        <TextView
-            android:id="@+id/editPlayerStartDelay"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingStart="12dp"
-            android:text="@string/start_delay_text"
-            android:ems="10"
-            android:paddingTop="10dp"
-            android:paddingBottom="10dp"
-            android:textColor="#FFFFFF"
-            android:onClick="onClickPlayerStartDelay"
-            android:clickable="true"
-            android:focusable="true"
-            tools:ignore="RtlSymmetry" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingHorizontal="10sp"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/textViewNoGarlicInfo"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/content_url"
-                android:textColor="#FFFFFF" />
-
-            <EditText
-                android:id="@+id/editContentUrl"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="textUri"
-                android:minHeight="48dp"
-                android:text=""
-                android:layout_marginStart="5dp"
-                android:textColor="#000000" />
-        </LinearLayout>
-
-        <LinearLayout
-            style="?android:attr/buttonBarStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/btSave"
-                style="@android:style/Widget.DeviceDefault.Button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:onClick="saveAndClose"
-                android:text="@string/save_and_close" />
-
-            <Button
-                android:id="@+id/btClose"
-                style="@android:style/Widget.DeviceDefault.Button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:onClick="closeActivity"
-                android:text="@string/cancel" />
-        </LinearLayout>
-    
-    
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:focusableInTouchMode="true" android:padding="24dp">
+        <TextView style="@style/LoopWallTitle" android:text="@string/config_launcher" />
+        <TextView style="@style/LoopWallHint" android:text="@string/config_summary" />
+        <TextView android:id="@+id/textViewInformation" style="@style/LoopWallText" android:textColor="#FFE0A3" android:accessibilityLiveRegion="polite" android:visibility="gone" />
+        <TextView style="@style/LoopWallSection" android:text="@string/section_content" />
+        <TextView android:id="@+id/textViewNoGarlicInfo" style="@style/LoopWallText" android:labelFor="@+id/editContentUrl" android:text="@string/content_url" />
+        <TextView style="@style/LoopWallHint" android:text="@string/content_url_hint" />
+        <EditText android:id="@id/editContentUrl" style="@style/LoopWallInput" android:gravity="top|start" android:inputType="textUri|textMultiLine" android:maxLines="4" android:minLines="2" android:hint="@string/content_url_example" />
+        <TextView style="@style/LoopWallSection" android:text="@string/section_startup" />
+        <TextView style="@style/LoopWallHint" android:text="@string/startup_hint" />
+        <Button android:id="@+id/editPlayerStartDelay" style="@style/LoopWallButton" android:onClick="onClickPlayerStartDelay" android:text="@string/start_delay_label" />
+        <CheckBox android:id="@+id/cbNoPlayerStartDelayAfterBoot" style="@style/LoopWallCheck" android:text="@string/no_player_start_delay_after_booting" />
+        <CheckBox android:id="@+id/cbRebootAfterInstall" style="@style/LoopWallCheck" android:text="@string/reboot_after_install" />
+        <TextView style="@style/LoopWallSection" android:text="@string/section_access" />
+        <TextView style="@style/LoopWallHint" android:text="@string/service_password_hint" />
+        <CheckBox android:id="@+id/cbActiveServicePassword" style="@style/LoopWallCheck" android:onClick="onServicePassWordClicked" android:text="@string/active_service_password" />
+        <EditText android:id="@+id/editServicePassword" style="@style/LoopWallInput" android:hint="@string/service_password" android:inputType="textPassword" android:importantForAutofill="no" android:visibility="gone" />
+        <CheckBox android:id="@+id/cbOwnBackButton" style="@style/LoopWallCheck" android:text="@string/own_back_button" />
+        <TextView style="@style/LoopWallSection" android:text="@string/section_save" />
+        <Button android:id="@+id/btSave" style="@style/LoopWallButton" android:onClick="saveAndClose" android:text="@string/save_and_close" />
+        <Button android:id="@+id/btClose" style="@style/LoopWallButton" android:onClick="closeActivity" android:text="@string/cancel" />
     </LinearLayout>
 </ScrollView>

@@ -1,29 +1,54 @@
-# Android Launcher 与播放器边界
+# LoopWall Launcher
 
-核查日期：2026-12-30。建议把未来的 **LoopWall Launcher** 作为独立 Android 应用维护，优先基于官方 Garlic Launcher 修改；不把启动器并入播放器，也不从零重复实现已有的设备管理逻辑。本页是后续模块设计，当前仓库尚未引入 Launcher 源码、构建工作流或安装包。
+LoopWall Launcher 是独立 Android 原生应用，源码位于 [`launcher/`](../launcher/)，基于官方 Garlic Launcher 维护。它与播放器、Windows 管理器分别构建，不把设备管理逻辑放进 SMIL 核心。修改日期为 2026-12-30，原作者版权、AGPLv3 和对应源码入口保留；见 [修改说明](../launcher/LOOPWALL.md)。
 
-## 官方版本与兼容条件
+## 模块职责与界面
 
-官方 [garlic-launcher](https://github.com/garlic-signage/garlic-launcher) 当前核查提交为 [`5ef4f7f3974950cf80e1eab7e59ea97f0b6e9c0c`](https://github.com/garlic-signage/garlic-launcher/commit/5ef4f7f3974950cf80e1eab7e59ea97f0b6e9c0c)，版本字段为 `1.0.0-dev`；Player 2.x 的 Android 前端对接 Launcher 1.x，不要求两者主版本相同。官方 Launcher 采用 AGPLv3，修改及分发须保留版权、许可、修改说明和对应源码。
+| 模块 | 职责 |
+| --- | --- |
+| Windows 管理器 | SMIL 编排、素材、排期、设备目录与投放 |
+| Android 播放器 | SMIL 时序、缓存、图片、视频与网页 |
+| Android Launcher | HOME/Kiosk、开机拉起、倒计时、维护模式、异常恢复及权限允许的设备控制与升级 |
 
-Player 当前通过 `LauncherInterface`、`GarlicLauncher` 等平台适配与启动器通信，识别官方包名 `com.sagiadinos.garlic.launcher`。保留这些接口只表示代码协议继续兼容，不保证与任意签名的 Launcher 完整互通：官方 `SettingsProvider` 对查询和调用检查 Binder UID 的签名，安装接收器及 `SignatureVerifier` 也要求待安装 APK 与 Launcher 证书一致。我们的当前 CI debug 播放器不能据此宣称支持官方 Launcher 的完整配置同步或自动升级。
+Launcher 沿用 Java 17 原生 Android 界面，避免引入第二个网页引擎。默认显示中文和 LoopWall 品牌；主屏与配置页使用可滚动布局、系统字体和适合触摸的控件，支持横竖屏，不强行修改系统旋转。中文显示资源与协议值分开维护。布局、通用样式、对话框、配置存储、设备控制、安装和守护分属现有模块，界面不复制 SMIL 或播放实现。
 
-未来 LoopWall Launcher 和播放器应使用同一份长期受控的 Android 发布证书，并分别记录包名、版本及接口版本；密钥通过 CI secrets 注入，不入库。若改为 LoopWall 包名，必须同时调整播放器的 Launcher 发现、Provider authority、指定包名的广播/Intent 目标、Manifest queries，以及 Launcher 内部播放器标识、Device Owner 锁定任务名单、默认 HOME 和管理组件的适用配置。不能仅替换名称或取消签名检查来获得互通。现有临时 debug 包不作为长期升级链的起点。
+首次运行不会自动尝试 root/Device Owner 配置，也不会从 Garlic 网站下载不同签名的播放器；缺少播放器或设备管理条件时显示操作说明。Launcher 不自动删除播放器的共享目录或缓存。播放器保留无 Launcher 时独立播放的能力。
 
-官方旧 `CommandReceiver` 明确说明无调用方检查，并计划在 Launcher 2.0 移除；当前播放器仍使用该旧命令广播。因此不能保证未来 Launcher 2.0 无修改兼容。维护配套版本时，应在两端适配到带签名校验的 `SettingsProvider.call("command")`，同时验证授权及拒绝行为。证据见固定提交的 [SettingsProvider](https://github.com/garlic-signage/garlic-launcher/blob/5ef4f7f3974950cf80e1eab7e59ea97f0b6e9c0c/src/main/java/com/sagiadinos/garlic/launcher/SettingsProvider.java)、[CommandReceiver](https://github.com/garlic-signage/garlic-launcher/blob/5ef4f7f3974950cf80e1eab7e59ea97f0b6e9c0c/src/main/java/com/sagiadinos/garlic/launcher/receiver/CommandReceiver.java)、[SignatureVerifier](https://github.com/garlic-signage/garlic-launcher/blob/5ef4f7f3974950cf80e1eab7e59ea97f0b6e9c0c/src/main/java/com/sagiadinos/garlic/launcher/helper/SignatureVerifier.java) 与 [DeviceOwner](https://github.com/garlic-signage/garlic-launcher/blob/5ef4f7f3974950cf80e1eab7e59ea97f0b6e9c0c/src/main/java/com/sagiadinos/garlic/launcher/helper/DeviceOwner.java)。
+## 配套签名与接口
 
-## 模块职责
+为保留现有协议，Launcher 的应用 ID 仍为 `com.sagiadinos.garlic.launcher`，播放器仍为 `com.sagiadinos.garlic.player`。名称改为 LoopWall 不会获得官方签名；不同签名的本项目 APK 不能直接覆盖官方安装。不要在正在播放的设备上直接卸载旧应用。
 
-| 模块 | 职责 | 技术与发布 |
-| --- | --- | --- |
-| Windows 管理器 | SMIL 可视化编排、素材、排期、目录管理及投放 | 现有 Rust/Tauri；独立 Windows ZIP |
-| Android 播放器 | SMIL 解析与时序、资源缓存、图片/视频/网页、播放界面 | 现有 C++23 + Java；独立 APK |
-| Android Launcher（规划） | HOME/Kiosk、开机拉起、退出及异常恢复策略、受权限约束的设备控制与升级 | 优先沿用官方 Android 原生工程；独立 APK、构建脚本及工作流 |
+完整互通需要两个 APK 使用同一证书。生产构建使用长期受控的 `ANDROID_KEYSTORE_PATH`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`；CI 从 secrets 注入，不入库。配套开发构建在同一 job 内为两个产品生成一次临时证书，构建后比较证书摘要，不上传私钥。不同 CI 运行的临时证书不形成稳定升级链；此前 1082 debug 播放器也不能当作任意新 Launcher 的配套版本。
 
-未来源码放在与 `player/` 并列的 `launcher/`，单独记录上游 URL、固定提交、修改说明和同步状态，不放入播放器的上游子树。通过明确的 Intent、Provider 与权限契约通信；不共享播放器内部类或数据库，不复制 SMIL 引擎。播放器应保留无 Launcher 时的独立播放能力，Launcher 也能独立升级和恢复。新增测试应覆盖配对签名、拒绝不匹配证书、正常退出不反复拉起、异常恢复，以及横竖屏下的设置界面。
+| 接口 | 约定 |
+| --- | --- |
+| Provider authority | `com.sagiadinos.garlic.launcher.SettingsProvider` |
+| 配置读写 | 既有查询路径；`call("apply_config", xml, null)` |
+| 设备命令 | `call("command", command, extras)`；命令为 `reboot`、`screen_off`、`screen_on`、`deep_standby` |
+| 正常退出 | `call("player_lifecycle", "closed", null)`；签名检查后转为限定包名的内部通知 |
+| 结果 | Bundle 的 `result` 为 `accepted` 或 `rejected`；不支持、签名拒绝与通信异常须记录 |
+| 兼容广播 | 命令/安装接收器要求 `com.sagiadinos.garlic.launcher.permission.CONTROL` 签名权限；APK 仍须通过证书校验 |
 
-Device Owner、默认 HOME、锁定任务、静默安装、重启和开关屏分别受 Android 版本、设备配置与厂商固件限制。安装 APK 本身不会自动获得这些能力；不能承诺普通应用在全部设备上实现系统级控制。现有 RK3288 使用 `local.bridge.boot`，本轮不替换、不配置 Device Owner、不恢复出厂设置。
+Provider 继续使用 Binder UID 和 Android `checkSignatures` 验证调用方。播放器把配置、命令与生命周期写入排入后台队列，失败可观察，不回退到无认证的命令广播。内部动态接收器在旧系统要求签名权限，在 API 33+ 另设 `RECEIVER_NOT_EXPORTED`。接口与方法名属于协议，不作中文翻译。
 
-## 上游更新
+`accepted` 表示识别并交给设备控制逻辑，不代表硬件已经完成重启或待机；系统权限异常、固件不支持以及 debug 构建主动跳过真实重启需要分别判断。旧官方命令广播计划在未来 Launcher 2.0 移除，本项目已迁移至 Provider，后续仍须检查上游接口变化。
 
-当前每日同步只覆盖 `player/`，见 [上游同步](UPSTREAM-SYNC.md)。未来引入 Launcher 后，应为它增加独立的上游记录、同步 PR、构建与配对兼容验证，不能把播放器更新成功等同于 Launcher 也已更新。两个 Android APK 分开发布，长期证书和接口兼容需要共同维护。
+## Android 与现场边界
+
+源码基线是官方 [`5ef4f7f3974950cf80e1eab7e59ea97f0b6e9c0c`](https://github.com/garlic-signage/garlic-launcher/commit/5ef4f7f3974950cf80e1eab7e59ea97f0b6e9c0c)，上游版本为 `1.0.0-dev`；Player 2.x 当前对接 Launcher 1.x，两者主版本无需一致。本项目 Launcher 使用 `1.0.0-loopwall.<构建号>`，独立于播放器和管理器版本。
+
+编译 SDK 为 36，最低 API 25 / Android 7.1.1，target SDK 29 与当前播放器兼容基线一致。Device Owner、默认 HOME、锁定任务、静默安装、重启和开关屏分别受系统版本、受管设备配置与厂商固件限制。安装 APK 本身不会授予这些能力，也不能保证深度待机和断电恢复在全部固件可用。
+
+仅在已规划的测试设备上由管理员手工配置，例如在确认设备满足 Android Device Owner 前提后执行：
+
+```sh
+adb shell dpm set-device-owner com.sagiadinos.garlic.launcher/.receiver.AdminReceiver
+```
+
+这不是安装脚本的一部分。设备若已有账号、管理应用或其他所有者，命令可能被系统拒绝；不要为了试用在现场自动删除账号或恢复出厂。现有 RK3288 的 `local.bridge.boot` 与播放入口不由本轮代码变更替换。
+
+## 独立构建与维护
+
+构建和发布入口见 [构建说明](BUILD-RELEASE.md)，实际 CI、APK 摘要和验证边界见 [发布验证](VALIDATION.md)。Launcher 是不含本地媒体解码库的 Java 应用，可生成通用 APK；播放器仍按 ARMv7/ARM64 分包。构建产物不含 Android SDK、Gradle 缓存、测试日志或私钥。
+
+Launcher 与播放器各有上游状态文件、同步 PR 和构建工作流。仅合并播放器上游不会更新 Launcher；升级其中一个时要重新验证 Provider 契约和签名配对。具体规则见 [上游同步](UPSTREAM-SYNC.md)。不把依赖、构建缓存、测试浏览器数据库或个人数据提交到 Git。
