@@ -32,6 +32,9 @@ concurrency:
 env:
   NDK_VERSION: '27.3.13750724'
   VCPKG_COMMIT: '080c143a31f5a773e45ab6c161dace7804d4e939'
+  # Stable 19.0 runs on the same JDK 17 as Gradle; archive also checked against Google's repository2-3.xml.
+  ANDROID_CLI_BUILD: '13114758'
+  ANDROID_CLI_SHA256: '7ec965280a073311c339e571cd5de778b9975026cfcbe79f2b1cdcb1e15317ee'
 
 jobs:
   android:
@@ -66,12 +69,20 @@ jobs:
       - name: Install pinned Android SDK and NDK
         shell: bash
         run: |
-          command -v sdkmanager
+          sdk="$RUNNER_TEMP/android-sdk"
+          archive="$RUNNER_TEMP/android-command-line-tools.zip"
+          curl --fail --location --retry 3 "https://dl.google.com/android/repository/commandlinetools-linux-${ANDROID_CLI_BUILD}_latest.zip" -o "$archive"
+          printf '%s  %s\n' "$ANDROID_CLI_SHA256" "$archive" | sha256sum --check --status
+          mkdir -p "$sdk/cmdline-tools" "$RUNNER_TEMP/android-cli-unpack"
+          unzip -q "$archive" -d "$RUNNER_TEMP/android-cli-unpack"
+          mv "$RUNNER_TEMP/android-cli-unpack/cmdline-tools" "$sdk/cmdline-tools/19.0"
+          sdkmanager="$sdk/cmdline-tools/19.0/bin/sdkmanager"
           set +o pipefail
-          yes | sdkmanager --licenses > /dev/null
+          yes | "$sdkmanager" --sdk_root="$sdk" --licenses > /dev/null
           set -o pipefail
-          sdkmanager 'platforms;android-34' 'build-tools;34.0.0' "ndk;$NDK_VERSION"
-          printf 'ANDROID_NDK_HOME=%s/ndk/%s\n' "$ANDROID_HOME" "$NDK_VERSION" >> "$GITHUB_ENV"
+          "$sdkmanager" --sdk_root="$sdk" 'platforms;android-34' 'build-tools;34.0.0' "ndk;$NDK_VERSION"
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\nANDROID_NDK_HOME=%s/ndk/%s\n' "$sdk" "$sdk" "$sdk" "$NDK_VERSION" >> "$GITHUB_ENV"
+          printf '%s\n' "$sdk/cmdline-tools/19.0/bin" >> "$GITHUB_PATH"
 
       - name: Bootstrap pinned vcpkg
         shell: bash
