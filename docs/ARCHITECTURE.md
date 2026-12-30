@@ -2,6 +2,8 @@
 
 本项目以可独立构建、测试和替换的平台模块组成。`windows-manager/` 是独立 Rust/Tauri 应用；`player/` 是保留来源历史的 C++/Java/SDL 上游子树。两者的共同接口是 SMIL、资源目录与已有设备接口，不共享进程内对象或数据库。
 
+Android Launcher 采用独立应用边界，后续优先基于官方工程维护 `launcher/` 与独立 APK，不并入 SMIL 核心。当前尚未引入该模块；配对签名、通信接口、权限及上游维护方案见 [Launcher 设计](LAUNCHER.md)。
+
 ## 模块职责
 
 | 位置 | 职责 | 边界 |

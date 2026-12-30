@@ -24,7 +24,7 @@
 
 上游存在一处文档差异：根 README 第 44–45 行将 Android 视频写成 Media3 / ExoPlayer，但同一提交的 Android 专用 README 与实际 Java 导入为 `android.media.MediaPlayer`。本记录按专用文档与源码说明，没有将根 README 的 Media3 描述当成已核实的实现。
 
-上游[构建说明](https://github.com/garlic-signage/garlic-player/blob/755856e2a203fecab9d7a3f4f25f019facd63c98/README.md#L85-L110) 要求 CMake 3.31+ 和 C++23 编译器；桌面依赖包含 libcurl、libmicrohttpd、SQLite、libxml2、SDL3、libmpv 和 CEF。Android 另有 NDK、JDK、Gradle 与 vcpkg 步骤。本次没有构建这些播放器，因此源码存在不等于所有平台构建或目标硬件播放已经验证。
+上游[构建说明](https://github.com/garlic-signage/garlic-player/blob/755856e2a203fecab9d7a3f4f25f019facd63c98/README.md#L85-L110) 要求 CMake 3.31+ 和 C++23 编译器；桌面依赖包含 libcurl、libmicrohttpd、SQLite、libxml2、SDL3、libmpv 和 CEF。Android 另有 NDK、JDK、Gradle 与 vcpkg 步骤。最初核查仅确认源码；后续本项目已完成 Android 双 ABI 构建及中文预发布，见 [发布验证](VALIDATION.md)。SDL 桌面未在本轮交付完整成品；源码存在或 Android 构建成功不等于所有平台或目标硬件播放已经验证。
 
 ## Tags、Release 与 2.0 开发版下载
 

@@ -2,6 +2,8 @@
 
 管理器和播放器分别构建，使用独立工作流、入口与标签，不要求 PHP、服务端或外部数据库。第三方 Actions 采用核查时最新稳定版并固定完整提交 SHA（2026-12-30：checkout 7.0.1、setup-node 7.2.0、upload-artifact 7.0.2、download-artifact 8.0.2）；应用依赖继续使用锁文件，平台工具链按各模块要求选择，不使用 preview/nightly 代替稳定工具链。
 
+成品入口：[Windows 管理器 v0.1.3](https://github.com/sck03/LoopWall-Player/releases/tag/manager-v0.1.3)、[Android 中文播放器 1082 预发布](https://github.com/sck03/LoopWall-Player/releases/tag/player-v2.0.0-loopwall.1082)。源码提交、最终标签 CI、大小、摘要及验证边界见 [发布验证记录](VALIDATION.md)。
+
 ## Windows x64 管理器
 
 GitHub → Actions → **Build Windows manager** → Run workflow。`Lite` 是默认，`Full` 包含完整 WebView2，`Both` 同时输出。成功后下载 `windows-manager-x64` artifact，内含 ZIP 与 SHA256 校验文件；artifact 外层 ZIP 只是 GitHub 的下载封装，运行包在其内部。
@@ -16,9 +18,11 @@ $env:RUSTUP_TOOLCHAIN = 'stable-x86_64-pc-windows-gnu'
 ./scripts/build-manager.ps1 -Package Both
 ```
 
-入口执行 `npm ci`、前端测试/构建、Cargo locked 测试/release 构建、DLL 依赖收集、便携目录和 ZIP 校验。测试与成品统一使用 release 优化级别和 `custom-protocol` feature，复用适用的构建缓存，避免另外保留完整 debug 构建；Cargo 测试的 unwind 与成品的 abort 策略仍可能分别构建部分依赖。使用 `custom-protocol`，避免发布 EXE 尝试连接开发服务器。输出在 `windows-manager/release/`，不包含个人 `data/`。Full 的 Fixed Runtime 不裁剪内部文件；Lite 需要目标电脑已有系统 WebView2。未提供代码签名证书的 Windows EXE 没有 Authenticode 签名。
+入口先校验 npm、Cargo、Tauri 与锁文件中的应用版本，再执行 `npm ci`、前端测试/构建、Cargo locked 测试/release 构建、DLL 依赖收集、便携目录和 ZIP 校验。测试使用独立 test profile，关闭调试信息和 LTO，减少测试链接时间及中间产物；成品继续使用 release 的 LTO、strip 与 abort 配置。两者都显式启用 `custom-protocol`，避免发布 EXE 尝试连接开发服务器；test 与 release 会分别保留各自需要的构建缓存，各阶段记录实际耗时。输出在 `windows-manager/release/`，不包含个人 `data/`。Full 的 Fixed Runtime 不裁剪内部文件；Lite 需要目标电脑已有系统 WebView2。未提供代码签名证书的 Windows EXE 没有 Authenticode 签名。
 
-发布：确认 `package.json`、Cargo 与 Tauri 版本一致后，推送 `manager-v<版本>` 标签，例如 `manager-v0.1.1`。标签必须与管理器版本匹配；工作流构建 Both，全部校验通过后发布该标签的 GitHub Release。日常提交 main 不自动发布。历史本地 v0.1.1 包的大小/摘要见 [交付记录](WINDOWS-MANAGER-0.1.1.md)。新构建工具链或随包文档变化会产生新的摘要，不应沿用旧摘要。
+发布：确认 `package.json`、Cargo 与 Tauri 版本一致后，推送 `manager-v<版本>` 标签，例如 `manager-v0.1.3`。标签必须与管理器版本匹配；工作流构建 Both，全部校验通过后发布该标签的 GitHub Release。日常提交 main 不自动发布。历史本地 v0.1.1 包的大小/摘要见 [交付记录](WINDOWS-MANAGER-0.1.1.md)。新构建工具链或随包文档变化会产生新的摘要，不应沿用旧摘要。
+
+0.1.3 起，构建先运行许可证校验回归测试，再对源码 `licenses/DEPENDENCIES.json` 的每项实际字节核对 SHA-256；两种便携包复制完成后由包校验再次核对。许可文本按 `.gitattributes` 保留原始字节，不能只更新 ZIP 的外层摘要来掩盖内部许可证清单过期；换行转换同样视为需要修复的摘要不一致。
 
 ## Android 播放器
 

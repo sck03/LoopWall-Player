@@ -2,6 +2,8 @@
 
 播放器源码在 `player/`，以 Git subtree 引入官方 [garlic-signage/garlic-player](https://github.com/garlic-signage/garlic-player) 的 `master`。LoopWall 的品牌、中文界面及其他修改继续作为本仓库提交维护；同步采用三方合并，有冲突时交由维护者处理。
 
+当前自动同步只覆盖播放器，不包含官方 Garlic Launcher。更新通过 PR 审查后，可分别运行现有 Android 与 Windows 管理器构建入口；播放器更新通常不要求重编独立管理器，但若 SMIL、配置或设备接口发生变化，仍须调整兼容层并验证。C++/JNI、Android 工具链或依赖升级可能需要人工修复，自动合并不代表自动通过目标硬件播放验收。Launcher 的独立模块及配对签名方案见 [Launcher 设计](LAUNCHER.md)。
+
 ## 自动运行
 
 根目录工作流 `.github/workflows/sync-garlic-upstream.yml` 每日 **02:17 UTC（北京时间 10:17）** 检查，也可在 GitHub Actions 中选择 **Sync Garlic Player upstream → Run workflow** 手动运行。GitHub 的定时任务可能延迟；公共仓库长期无活动时，GitHub 可能暂停定时任务，需要重新启用。
