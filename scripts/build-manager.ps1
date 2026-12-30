@@ -24,6 +24,8 @@ try {
     }
     if (-not $Objdump) { $Objdump = (Get-Command objdump.exe -ErrorAction Stop).Source }
     Invoke-Checked node @('scripts/verify-version.mjs')
+    Invoke-Checked node @('--test', 'scripts/verify-licenses.node-test.mjs')
+    Invoke-Checked node @('scripts/verify-licenses.mjs')
     Invoke-Checked npm.cmd @('ci')
     Invoke-Checked npm.cmd @('test')
     Invoke-Checked npm.cmd @('run', 'build')

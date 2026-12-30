@@ -960,7 +960,7 @@ dependencies = [
 
 [[package]]
 name = "garlic-manager"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "chrono",
  "mime_guess",

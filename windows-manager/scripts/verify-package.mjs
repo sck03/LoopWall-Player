@@ -3,6 +3,7 @@ import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { verifyLicenses } from './verify-licenses.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const bundle = path.resolve(process.argv[2] || path.join(root, 'release', 'Garlic-Manager-Windows-x64'));
@@ -31,6 +32,8 @@ async function filesIn(folder) {
   return result;
 }
 const errors = [];
+const licenseVerification = await verifyLicenses(path.join(bundle, 'licenses'));
+errors.push(...licenseVerification.errors.map(error => `License inventory: ${error}`));
 const manifest = (await fs.readFile(path.join(bundle, 'SHA256SUMS'), 'utf8')).trim().split(/\r?\n/);
 const expected = new Set(['SHA256SUMS']);
 const seenPaths = new Set(['sha256sums']);
@@ -68,5 +71,5 @@ for (const item of imports.filter(item => item.resolution !== 'Windows system co
   if (!expected.has(item.resolution) && ![...expected].some(file => file.toLowerCase() === item.resolution.toLowerCase())) errors.push(`Unresolved bundled DLL: ${item.resolution}`);
 }
 const bytes = (await Promise.all(files.map(file => fs.stat(file)))).reduce((sum, stat) => sum + stat.size, 0);
-console.log(JSON.stringify({ bundle, bundleName: metadata.bundleName, runtimeMode: metadata.runtimeMode, files: files.length, checksumEntries: manifest.length, bytes, mebibytes: +(bytes / 1048576).toFixed(2), excludedMutableDirectory: 'data/', executableHash, sourceHash, runtimeFiles: files.filter(file => path.relative(bundle, file).startsWith('webview2' + path.sep)).length, nativeImports: imports.length, errors }, null, 2));
+console.log(JSON.stringify({ bundle, bundleName: metadata.bundleName, runtimeMode: metadata.runtimeMode, files: files.length, checksumEntries: manifest.length, bytes, mebibytes: +(bytes / 1048576).toFixed(2), excludedMutableDirectory: 'data/', executableHash, sourceHash, runtimeFiles: files.filter(file => path.relative(bundle, file).startsWith('webview2' + path.sep)).length, nativeImports: imports.length, licenseVerification, errors }, null, 2));
 if (errors.length) process.exitCode = 1;
