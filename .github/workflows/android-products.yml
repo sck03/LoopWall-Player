@@ -1,4 +1,4 @@
-name: Android release pipeline
+name: Build unsigned Android products
 
 on:
   workflow_call:
@@ -12,19 +12,18 @@ on:
         type: boolean
       player_version:
         type: string
-      publish:
-        type: boolean
-      prerelease:
-        default: true
-        type: boolean
+    outputs:
+      launcher:
+        value: ${{ jobs.plan.outputs.launcher }}
+      player:
+        value: ${{ jobs.plan.outputs.player }}
+      tag:
+        value: ${{ jobs.plan.outputs.tag }}
+      artifact:
+        value: ${{ jobs.plan.outputs.artifact }}
 
 permissions:
   contents: read
-
-# Both entry points must see the previous signing result before assigning builds.
-concurrency:
-  group: ${{ github.event_name == 'push' && github.ref_type == 'branch' && 'android-checks' || 'android-production' }}
-  cancel-in-progress: false
 
 env:
   NDK_VERSION: '27.3.13750724'
@@ -173,143 +172,3 @@ jobs:
           path: staging/*
           if-no-files-found: error
           retention-days: 1
-
-  sign:
-    name: Sign and verify field-compatible APKs
-    needs: [plan, build]
-    if: >-
-      github.repository == 'sck03/LoopWall-Player' &&
-      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
-       (github.event_name == 'push' && github.ref_type == 'tag'))
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    environment: android-release
-    permissions:
-      contents: read
-    env:
-      LAUNCHER_VERSION: ${{ needs.plan.outputs.launcher }}
-      PLAYER_VERSION: ${{ needs.plan.outputs.player }}
-    steps:
-      - name: Check out complete source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up pinned JDK 17
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '17.0.21.1+2'
-      - name: Ensure Android build tools
-        shell: bash
-        run: |
-          if [[ ! -f "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" ]]; then
-            sdkmanager 'build-tools;36.0.0'
-          fi
-
-      - name: Download this run's unsigned products
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: unsigned-*
-          merge-multiple: true
-          path: staging
-
-      - name: Check package identities, manifests, ABIs and hashes
-        run: python3 scripts/android_sign.py check staging
-
-      - name: Sign with the protected production certificate
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: python3 scripts/android_sign.py sign staging signed
-
-      - name: Verify final APKs independently
-        run: |
-          python3 scripts/android_sign.py verify signed
-          cat signed/PAIRING.txt >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Retain only verified release products in the final archive
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ needs.plan.outputs.artifact }}
-          path: signed/*
-          if-no-files-found: error
-          retention-days: 90
-
-  publish:
-    name: Publish verified products and corresponding source
-    needs: [plan, sign]
-    if: inputs.publish
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    permissions:
-      contents: write
-    env:
-      LAUNCHER_VERSION: ${{ needs.plan.outputs.launcher }}
-      PLAYER_VERSION: ${{ needs.plan.outputs.player }}
-    steps:
-      - name: Check out complete source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up pinned JDK 17
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '17.0.21.1+2'
-      - name: Ensure Android build tools
-        shell: bash
-        run: |
-          if [[ ! -f "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" ]]; then
-            sdkmanager 'build-tools;36.0.0'
-          fi
-
-      - name: Download exact signed artifact
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ${{ needs.plan.outputs.artifact }}
-          path: signed
-
-      - name: Verify the downloaded archive before publishing
-        run: python3 scripts/android_sign.py verify signed
-
-      - name: Publish a new release, never replace an existing one
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.plan.outputs.tag }}
-          PRERELEASE: ${{ inputs.prerelease }}
-        run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo 'This version already has a release or draft. Select a newer version.'
-            exit 1
-          fi
-          if [[ $GITHUB_REF_TYPE == tag ]]; then
-            [[ $TAG == "$GITHUB_REF_NAME" ]] || exit 1
-          elif gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
-            echo 'This tag already exists. Use a new version.'
-            exit 1
-          fi
-          source_archive="LoopWall-Player-source-$GITHUB_SHA.tar.gz"
-          git archive --format=tar.gz --prefix=LoopWall-Player/ HEAD > "signed/$source_archive"
-          (cd signed && sha256sum "$source_archive" > "$source_archive.sha256")
-          notes="$RUNNER_TEMP/android-release-notes.md"
-          cat > "$notes" <<'EOF'
-          LoopWall Android 正式签名包，基于 Garlic Player / Launcher，保留原作者 Nikolaos Sagiadinos 署名，采用 AGPLv3。
-
-          安装前核对 PAIRING.txt 中的包、版本和证书。Player 只安装设备支持的一种 ABI。相同包名和签名且版本递增才能保留数据覆盖升级。请勿卸载原应用来处理签名冲突。
-
-          Launcher 为普通 HOME，安装后可选择默认桌面，无需设置 Device Owner。原厂系统桌面是否可用取决于固件。附本次构建对应的完整源码、第三方声明及 SHA-256。
-          EOF
-          printf '\n%s\n' '~~~' >> "$notes"
-          cat signed/PAIRING.txt >> "$notes"
-          printf '%s\n' '~~~' >> "$notes"
-          gh release create "$TAG" --target "$GITHUB_SHA" --draft --prerelease="$PRERELEASE" \
-            --title "LoopWall Android $TAG" --notes-file "$notes"
-          gh release upload "$TAG" signed/*
-          gh release view "$TAG" --json assets --jq '.assets[].name' | sort > "$RUNNER_TEMP/uploaded.txt"
-          find signed -type f -printf '%f\n' | sort | diff - "$RUNNER_TEMP/uploaded.txt"
-          gh release edit "$TAG" --draft=false

@@ -61,6 +61,30 @@ class Versions(unittest.TestCase):
         self.assertEqual(tag, plan("player", False, "", "", "refs/tags/" + tag, self.floors)["tag"])
 
 
+class WorkflowIsolation(unittest.TestCase):
+    def test_both_entry_points_use_the_same_protected_signing_job(self):
+        folder = Path(__file__).resolve().parents[1] / ".github/workflows"
+        jobs = []
+        for product in ("launcher", "player"):
+            contents = (folder / f"build-{product}.yml").read_text(encoding="utf-8")
+            before, signing_job = contents.split("\n  sign:\n")
+            signing_job, after = signing_job.split("\n  publish:\n")
+            self.assertIn("environment: android-release", signing_job)
+            self.assertIn("android-production", before)
+            self.assertNotIn("secrets", after)
+            self.assertNotIn("secrets.", before)
+            self.assertNotIn("secrets: inherit", contents)
+            self.assertEqual(len(signing.KEY_NAMES), signing_job.count("secrets."))
+            for name in signing.KEY_NAMES:
+                self.assertIn("secrets." + name, signing_job)
+            jobs.append(signing_job)
+        self.assertEqual(*jobs)
+        for workflow in ("android-products.yml", "android-publish.yml"):
+            shared = (folder / workflow).read_text(encoding="utf-8")
+            self.assertNotIn("secrets.", shared)
+            self.assertNotIn("environment: android-release", shared)
+
+
 class Signing(unittest.TestCase):
     def setUp(self):
         temp = TemporaryDirectory()

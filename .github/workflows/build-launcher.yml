@@ -29,16 +29,95 @@ permissions:
   actions: read
   contents: read
 
+# Both entry points must see the previous signing result before assigning builds.
+concurrency:
+  group: ${{ github.event_name == 'push' && github.ref_type == 'branch' && 'android-checks' || 'android-production' }}
+  cancel-in-progress: false
+
 jobs:
   android:
-    permissions:
-      actions: read
-      contents: write
     uses: ./.github/workflows/android-products.yml
     with:
       product: launcher
       version: ${{ inputs.version }}
       paired: ${{ github.event_name == 'push' || inputs.build_paired_player }}
       player_version: ${{ inputs.player_version }}
-      publish: ${{ github.ref_type == 'tag' || inputs.publish == true }}
+
+  # Keep the protected environment on the calling workflow. No signing secrets
+  # are passed to the reusable build or publishing workflows.
+  sign:
+    name: Sign and verify field-compatible APKs
+    needs: android
+    if: >-
+      github.repository == 'sck03/LoopWall-Player' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'push' && github.ref_type == 'tag'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: android-release
+    permissions:
+      contents: read
+    env:
+      LAUNCHER_VERSION: ${{ needs.android.outputs.launcher }}
+      PLAYER_VERSION: ${{ needs.android.outputs.player }}
+    steps:
+      - name: Check out complete source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pinned JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17.0.21.1+2'
+      - name: Ensure Android build tools
+        shell: bash
+        run: |
+          if [[ ! -f "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" ]]; then
+            sdkmanager 'build-tools;36.0.0'
+          fi
+
+      - name: Download this run's unsigned products
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: unsigned-*
+          merge-multiple: true
+          path: staging
+
+      - name: Check package identities, manifests, ABIs and hashes
+        run: python3 scripts/android_sign.py check staging
+
+      - name: Sign with the protected production certificate
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: python3 scripts/android_sign.py sign staging signed
+
+      - name: Verify final APKs independently
+        run: |
+          python3 scripts/android_sign.py verify signed
+          cat signed/PAIRING.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Retain only verified release products in the final archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ needs.android.outputs.artifact }}
+          path: signed/*
+          if-no-files-found: error
+          retention-days: 90
+
+  publish:
+    needs: [android, sign]
+    if: github.ref_type == 'tag' || inputs.publish == true
+    permissions:
+      contents: write
+    uses: ./.github/workflows/android-publish.yml
+    with:
+      artifact: ${{ needs.android.outputs.artifact }}
+      launcher: ${{ needs.android.outputs.launcher }}
+      player: ${{ needs.android.outputs.player }}
+      tag: ${{ needs.android.outputs.tag }}
       prerelease: ${{ github.ref_type == 'tag' || inputs.prerelease == true }}
