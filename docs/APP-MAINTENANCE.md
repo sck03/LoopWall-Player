@@ -28,6 +28,8 @@ adb shell dpm set-device-owner --user 0 com.sagiadinos.garlic.launcher/.receiver
 
 Player 与 Launcher 完整互通需要同一证书。优先选择同一次 Launcher 配套构建的 APK；不同 CI 运行的临时开发密钥不能形成持续覆盖升级链，官方 APK 也不能被本项目不同签名直接覆盖。长期升级应先配置受控的持续签名 secrets，见 [构建与发布](BUILD-RELEASE.md)。管理器不会为解决签名不一致自动卸载现有播放器。
 
+当前可勾选“包含预发布”，选择 [launcher-build-2](https://github.com/sck03/LoopWall-Player/releases/tag/launcher-build-2) 中的 Launcher 1001 与 Player 1083 配套包；现有 RK3288 的 Player 选择 `armeabi-v7a`，Launcher 为通用 APK。配对与摘要以该页 `PAIRING.txt` 和 [发布验证](VALIDATION.md) 为准。
+
 发布检查和下载需要网络，离线时可继续编辑 SMIL、选择本地 APK及通过已连接 ADB 安装。网络来源固定为本项目 Releases，不接收前端传入的任意下载 URL；远程素材预览页面不获得这些 IPC 权限。ADB 维护任务复用现有互斥、超时与取消机制，避免与文件投放并发。
 
 本轮验证使用模拟 ADB 与隔离数据目录，没有向现场 RK3288 安装 APK、尝试 Device Owner、替换 `local.bridge.boot` 或切换 `bridge.smil`。完整安装、设备授权与硬件守护需在独立测试设备验收。

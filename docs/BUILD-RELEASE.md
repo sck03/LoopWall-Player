@@ -2,13 +2,13 @@
 
 管理器、播放器和 Launcher 分别构建，使用独立工作流、入口与标签，不要求 PHP、服务端或外部数据库。第三方 Actions 采用核查时最新稳定版并固定完整提交 SHA（2026-12-30：checkout 7.0.1、setup-node 7.2.0、setup-java 6.3.0、upload-artifact 7.0.2、download-artifact 8.0.2）；应用依赖继续使用锁文件，平台工具链按各模块要求选择，不使用 preview/nightly 代替稳定工具链。
 
-成品入口：[Windows 管理器 v0.1.3](https://github.com/sck03/LoopWall-Player/releases/tag/manager-v0.1.3)、[Android 中文播放器 1082 预发布](https://github.com/sck03/LoopWall-Player/releases/tag/player-v2.0.0-loopwall.1082)。源码提交、最终标签 CI、大小、摘要及验证边界见 [发布验证记录](VALIDATION.md)。
+成品入口：[Windows 管理器 v0.1.4](https://github.com/sck03/LoopWall-Player/releases/tag/manager-v0.1.4)、[Android Player 1083 / Launcher 1001 同签名配套预发布](https://github.com/sck03/LoopWall-Player/releases/tag/launcher-build-2)。源码提交、最终标签 CI、大小、摘要及验证边界见 [发布验证记录](VALIDATION.md)。
 
 ## Windows x64 管理器
 
 GitHub → Actions → **Build Windows manager** → Run workflow。`Lite` 是默认，`Full` 包含完整 WebView2，`Both` 同时输出。成功后下载 `windows-manager-x64` artifact，内含 ZIP 与 SHA256 校验文件；artifact 外层 ZIP 只是 GitHub 的下载封装，运行包在其内部。
 
-本地使用 PowerShell 7、Node.js 24 LTS、Rust stable 的 `x86_64-pc-windows-gnu` host，以及 x64 MinGW GCC/binutils（`gcc.exe`、`objdump.exe` 在 PATH）。工具链与应用架构均为 x64；不能将 ARM64 或 x86 DLL 混入 x64 包。
+本地使用 PowerShell 7、Node.js 24 LTS、Rust stable 的 `x86_64-pc-windows-gnu` host，以及 x64 MinGW GCC/binutils（`gcc.exe`、`objdump.exe` 在 PATH）。管理器 EXE 与其同进程加载的 DLL 均须为 x64，不能混入 ARM64 或 x86 DLL。随包官方 ADB 是独立子进程，当前 `adb.exe` 与 `AdbWinApi.dll`、`AdbWinUsbApi.dll` 均为 x86，三者原样保留且架构一致；管理器不加载这些工具 DLL。
 
 ```powershell
 rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal

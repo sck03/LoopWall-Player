@@ -2,6 +2,8 @@
 
 LoopWall Launcher 是独立 Android 原生应用，源码位于 [`launcher/`](../launcher/)，基于官方 Garlic Launcher 维护。它与播放器、Windows 管理器分别构建，不把设备管理逻辑放进 SMIL 核心。修改日期为 2026-12-30，原作者版权、AGPLv3 和对应源码入口保留；见 [修改说明](../launcher/LOOPWALL.md)。
 
+当前配套预发布为 [launcher-build-2](https://github.com/sck03/LoopWall-Player/releases/tag/launcher-build-2)：Launcher `1.0.0-loopwall.1001` 通用 APK 与 Player `2.0.0-loopwall.1083` 双 ABI，三包同一次临时开发证书，配对证据为同页 `PAIRING.txt`。661 项测试通过，APK 签名与对应源码均已独立静态核验；未在现场安装或完成硬件守护验收。
+
 ## 模块职责与界面
 
 | 模块 | 职责 |

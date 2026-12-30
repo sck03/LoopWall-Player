@@ -16,10 +16,11 @@ LoopWall 数字标牌项目，包含 **Windows 独立管理器**、**基于 Garl
 
 | 程序 | 下载 | 选择说明 |
 | --- | --- | --- |
-| Windows x64 管理器 | [manager-v0.1.3](https://github.com/sck03/LoopWall-Player/releases/tag/manager-v0.1.3) | 推荐 Lite，需已有 WebView2；Full 随附完整运行时。解压整个目录后运行 EXE |
-| Android 中文播放器 | [player-v2.0.0-loopwall.1082](https://github.com/sck03/LoopWall-Player/releases/tag/player-v2.0.0-loopwall.1082) | 预发布，ARMv7 / ARM64 分包；现有 RK3288 使用 `armeabi-v7a` |
+| Windows x64 管理器 | [manager-v0.1.4](https://github.com/sck03/LoopWall-Player/releases/tag/manager-v0.1.4) | 推荐 Lite，需已有 WebView2；Full 随附完整运行时。解压整个目录后运行 EXE |
+| Android 中文播放器 1083 | [同签名配套预发布](https://github.com/sck03/LoopWall-Player/releases/tag/launcher-build-2) | ARMv7 / ARM64 分包；现有 RK3288 使用 `armeabi-v7a` |
+| Android Launcher 1001 | [同签名配套预发布](https://github.com/sck03/LoopWall-Player/releases/tag/launcher-build-2) | 通用 APK，与同页 Player 1083 配套；查看 `PAIRING.txt` |
 
-发布页提供 SHA-256；构建提交、包大小与验证范围见 [发布验证记录](docs/VALIDATION.md)。Android 本次使用 debug 签名，不能覆盖官方不同签名的安装；未自动升级现场设备。Windows EXE 未作 Authenticode 签名。
+发布页提供 SHA-256；构建提交、包大小与验证范围见 [发布验证记录](docs/VALIDATION.md)。Android 配套包使用同一次临时 debug 证书，不能覆盖官方或其他不同签名的安装，也不保证跨次构建覆盖升级；未自动升级现场设备。Windows EXE 未作 Authenticode 签名。
 
 ## 开发与维护
 

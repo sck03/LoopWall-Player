@@ -31,3 +31,5 @@ pwsh -File scripts/clean-workspace.ps1 -LegacyManagerRoot 'D:\projects\garlic-wi
 额外下载的 Android 校验临时工具 `commandlinetools-linux-13114758_latest.zip` 和 `cli19/` 未删除：自动审批在创建清理进程前返回 `blocked by policy`，没有提供更具体原因；实际删除量为 0，未换工具重试，也未计入上述清理总量。它们位于工程外的本地校验目录，不进入 Git 或成品。
 
 本轮另尝试清理工程外 Windows 0.1.2 历史验证的 Lite ZIP、验证 EXE 与原始日志，自动审批同样在执行前返回 `blocked by policy`。三项均未删除，未换工具重试，不计入清理量；保留当前成品、有效 `data/` 与小型验证报告。
+
+管理器 0.1.4 完成本地测试后，再次清理本轮生成的 `windows-manager/src-tauri/target`、`build-cache`、`node_modules`、`dist` 与 `validation` 共 5 个目录。执行前确认无该工程的 Node、Cargo、Rust 或管理器进程，浏览器验证报告与截图已另存至工程外；按删除前文件长度统计，本轮实际移除 3,251,033,214 字节（3.028 GiB）。计量 JSON 保存在工程外 `loopwall-android-validation/manager-014-cleanup.json`。与前轮累计为 14,604,090,348 字节（13.601 GiB），不包含任何被审批拒绝的项目；源码、当前成品、用户数据与测试源码夹具均保留。
