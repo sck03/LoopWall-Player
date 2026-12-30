@@ -1,6 +1,6 @@
 [package]
 name = "garlic-manager"
-version = "0.1.1"
+version = "0.1.2"
 description = "Garlic Player Windows SMIL manager"
 edition = "2021"
 
@@ -31,6 +31,11 @@ mime_guess = "2"
 percent-encoding = "2"
 sha1 = "0.10"
 regex = "1"
+
+[profile.test]
+# Test binaries need fast linking, without large debug information or release LTO.
+debug = 0
+lto = false
 
 [profile.release]
 codegen-units = 1

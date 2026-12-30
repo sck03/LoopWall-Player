@@ -10,8 +10,11 @@ $repositoryRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $managerRoot = Join-Path $repositoryRoot 'windows-manager'
 $runtimeStage = $null
 function Invoke-Checked([string]$Program, [string[]]$Arguments) {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    Write-Host "Starting: $Program $($Arguments -join ' ')"
     & $Program @Arguments
     if ($LASTEXITCODE -ne 0) { throw "$Program failed with exit code $LASTEXITCODE" }
+    Write-Host ("Completed {0} in {1:N1}s" -f $Program, $timer.Elapsed.TotalSeconds)
 }
 Push-Location $managerRoot
 try {
@@ -20,12 +23,13 @@ try {
         throw 'This portable build requires Rust stable-x86_64-pc-windows-gnu and an x64 MinGW toolchain. See docs/BUILD-RELEASE.md.'
     }
     if (-not $Objdump) { $Objdump = (Get-Command objdump.exe -ErrorAction Stop).Source }
+    Invoke-Checked node @('scripts/verify-version.mjs')
     Invoke-Checked npm.cmd @('ci')
     Invoke-Checked npm.cmd @('test')
     Invoke-Checked npm.cmd @('run', 'build')
     $cargoTarget = Join-Path $managerRoot 'src-tauri/target'
     $cargoPlatform = 'x86_64-pc-windows-gnu'
-    Invoke-Checked cargo @('test', '--locked', '--target-dir', $cargoTarget, '--target', $cargoPlatform, '--release', '--features', 'custom-protocol', '--manifest-path', 'src-tauri/Cargo.toml', '--lib')
+    Invoke-Checked cargo @('test', '--locked', '--target-dir', $cargoTarget, '--target', $cargoPlatform, '--features', 'custom-protocol', '--manifest-path', 'src-tauri/Cargo.toml', '--lib')
     Invoke-Checked cargo @('build', '--locked', '--target-dir', $cargoTarget, '--target', $cargoPlatform, '--release', '--features', 'custom-protocol', '--manifest-path', 'src-tauri/Cargo.toml')
     $executable = Join-Path $cargoTarget "$cargoPlatform/release/garlic-manager.exe"
     $cacheRoot = Join-Path $managerRoot 'build-cache'

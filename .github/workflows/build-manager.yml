@@ -56,9 +56,7 @@ jobs:
         shell: pwsh
         env:
           RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          $version = (Get-Content windows-manager/package.json -Raw | ConvertFrom-Json).version
-          if ($env:RELEASE_TAG -cne "manager-v$version") { throw 'Tag must match the manager package version' }
+        run: node windows-manager/scripts/verify-version.mjs
       - name: Build, test and verify portable archives
         shell: pwsh
         env:

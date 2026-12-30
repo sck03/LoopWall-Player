@@ -1,3 +1,4 @@
+import { version as appVersion } from "../package.json";
 import {
   useCallback,
   useEffect,
@@ -1198,7 +1199,7 @@ export default function App() {
           </button>
           <div className="build-info">
             <span>RUST + TAURI</span>
-            <span>v0.1.1</span>
+            <span>v{appVersion}</span>
           </div>
         </div>
       </aside>
