@@ -548,10 +548,33 @@ extern "C"
     JNIEXPORT jstring JNICALL Java_com_sagiadinos_garlic_player_NativeCore_changeSettings(JNIEnv *env, jclass,
                                                                                         jlong handle, jstring values)
     {
-        json           given = json::parse(text(env, values), nullptr, false);
-        PlayerSettings next{given.value("playerName", ""), given.value("indexUri", ""),
-                            given.value("httpdEnabled", true),
-                            static_cast<std::uint16_t>(given.value("httpdPort", 8080))};
+        const json given = json::parse(text(env, values), nullptr, false);
+        if (!given.is_object())
+            return javaString(env, "invalid settings");
+        auto name = given.find("playerName");
+        auto index = given.find("indexUri");
+        auto enabled = given.find("httpdEnabled");
+        auto port = given.find("httpdPort");
+        if (name == given.end() || !name->is_string() || index == given.end() || !index->is_string() ||
+            enabled == given.end() || !enabled->is_boolean())
+            return javaString(env, "invalid settings");
+        if (port == given.end() || !port->is_number_integer())
+            return javaString(env, "invalid port");
+        // Check the original signed/unsigned integer before narrowing; 65537 must never become port 1.
+        std::uint64_t checked_port = 0;
+        if (port->is_number_unsigned())
+            checked_port = port->get<std::uint64_t>();
+        else
+        {
+            auto signed_port = port->get<std::int64_t>();
+            if (signed_port < 1)
+                return javaString(env, "invalid port");
+            checked_port = static_cast<std::uint64_t>(signed_port);
+        }
+        if (checked_port < 1 || checked_port > 65535)
+            return javaString(env, "invalid port");
+        PlayerSettings next{name->get<std::string>(), index->get<std::string>(), enabled->get<bool>(),
+                            static_cast<std::uint16_t>(checked_port)};
         std::string error = ask<std::string>(bridge(handle)->core(),
                                              [next](PlayerRuntimeApi &api)
                                              {
