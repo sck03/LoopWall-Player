@@ -16,7 +16,7 @@ $env:RUSTUP_TOOLCHAIN = 'stable-x86_64-pc-windows-gnu'
 ./scripts/build-manager.ps1 -Package Both
 ```
 
-入口执行 `npm ci`、前端测试/构建、Cargo locked 测试/release 构建、DLL 依赖收集、便携目录和 ZIP 校验。使用 `custom-protocol`，避免发布 EXE 尝试连接开发服务器。输出在 `windows-manager/release/`，不包含个人 `data/`。Full 的 Fixed Runtime 不裁剪内部文件；Lite 需要目标电脑已有系统 WebView2。未提供代码签名证书的 Windows EXE 没有 Authenticode 签名。
+入口执行 `npm ci`、前端测试/构建、Cargo locked 测试/release 构建、DLL 依赖收集、便携目录和 ZIP 校验。测试与成品统一使用 release 优化级别和 `custom-protocol` feature，复用适用的构建缓存，避免另外保留完整 debug 构建；Cargo 测试的 unwind 与成品的 abort 策略仍可能分别构建部分依赖。使用 `custom-protocol`，避免发布 EXE 尝试连接开发服务器。输出在 `windows-manager/release/`，不包含个人 `data/`。Full 的 Fixed Runtime 不裁剪内部文件；Lite 需要目标电脑已有系统 WebView2。未提供代码签名证书的 Windows EXE 没有 Authenticode 签名。
 
 发布：确认 `package.json`、Cargo 与 Tauri 版本一致后，推送 `manager-v<版本>` 标签，例如 `manager-v0.1.1`。标签必须与管理器版本匹配；工作流构建 Both，全部校验通过后发布该标签的 GitHub Release。日常提交 main 不自动发布。历史本地 v0.1.1 包的大小/摘要见 [交付记录](WINDOWS-MANAGER-0.1.1.md)。新构建工具链或随包文档变化会产生新的摘要，不应沿用旧摘要。
 
