@@ -19,6 +19,8 @@ DeviceConfig: `{adbPath,address,root,smilPath,packageName,activity}`. Defaults a
 
 `src/api.ts` 和 `types.ts` 负责前端调用与类型，`local.rs`、`preview.rs`、`storage.rs` 分别处理本机素材、受限预览与便携存储，`lib.rs` 负责命令装配。
 
+`src/App.tsx` 协调工作区状态与操作；`src/components/ui.tsx` 提供 `Button`、`IconButton`、`Empty`、`FieldRow`、`Num`，`FormDialog.tsx` 定义 `Field`、`DialogSpec` 并渲染对话框，`PreviewMedia.tsx` 渲染隔离素材预览和分区模拟，`ScheduleFields.tsx` 提供受控排期表单与星期显示标签。组件不依赖 `App.tsx`；既有排期判定、工程变换、关闭保护和许可状态继续由各自纯逻辑模块负责。
+
 ## Tauri command API
 `compile_smil({project}) -> {xml,warnings}`; `import_smil({xml}) -> Project`; `validate_smil({xml}) -> true`; `read_text({path}) -> string`; `write_text({path,content}) -> void`; `save_project({path,project})`; `load_project({path}) -> Project`; `inspect_asset({path,entry?}) -> {name,kind,isDirectory,entry,source,bytes,fileCount,warnings:string[]}`; `extract_zip({path}) -> {same asset info}`; `preview_url({path,entry?}) -> string` (isolated localhost file server, supports Range); `open_external({url})`; `connect_device({config})`; `list_directory({config,path})`; `directory_usage({config,path})`; `create_directory({config,path})`; `move_remote({config,from,to})`; `delete_remote({config,path})`; `upload_path({config,local,remote})`; `download_path({config,remote,local})`; `deploy_project({config,project,xml,apply})`; `apply_player({config,smilPath})`; `get_settings()->DeviceConfig`; `save_settings({config})`. Operations return Result errors. Deployment progress optional event `task-progress` payload `{message}`. main window permissions only. Native open/save dialog filters through frontend plugin-dialog. Browser dev may mock via api.ts only if !isTauri; clearly label demo environment, no fake device success.
 

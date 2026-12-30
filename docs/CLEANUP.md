@@ -9,7 +9,7 @@ pwsh -File scripts/clean-workspace.ps1
 # 也清理原来的独立管理器工程（用自己的绝对路径）
 pwsh -File scripts/clean-workspace.ps1 -LegacyManagerRoot 'D:\projects\garlic-windows-manager'
 # 先保存验证摘要、关闭该工程的应用/编译进程，再执行相同计划
-pwsh -File scripts/clean-workspace.ps1 -Execute
+pwsh -File scripts/clean-workspace.ps1 -LegacyManagerRoot 'D:\projects\garlic-windows-manager' -Execute
 ```
 
 脚本只清理明确的构建缓存、依赖、测试产物及 `.previous-*` 旧便携包，不删除当前 Full/Lite 成品、源码、工程、素材、工具或许可。旧包发现实际 `data/` 时拒绝删除；先检查迁移与备份。`validation/` 是测试专用目录，运行副本和旧浏览器测试数据库可清理，需留证的报告/图片应先复制到其他本地目录。脚本不触碰 AppData、系统用户数据、ADB 密钥或广告机目录。

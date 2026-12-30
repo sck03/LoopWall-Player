@@ -15,7 +15,6 @@ import {
   Plus,
   ArrowUp,
   ArrowDown,
-  ArrowLeft,
   ArrowRight,
   Upload,
   Download,
@@ -50,7 +49,6 @@ import {
   Minimize2,
   ZoomIn,
   ZoomOut,
-  Circle,
   Square,
   Info,
   Send,
@@ -60,7 +58,11 @@ import {
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { call, chooseFiles, chooseFolder, desktop, savePath } from "./api";
-import { resizeProject, scheduleActive, localDate } from "./project";
+import { resizeProject, localDate } from "./project";
+import { Button, Empty, FieldRow, IconButton, Num } from "./components/ui";
+import { FormDialog, type DialogSpec, type Field } from "./components/FormDialog";
+import { PreviewMedia, SimulatedRegion } from "./components/PreviewMedia";
+import { ScheduleFields, weekdayLabels } from "./components/ScheduleFields";
 import { requestRuntimeNotice } from "./runtimeConsent";
 import { createCloseGuard } from "./closeGuard";
 import { fitCanvasScale, stepCanvasScale } from "./canvas";
@@ -70,7 +72,6 @@ import {
   type Asset,
   type AssetInfo,
   type PlaylistItem,
-  type Schedule,
   type DeviceInfo,
   type RemoteEntry,
   type CompileResult,
@@ -87,23 +88,6 @@ import {
 
 type Page = "editor" | "assets" | "calendar" | "files" | "publish";
 type Log = { time: string; message: string; error?: boolean };
-type Field = {
-  key: string;
-  label: string;
-  value?: string;
-  placeholder?: string;
-  type?: string;
-  hint?: string;
-  options?: { value: string; label: string }[];
-};
-type DialogSpec = {
-  title: string;
-  description?: string;
-  fields: Field[];
-  danger?: boolean;
-  submit?: string;
-  resolve: (v: Record<string, string> | null) => void;
-};
 const colors = [
   "#24a98d",
   "#4e8cdd",
@@ -112,7 +96,6 @@ const colors = [
   "#e17283",
   "#7c9c51",
 ];
-const week = ["一", "二", "三", "四", "五", "六", "日"];
 const assetIcon = (kind: string, size = 18) =>
   kind === "image" ? (
     <ImageIcon size={size} />
@@ -130,389 +113,6 @@ const prettyTime = (s: string) =>
       : /^\d+(\.\d+)?s$/.test(s)
         ? s.replace("s", " 秒")
         : s;
-function Button({
-  children,
-  onClick,
-  kind = "",
-  disabled = false,
-  title = "",
-  className = "",
-  type = "button",
-}: {
-  children: ReactNode;
-  onClick?: () => void;
-  kind?: string;
-  disabled?: boolean;
-  title?: string;
-  className?: string;
-  type?: "button" | "submit";
-}) {
-  return (
-    <button
-      type={type}
-      className={`btn ${kind} ${className}`}
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-    >
-      {children}
-    </button>
-  );
-}
-function IconButton({
-  children,
-  onClick,
-  title,
-  disabled = false,
-  danger = false,
-}: {
-  children: ReactNode;
-  onClick: () => void;
-  title: string;
-  disabled?: boolean;
-  danger?: boolean;
-}) {
-  return (
-    <button
-      className={`icon-btn ${danger ? "danger-text" : ""}`}
-      onClick={onClick}
-      title={title}
-      aria-label={title}
-      disabled={disabled}
-    >
-      {children}
-    </button>
-  );
-}
-function Empty({
-  icon,
-  title,
-  detail,
-  action,
-}: {
-  icon: ReactNode;
-  title: string;
-  detail: string;
-  action?: ReactNode;
-}) {
-  return (
-    <div className="empty">
-      <div className="empty-icon">{icon}</div>
-      <strong>{title}</strong>
-      <p>{detail}</p>
-      {action}
-    </div>
-  );
-}
-function FieldRow({
-  label,
-  children,
-  hint,
-}: {
-  label: string;
-  children: ReactNode;
-  hint?: string;
-}) {
-  return (
-    <label className="field">
-      <span>{label}</span>
-      {children}
-      {hint && <small>{hint}</small>}
-    </label>
-  );
-}
-function Num({
-  value,
-  onChange,
-  min = 0,
-  max = 99999,
-  disabled = false,
-}: {
-  value: number;
-  onChange: (n: number) => void;
-  min?: number;
-  max?: number;
-  disabled?: boolean;
-}) {
-  return (
-    <input
-      type="number"
-      disabled={disabled}
-      value={value}
-      min={min}
-      max={max}
-      onChange={(e) =>
-        onChange(Math.min(max, Math.max(min, Number(e.target.value) || 0)))
-      }
-    />
-  );
-}
-
-function FormDialog({ spec, close }: { spec: DialogSpec; close: () => void }) {
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(spec.fields.map((f) => [f.key, f.value || ""])),
-  );
-  return (
-    <div
-      className="modal-backdrop"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
-          spec.resolve(null);
-          close();
-        }
-      }}
-    >
-      <form
-        className="modal form-modal"
-        onSubmit={(e) => {
-          e.preventDefault();
-          spec.resolve(values);
-          close();
-        }}
-      >
-        <div className="modal-title">
-          <h2>{spec.title}</h2>
-          <IconButton
-            title="关闭"
-            onClick={() => {
-              spec.resolve(null);
-              close();
-            }}
-          >
-            <X size={20} />
-          </IconButton>
-        </div>
-        {spec.description && (
-          <p className="dialog-description">{spec.description}</p>
-        )}
-        {spec.fields.map((f) => (
-          <FieldRow key={f.key} label={f.label} hint={f.hint}>
-            {f.options ? (
-              <select
-                value={values[f.key]}
-                onChange={(e) =>
-                  setValues({ ...values, [f.key]: e.target.value })
-                }
-              >
-                {f.options.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                autoFocus={f === spec.fields[0]}
-                type={f.type || "text"}
-                value={values[f.key]}
-                placeholder={f.placeholder}
-                onChange={(e) =>
-                  setValues({ ...values, [f.key]: e.target.value })
-                }
-              />
-            )}
-          </FieldRow>
-        ))}
-        <div className="modal-actions">
-          <Button
-            onClick={() => {
-              spec.resolve(null);
-              close();
-            }}
-          >
-            取消
-          </Button>
-          <Button type="submit" kind={spec.danger ? "danger" : "primary"}>
-            {spec.danger ? <Trash2 size={15} /> : <Check size={16} />}{" "}
-            {spec.submit || "确定"}
-          </Button>
-        </div>
-      </form>
-    </div>
-  );
-}
-
-function PreviewMedia({
-  asset,
-  playing = true,
-  fit = "meet",
-  onEnded,
-}: {
-  asset?: Asset;
-  playing?: boolean;
-  fit?: string;
-  onEnded?: () => void;
-}) {
-  const [url, setUrl] = useState(""),
-    [error, setError] = useState("");
-  const video = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    let current = true;
-    setUrl("");
-    setError("");
-    if (!asset) return;
-    if (/^https?:\/\//i.test(asset.source)) {
-      setUrl(asset.source);
-      return;
-    }
-    call<string>("preview_url", {
-      path: asset.source,
-      entry: asset.isDirectory ? asset.entry : undefined,
-    })
-      .then((u) => {
-        if (current) setUrl(u);
-      })
-      .catch((e) => {
-        if (current) setError(String(e.message || e));
-      });
-    return () => {
-      current = false;
-    };
-  }, [asset?.source, asset?.entry, asset?.isDirectory]);
-  useEffect(() => {
-    if (video.current) {
-      if (playing) video.current.play().catch(() => {});
-      else video.current.pause();
-    }
-  }, [playing, url]);
-  if (!asset)
-    return (
-      <div className="preview-placeholder">
-        <Layers3 size={28} />
-        <span>空分区</span>
-      </div>
-    );
-  if (error)
-    return (
-      <div className="preview-placeholder error">
-        <AlertTriangle size={24} />
-        <span>{error}</span>
-      </div>
-    );
-  if (!url)
-    return (
-      <div className="preview-placeholder">
-        <LoaderCircle className="spin" size={24} />
-        <span>正在加载资源…</span>
-      </div>
-    );
-  const objectFit =
-    fit === "slice" ? "cover" : fit === "fill" ? "fill" : "contain";
-  return asset.kind === "image" ? (
-    <img
-      src={url}
-      alt={asset.name}
-      style={{ objectFit }}
-      onError={() => setError("图片无法解码，请检查素材格式")}
-    />
-  ) : asset.kind === "video" ? (
-    <video
-      ref={video}
-      src={url}
-      controls
-      autoPlay={playing}
-      playsInline
-      onEnded={onEnded}
-      style={{ objectFit }}
-      onError={() =>
-        setError("视频无法播放。请检查源文件及 WebView2 的编码支持。")
-      }
-    />
-  ) : (
-    <iframe
-      title={asset.name}
-      src={url}
-      sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-      referrerPolicy="no-referrer"
-    />
-  );
-}
-
-function SimulatedRegion({
-  region,
-  assets,
-  playing,
-}: {
-  region: Region;
-  assets: Asset[];
-  playing: boolean;
-}) {
-  const [index, setIndex] = useState(0);
-  const [videoPass, setVideoPass] = useState(0);
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    if (!playing) return;
-    const timer = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, [playing]);
-  const scheduled = region.items
-    .filter((i) => i.schedule && scheduleActive(i.schedule, now))
-    .sort((a, b) => (b.schedule?.priority || 0) - (a.schedule?.priority || 0));
-  const pool = scheduled.length
-    ? [scheduled[0]]
-    : region.items.filter((i) => !i.schedule);
-  const signature = pool.map((i) => i.id).join(",");
-  const finished =
-    region.repeat !== "indefinite" &&
-    !scheduled.length &&
-    index >= pool.length * (Number(region.repeat) || 1);
-  const item = finished ? undefined : pool[index % Math.max(1, pool.length)];
-  useEffect(() => {
-    setIndex(0);
-    setVideoPass(0);
-  }, [signature]);
-  useEffect(() => {
-    if (
-      !playing ||
-      !item ||
-      item.duration === "indefinite" ||
-      item.repeat === "indefinite" ||
-      item.duration === "media" ||
-      !item.duration
-    )
-      return;
-    const n = parseFloat(item.duration);
-    if (!Number.isFinite(n) || n <= 0) return;
-    const repeats = Number(item.repeat) || 1;
-    const timer = setTimeout(
-      () => setIndex((v) => v + 1),
-      Math.min(n * repeats * 1000, 2147483647),
-    );
-    return () => clearTimeout(timer);
-  }, [playing, index, item?.id, item?.duration, item?.repeat, signature]);
-  return (
-    <div
-      className="sim-region"
-      style={{
-        left: region.x,
-        top: region.y,
-        width: region.width,
-        height: region.height,
-        zIndex: region.z,
-      }}
-    >
-      <PreviewMedia
-        key={`${item?.id || "empty"}-${index}-${videoPass}`}
-        asset={assets.find((a) => a.id === item?.assetId)}
-        playing={playing}
-        fit={region.fit}
-        onEnded={() => {
-          if (item?.duration === "media" || !item?.duration) {
-            if (
-              item?.repeat === "indefinite" ||
-              videoPass + 1 < (Number(item?.repeat) || 1)
-            )
-              setVideoPass((v) => v + 1);
-            else {
-              setVideoPass(0);
-              setIndex((v) => v + 1);
-            }
-          }
-        }}
-      />
-    </div>
-  );
-}
 
 export default function App() {
   const [project, setProject] = useState<Project>(() => newProject());
@@ -2730,7 +2330,7 @@ export default function App() {
                                   {i.schedule
                                     ? i.schedule.weekdays.length
                                       ? i.schedule.weekdays
-                                          .map((d) => week[d - 1])
+                                          .map((d) => weekdayLabels[d - 1])
                                           .join(" / ")
                                       : "每天"
                                     : "每天"}
@@ -3554,89 +3154,6 @@ export default function App() {
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function ScheduleFields({
-  value: s,
-  onChange,
-  disabled,
-}: {
-  value: Schedule;
-  onChange: (s: Schedule) => void;
-  disabled: boolean;
-}) {
-  return (
-    <div className="schedule-fields">
-      <div className="field-grid">
-        <FieldRow label="开始日期">
-          <input
-            type="date"
-            value={s.startDate}
-            disabled={disabled}
-            onChange={(e) => onChange({ ...s, startDate: e.target.value })}
-          />
-        </FieldRow>
-        <FieldRow label="结束日期">
-          <input
-            type="date"
-            value={s.endDate}
-            disabled={disabled}
-            onChange={(e) => onChange({ ...s, endDate: e.target.value })}
-          />
-        </FieldRow>
-      </div>
-      <span className="small-label">播放星期（全不选表示每天）</span>
-      <div className="weekdays">
-        {week.map((d, i) => (
-          <button
-            key={d}
-            disabled={disabled}
-            className={s.weekdays.includes(i + 1) ? "selected" : ""}
-            onClick={() =>
-              onChange({
-                ...s,
-                weekdays: s.weekdays.includes(i + 1)
-                  ? s.weekdays.filter((n) => n !== i + 1)
-                  : [...s.weekdays, i + 1].sort(),
-              })
-            }
-          >
-            {d}
-          </button>
-        ))}
-      </div>
-      <div className="field-grid">
-        <FieldRow label="每日开始">
-          <input
-            type="time"
-            value={s.startTime}
-            disabled={disabled}
-            onChange={(e) => onChange({ ...s, startTime: e.target.value })}
-          />
-        </FieldRow>
-        <FieldRow label="每日结束">
-          <input
-            type="time"
-            value={s.endTime}
-            disabled={disabled}
-            onChange={(e) => onChange({ ...s, endTime: e.target.value })}
-          />
-        </FieldRow>
-      </div>
-      {s.startTime > s.endTime && (
-        <p className="field-hint amber-text">此时段跨午夜，结束于次日。</p>
-      )}
-      <FieldRow label="重叠时的优先级（高数值优先）">
-        <Num
-          disabled={disabled}
-          value={s.priority}
-          min={0}
-          max={999}
-          onChange={(priority) => onChange({ ...s, priority })}
-        />
-      </FieldRow>
     </div>
   );
 }

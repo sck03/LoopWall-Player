@@ -7,6 +7,8 @@
 | 位置 | 职责 | 边界 |
 | --- | --- | --- |
 | `windows-manager/src/App.tsx` | 编辑器工作区及用户操作协调 | 通过 `api.ts` 调后端，避免在视图中执行文件或设备操作 |
+| `src/components/ui.tsx`、`FormDialog.tsx` | 通用按钮、空态、表单控件与字段对话框 | 对话框字段与规格类型在组件模块定义；不依赖工作区状态 |
+| `src/components/PreviewMedia.tsx`、`ScheduleFields.tsx` | 素材预览、分区轮播模拟与排期表单 | 预览通过 `api.ts` 获取受限资源地址；排期判定复用 `project.ts`，表单只传递值和回调 |
 | `src/project.ts`、`canvas.ts`、`closeGuard.ts`、`runtimeConsent.ts` | 工程变换、画布几何、关闭保护、许可状态 | 纯逻辑可独立测试；设计像素与屏幕缩放明确换算 |
 | `src/api.ts`、`types.ts` | IPC 适配与前端类型 | 业务错误向用户中文呈现；浏览器演示不得伪造设备成功 |
 | `src-tauri/src/model.rs`、`smil.rs` | 数据模型、校验、SMIL 编译及导入 | 不依赖界面；原文模式保留未知 XML，不静默丢弃高级内容 |
@@ -18,7 +20,7 @@
 | `player/src/player-ui/sdl/` | SDL 桌面界面、mpv 视频、CEF 网页 | 中文字体需覆盖实际字形；缺视频/网页依赖的降级包不可作为全功能包 |
 | 根 `scripts/`、`config/`、`.github/` | 构建入口、依赖基线、CI/发布/同步 | 管理器和播放器分开构建，不把本机绝对路径写入脚本 |
 
-表中管理器 `src/` 与 `src-tauri/` 相对 `windows-manager/`。`App.tsx` 仍是工作区协调组件，后续新增大型面板应提取为组件与独立状态逻辑，不继续把业务或设备命令堆入视图。
+表中管理器 `src/` 与 `src-tauri/` 相对 `windows-manager/`。`App.tsx` 保留工作区状态、工程编辑和用户操作协调，通用 UI、字段对话框、预览与排期表单已提取到 `src/components/`。组件通过 props 与回调交互，不能反向导入 `App.tsx`；纯工程、画布和许可逻辑保留在各自模块。后续新增大型面板应提取为组件与独立状态逻辑，不继续把业务或设备命令堆入视图。
 
 ## 界面约定
 
