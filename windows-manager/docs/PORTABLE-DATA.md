@@ -46,4 +46,4 @@ $env:GARLIC_MANAGER_DATA_DIR = 'E:\GarlicManagerData'
 
 发布 ZIP 明确排除根 `data/`，不会分发设备设置、许可确认或浏览器记录。`SHA256SUMS` 只列静态发布文件，包括声明包名与运行模式的 `PACKAGE.json`；`verify-package.mjs` 忽略根 `data` 的可变内容，继续检查应用、运行组件和静态清单；`verify-zip.ps1` 自动读取包内元数据，只接受完整版和精简版的既定名称与目录结构，拒绝包含根 `data`、完整包缺浏览器或精简包混入浏览器的 ZIP。向另一台电脑分发 ZIP 时由接收方首次运行创建自己的 `data`。
 
-数据保护的独立夹具测试为 `scripts/package-data.test.ps1`，结果见 [`validation/package-data/report.json`](../validation/package-data/report.json)。运行该脚本只在 `validation/package-data` 内创建测试夹具，不构建、启动或替换正式程序，也不删除原始数据或旧包。
+源码中的 `scripts/package-data.test.ps1` 可独立验证数据保护。脚本只在 `validation/package-data` 中创建测试夹具和 `report.json`，不构建、启动或替换正式程序，也不删除原始数据或旧包。测试报告不随便携包分发。

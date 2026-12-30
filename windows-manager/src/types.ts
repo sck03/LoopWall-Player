@@ -20,6 +20,7 @@ export interface PlaylistItem {
   assetId: string;
   duration: string;
   repeat: string;
+  transitionFill?: boolean;
   schedule?: Schedule;
 }
 export interface Region {

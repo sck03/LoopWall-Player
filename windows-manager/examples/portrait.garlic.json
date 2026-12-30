@@ -53,11 +53,11 @@
   "assets": [
     {
       "id": "welcome",
-      "name": "欢迎画面.svg",
+      "name": "欢迎画面.png",
       "kind": "image",
-      "source": "assets/welcome.svg",
+      "source": "assets/welcome.png",
       "entry": "",
-      "devicePath": "/sdcard/garlic-player/manager-demo/welcome.svg",
+      "devicePath": "/sdcard/garlic-player/manager-demo/welcome.png",
       "isDirectory": false
     },
     {

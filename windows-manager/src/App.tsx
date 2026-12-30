@@ -464,7 +464,7 @@ export default function App() {
         log(
           p.smilMode === "preserve"
             ? "已保留原始 SMIL。高级语法可在 SMIL 页面编辑。"
-            : "已打开 SMIL 并恢复可视化编排",
+            : "已从 SMIL 恢复可视化编排。素材使用设备路径或网址，重新上传本地素材请打开 .garlic.json 工程。",
         );
       } else {
         load(await call<Project>("load_project", { path }), path);
@@ -1910,8 +1910,8 @@ export default function App() {
                         <FieldRow label="播放时长">
                           <select
                             value={
-                              ["media", "indefinite"].includes(item.duration)
-                                ? item.duration
+                              ["", "media", "indefinite"].includes(item.duration)
+                                ? item.duration || "media"
                                 : "custom"
                             }
                             disabled={locked}
@@ -1946,7 +1946,7 @@ export default function App() {
                           />
                         </FieldRow>
                       </div>
-                      {!["media", "indefinite"].includes(item.duration) && (
+                      {!["", "media", "indefinite"].includes(item.duration) && (
                         <FieldRow label="时长（秒）">
                           <input
                             type="number"
@@ -1962,6 +1962,23 @@ export default function App() {
                             }
                           />
                         </FieldRow>
+                      )}
+                      {itemAsset.kind !== "web" && (
+                        <label
+                          className="check-row"
+                          title={'导出 fill="transition"。由播放器保留画面，实际效果取决于设备。'}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={!!item.transitionFill}
+                            disabled={locked}
+                            onChange={(e) => {
+                              const transitionFill = e.target.checked;
+                              updateItem((i) => ({ ...i, transitionFill }));
+                            }}
+                          />
+                          <span>切换时保留画面至下一项</span>
+                        </label>
                       )}
                       <label className="check-row">
                         <input
@@ -2762,7 +2779,7 @@ export default function App() {
             </>
           )}
 
-          {page === "maintenance" && (
+          <div hidden={page !== "maintenance"}>
             <AppMaintenance
               config={project.device}
               busy={!!busy}
@@ -2771,7 +2788,7 @@ export default function App() {
               confirm={confirm}
               onDeviceSettings={() => setPage("files")}
             />
-          )}
+          </div>
 
           {page === "publish" && (
             <div className="publish-grid">

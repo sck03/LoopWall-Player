@@ -31,7 +31,6 @@ import java.util.UUID;
 public class MainConfiguration
 {
     private SharedPreferencesModel Model;
-    private final String DEFAULT_CONTENT_URL = "https://indexes.smil-control.com";
     public enum STANDBY_MODE {
         no_standby,
         partially,
@@ -46,7 +45,9 @@ public class MainConfiguration
     public void firstStart(RootChecker MyRootChecker)
     {
         Model.storeString("uuid", UUID.randomUUID().toString());
-        storeSmilIndex(DEFAULT_CONTENT_URL);
+        // Never replace a previously provisioned index or contact a demo server.
+        if (getSmilIndex() == null)
+            storeSmilIndex("");
         setIsDeviceRooted(MyRootChecker.isDeviceRooted());
     }
 

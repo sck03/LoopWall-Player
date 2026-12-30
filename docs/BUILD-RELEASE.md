@@ -24,7 +24,7 @@ $env:RUSTUP_TOOLCHAIN = 'stable-x86_64-pc-windows-gnu'
 
 0.1.3 起，构建先运行许可证校验回归测试，再对源码 `licenses/DEPENDENCIES.json` 的每项实际字节核对 SHA-256；两种便携包复制完成后由包校验再次核对。许可文本按 `.gitattributes` 保留原始字节，不能只更新 ZIP 的外层摘要来掩盖内部许可证清单过期；换行转换同样视为需要修复的摘要不一致。
 
-0.1.4 起，管理器可从发布页下载和校验 Android APK，支持本地包检查、保留数据安装及可选 Device Owner 尝试；操作说明见 [应用维护](APP-MAINTENANCE.md)。下载与临时文件均使用运行目录下的便携数据目录。
+0.1.5 起，管理器默认只安装，另行确认普通 HOME、安装后尝试 Device Owner 或撤销测试管理权限。新示例包含横屏、竖屏的工程和 SMIL、PNG、H.264 及离线网页，目录和 ZIP 校验都要求这些文件。详见 [应用维护](APP-MAINTENANCE.md)。
 
 ## Android 播放器
 
@@ -38,18 +38,30 @@ GitHub → Actions → **Build Android player** → Run workflow，输出 ARM64 
 
 ## Android Launcher 与同签名配套包
 
-GitHub → Actions → **Build Android launcher** → Run workflow。`build_paired_player` 默认启用，构建 Launcher 通用 APK 与 Player ARM64/ARMv7 两包。只需 Launcher 时可关闭；三者使用同一次构建证书并逐包比较证书 SHA-256，报告为 `PAIRING.txt`。下载 `LoopWall-Launcher-Android` artifact，单测结果另存为 test-reports。
+在 GitHub Actions 的 **Build Android launcher** 选择 Run workflow。默认启用 `build_paired_player`，同时构建 ARM64 和 ARMv7 Player。关闭后只构建 Launcher。下载 `LoopWall-Launcher-Android` 及独立测试报告。工作流检查 APK 数量、签名证书 SHA-256，结果随 `PAIRING.txt` 提供。
 
-Launcher 独立入口：
+| 签名来源 | Launcher | 启用配套 Player 时 | 总 APK 数（仅 Launcher 时） |
+| --- | --- | --- | --- |
+| 临时开发证书 | 普通 Release 和 `testOnly` Debug | 两个 ABI 的开发版 | 4（2） |
+| 长期签名 secrets | 普通 Release | 两个 ABI 的 Release | 3（1） |
+
+**Release 仅代表构建类型。** 检查配套报告中的签名来源。临时证书仅在该次构建内共享，无法用于后续覆盖升级。生产证书签署的测试版不随工作流公开。
+
+独立构建示例
 
 ```bash
 export ANDROID_HOME=/absolute/path/to/android-sdk
-bash scripts/build-launcher-android.sh --version 1.0.0-loopwall.1001
-# 长期密钥通过 ANDROID_* 环境变量提供，勿写入源码
-bash scripts/build-launcher-android.sh --version 1.0.0-loopwall.1002 --release
+# 默认按 gradle.properties 的基线构建 testOnly Debug
+bash scripts/build-launcher-android.sh
+# 普通版需要通过 ANDROID_* 环境变量提供签名信息
+bash scripts/build-launcher-android.sh --version 1.0.0-loopwall.1004 --release
+# 使用隔离测试证书，在同一次 Gradle 构建内打出普通版和测试版
+bash scripts/build-launcher-android.sh --release --also-test --output /absolute/path/to/qa
 ```
 
-要求 Java 17、SDK 36 / build-tools 36.0.0；Gradle 8.13 的分发包有 SHA-256 固定，AGP 8.12.3。最低 API 25、target API 29；Java 原生通用 APK 不包含播放器的 C++ 解码库。独立脚本先运行全部 `testGarlicLauncherDebugUnitTest`（含 API25/35 Robolectric 契约），再构建 APK、生成 runtime CycloneDX SBOM，并校验包名、版本、最低 API、架构和签名。上游 flavor/task 名保留，显示品牌与图标使用 LoopWall。
+版本在 `launcher/gradle.properties` 统一维护，当前 `buildNumber=1003`。本地默认取基线，CI 默认加本工作流的 `GITHUB_RUN_NUMBER`。标签或显式版本的最后一段数字作为 versionCode，升级前检查不低于设备版本。Player 的构建号独立。
+
+Launcher 的源代码和字节码目标为 Java 17。完整测试使用 JDK 21，JDK 17 下 Robolectric 只运行到 API 35。工作流为 Launcher、Player 分别设定 JDK 21 和 17。需要 SDK 36、build-tools 36.0.0、Gradle 8.13 和 AGP 8.12.3。脚本在 Git Bash 使用 Gradle 批处理入口。先运行单元测试、构建 APK 与 CycloneDX SBOM，再核对包名、版本、最低 API 25、原生库、签名和清单标志。普通版禁止 `debuggable` 和 `testOnly`，测试版必须声明 `testOnly`。
 
 生产签名 secrets 为 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。配置后同 job 的两模块均 release 构建。未配置时，工作流生成一次临时开发密钥供两模块共用，构建结束移除、不上传私钥。不同运行的开发密钥不能保证覆盖升级，也不能覆盖官方签名；已有 1082 debug 包不能默认与新 Launcher 配对。长期使用应由仓库所有者妥善保管同一生产证书。
 

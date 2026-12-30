@@ -59,7 +59,7 @@ const executableHash = await hash(path.join(bundle, 'Garlic-Manager.exe'));
 const sourceExecutable = process.argv[3] ? path.resolve(process.argv[3]) : path.join(root, 'src-tauri', 'target', 'release', 'garlic-manager.exe');
 const sourceHash = await hash(sourceExecutable);
 if (executableHash !== sourceHash) errors.push('Portable executable differs from release build');
-const requiredFiles = ['PACKAGE.json', 'WebView2Loader.dll', 'tools/adb.exe', 'tools/AdbWinApi.dll', 'tools/AdbWinUsbApi.dll', 'README.md', 'licenses/DEPENDENCIES.json', 'licenses/runtime/Microsoft-WebView2-Fixed-Runtime-License.html', 'licenses/runtime/Microsoft-WebView2-SDK-1.0.3800.47-LICENSE.txt', 'examples/portrait.garlic.json', 'examples/landscape.garlic.json'];
+const requiredFiles = ['PACKAGE.json', 'WebView2Loader.dll', 'tools/adb.exe', 'tools/AdbWinApi.dll', 'tools/AdbWinUsbApi.dll', 'README.md', 'licenses/DEPENDENCIES.json', 'licenses/runtime/Microsoft-WebView2-Fixed-Runtime-License.html', 'licenses/runtime/Microsoft-WebView2-SDK-1.0.3800.47-LICENSE.txt', 'examples/portrait.garlic.json', 'examples/landscape.garlic.json', 'examples/portrait.smil', 'examples/landscape.smil', 'examples/assets/welcome.png', 'examples/assets/test-h264.mp4', 'examples/assets/clock/index.html', 'examples/assets/clock/clock.js', 'examples/assets/clock/style.css'];
 if (metadata.runtimeMode === 'full') requiredFiles.push('webview2/msedgewebview2.exe');
 for (const required of requiredFiles) {
   if (!expected.has(required)) errors.push(`Required package component missing: ${required}`);

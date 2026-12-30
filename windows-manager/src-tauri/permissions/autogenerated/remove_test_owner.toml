@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-remove-test-owner"
+description = "Enables the remove_test_owner command without any pre-configured scope."
+commands.allow = ["remove_test_owner"]
+
+[[permission]]
+identifier = "deny-remove-test-owner"
+description = "Denies the remove_test_owner command without any pre-configured scope."
+commands.deny = ["remove_test_owner"]

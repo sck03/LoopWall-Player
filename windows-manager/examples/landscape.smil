@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<smil>
+  <head>
+    <meta name="title" content="横屏示例"/>
+    <layout>
+      <root-layout width="1920" height="1080" backgroundColor="#101b24"/>
+      <region id="main" regionName="main" left="0" top="0" width="1440" height="1080" z-index="0" fit="slice"/>
+      <region id="clock" regionName="clock" left="1440" top="0" width="480" height="1080" z-index="1" fit="fill"/>
+    </layout>
+  </head>
+  <body>
+    <par dur="indefinite">
+      <seq id="playlist_0" repeatCount="indefinite">
+        <img id="media_0_0" src="/sdcard/garlic-player/manager-demo/welcome.png" region="main" dur="6s" repeatCount="1"/>
+        <video id="media_0_1" src="/sdcard/garlic-player/manager-demo/test-h264.mp4" region="main" dur="4s" repeatCount="1"/>
+      </seq>
+      <seq id="playlist_1" repeatCount="indefinite">
+        <ref id="media_1_0" src="/sdcard/garlic-player/manager-demo/clock/index.html" region="clock" type="text/html" dur="indefinite" repeatCount="1"/>
+      </seq>
+    </par>
+  </body>
+</smil>

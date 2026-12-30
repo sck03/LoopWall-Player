@@ -27,11 +27,17 @@ Rust + Tauri 2 编写的独立 Windows SMIL 编排与设备文件管理工具。
 2. 导入图片、视频、HTML、网页目录或 ZIP，或添加在线地址。完整网页请选择目录并确认相对入口。ZIP 在电脑端解压后按目录上传，保留 CSS/JS/图片等目录结构。
 3. 在画布拖动分区，在属性中设置精确位置、大小、层次和缩放。把素材加入选中分区的播放列表，调整顺序、时长和循环。不同分区并行播放。
 4. 按需给内容添加日期、星期、每日时段和优先级。未设置排期的内容构成时段外默认列表；跨午夜以开始日为准，起止时间相同表示 24 小时。设备使用自身时钟执行排期，Windows 程序无需常驻。
-5. 保存工程，或查看/导出 SMIL。`examples/portrait.garlic.json`、`examples/landscape.garlic.json` 提供两种布局及离线网页包。
+5. 用 `.garlic.json` 保存可编辑工程，导出 `.smil` 供播放器读取。`examples/portrait.garlic.json`、`examples/landscape.garlic.json` 和同名 `.smil` 分别提供竖屏、横屏节目。
 6. 首次使用时，在设备设置中填写自己的 ADB 地址和管理根目录，再点击连接；程序和示例工程的设备地址默认为空，不内置现场地址。默认投放入口为 `/sdcard/garlic-player/manager.smil`，不会自动覆盖当前 `bridge.smil`。
 7. 在设备文件页直接浏览现有目录，上传、下载、新建、重命名/移动和删除。覆盖上传保留 `.gm-backup-*` 备份；删除会真正删除设备文件，请确认路径和已知引用。程序不自动清理网页动态依赖。
 8. 投放前检查每份素材的设备目标路径。投放先暂存全部资源，逐文件比较大小及完整性摘要，通过引用和空间检查后更新资源，最后提交 SMIL。勾选应用才会向播放器发送入口切换请求；也可仅上传，再手动点击应用。
-9. 在“应用维护”中检查 Player / Launcher 版本、下载并校验 APK，或选择本地 APK 安装更新。Launcher 安装后可自动尝试 Device Owner；签名不一致或系统拒绝时显示原因，安装与授权分别报告。详见 [应用维护与更新](../docs/APP-MAINTENANCE.md)。
+9. 在“应用维护”检测应用和桌面，选择同签名配套 APK，安装后检查回读版本。**日常开机播放请用普通版 Launcher，点击“设为普通默认桌面”即可**。如卸载过其他开机助手，再次检测并核对默认桌面。0.1.5 默认不申请 Device Owner。测试授权应选明确标有 `testOnly` 的包，检查撤销成功后再换回普通包。详见 [应用维护与更新](https://github.com/sck03/LoopWall-Player/blob/main/docs/APP-MAINTENANCE.md)。
+
+### 试播随包示例
+
+用“打开工程”选择上述 JSON。管理器会从 `examples/assets/` 读取 PNG、H.264 和包含 CSS、JS 的时钟网页目录。填入实际设备连接，确认 `/sdcard/garlic-player/manager-demo/` 可用，再投放资源与 SMIL。两个示例共用同一套素材。手动复制时将 `assets/` 的**内容**和所选的 `.smil` 放入该设备目录，保留 `clock/` 子目录。仅复制 SMIL 缺少播放素材。
+
+投放前记录当前入口。先检查上传结果，需要切换时再应用示例，结束后重新应用原入口。如要改用其他目录，请在工程里同时更新各素材的设备路径和 SMIL 入口后重新导出。
 
 主编排区支持自适应画布、10%–200% 缩放和滚动浏览；100% 对应设计像素与屏幕 CSS 像素 1:1。“专注画布”会收起两侧栏及页头，按 Escape 返回。主文字和表单为 15px，属性栏独立滚动；窄窗口会将属性移到画布下方。
 
@@ -41,7 +47,9 @@ Rust + Tauri 2 编写的独立 Windows SMIL 编排与设备文件管理工具。
 
 ## 现有 SMIL
 
-工具生成的 SMIL 包含工程元数据，可重新打开继续可视化编辑。外部修改过的 SMIL 和任意第三方 SMIL 使用“原文保留”模式：提取布局摘要供查看，导出及投放保留 XML 原文、未知节点、命名空间和属性。可在 XML 页直接修改；只有明确选择转换后才按可视化模型重新生成，转换会提示高级内容边界。导入时不主动迁移现有 Bridge 文件。
+0.1.5 生成的 SMIL 只包含播放所需的 XML，不嵌入工程 JSON、电脑素材路径或连接设置。导入后按播放节点恢复布局和时序，重新编译一致时才可视化编辑。只导入 SMIL 无法找回电脑上的素材源路径、网页目录、未使用素材或原始编辑名称。请保留工程和素材目录，迁移时一起复制。
+
+无法完整重建的文档使用“原文保留”模式。导出、投放保持 XML 原文，包括未知节点、命名空间和属性。可直接编辑 XML，或确认后创建可视化副本。副本只带入可识别内容。旧版工程元数据不会覆盖实际播放结构或导入其中的连接设置。
 
 关闭窗口时，未保存的工程会提示确认；取消会保留窗口和修改，确认放弃后退出。
 
@@ -54,7 +62,7 @@ Rust + Tauri 2 编写的独立 Windows SMIL 编排与设备文件管理工具。
 
 v0.1.1 的完整版与精简版均通过 12 项 Windows 原生界面集成检查，另已验证未保存关闭保护、15px 表单、缩放与专注模式，以及整个便携目录移动后的设置、网页包、工程相对资源和许可保留。原生检查使用独立数据目录，未操作现场设备；结果与范围见上方验证文档。
 
-当前基线为 RK3288 / Android 7.1.2 / Garlic Player `v2.0.0-dev.1081`。本次文件管理与投放测试使用独立临时目录，保留现有 Bridge 播放入口。日历排期、视频解码及应用后的现场画面仍须使用实际投放内容在目标播放器复核。
+0.1.5 在 RK3288 / Android 7.1.2 / LoopWall Player 1083 上实测了图像、H.264、网页时钟、定时切换和两种布局，已恢复并核对原节目。横屏布局使用同一块物理竖屏。个别视频切换采样出现短黑。图片和视频可选“切换时保留画面至下一项”，默认关闭，实际改善程度需在目标设备复测。Android 图片优先用 PNG 或 JPEG，SVG 请先转成位图。
 
 ## 开发构建
 
@@ -64,8 +72,8 @@ v0.1.1 的完整版与精简版均通过 12 项 Windows 原生界面集成检查
 npm ci
 npm run tauri dev
 npm run build
-cargo test --manifest-path src-tauri/Cargo.toml --lib
-cargo build --release --features custom-protocol --manifest-path src-tauri/Cargo.toml
+cargo test --locked --features custom-protocol --manifest-path src-tauri/Cargo.toml
+cargo build --locked --release --features custom-protocol --manifest-path src-tauri/Cargo.toml
 ```
 
 准备好 Fixed WebView2、ADB 及对应许可后，生成并检查便携包：

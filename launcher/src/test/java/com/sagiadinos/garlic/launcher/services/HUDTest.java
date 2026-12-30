@@ -12,6 +12,7 @@ import org.robolectric.android.controller.ServiceController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadow.api.Shadow;
 import org.robolectric.shadows.ShadowWindowManagerImpl;
+import org.robolectric.shadows.ShadowSettings;
 
 import java.util.List;
 
@@ -27,8 +28,18 @@ import static org.junit.Assert.assertTrue;
 public class HUDTest
 {
     @Test
+    public void missingOverlayPermissionDoesNotAttachWindow()
+    {
+        ShadowSettings.setCanDrawOverlays(false);
+        ServiceController<HUD> controller = Robolectric.buildService(HUD.class).create();
+        assertTrue(overlayViews(controller.get()).isEmpty());
+        controller.destroy();
+    }
+
+    @Test
     public void createAddsOverlayAndDestroyRemovesIt()
     {
+        ShadowSettings.setCanDrawOverlays(true);
         ServiceController<HUD> controller = Robolectric.buildService(HUD.class).create();
 
         List<View> views = overlayViews(controller.get());

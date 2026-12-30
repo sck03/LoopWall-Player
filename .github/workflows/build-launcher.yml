@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Launcher version (blank = 1.0.0-loopwall.(1000 + RUN_NUMBER))'
+        description: 'Launcher version (blank uses the Gradle baseline plus RUN_NUMBER)'
         required: false
         type: string
       build_paired_player:
@@ -49,7 +49,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up pinned JDK 17
+      - name: Set up JDK 21 for Launcher tests through API 36
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21.0.13.1+2'
+
+      - name: Record Launcher toolchain
+        run: printf 'LAUNCHER_JAVA_HOME=%s\n' "$JAVA_HOME" >> "$GITHUB_ENV"
+
+      - name: Set up pinned JDK 17 for the Android tools and Player
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -107,7 +116,10 @@ jobs:
           elif [[ -n $INPUT_VERSION ]]; then
             version=${INPUT_VERSION#v}
           else
-            version="1.0.0-loopwall.$((1000 + GITHUB_RUN_NUMBER))"
+            base=$(sed -n 's/^launcherVersion=//p' launcher/gradle.properties)
+            baseline=$(sed -n 's/^buildNumber=//p' launcher/gradle.properties)
+            [[ $baseline =~ ^[0-9]+$ ]] || exit 1
+            version="$base.$((10#$baseline + GITHUB_RUN_NUMBER))"
           fi
           player_version=${INPUT_PLAYER_VERSION#v}
           if [[ -z $player_version ]]; then player_version="2.0.0-loopwall.$((1082 + GITHUB_RUN_NUMBER))"; fi
@@ -130,6 +142,8 @@ jobs:
           export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/loopwall-build.jks"
           trap 'rm -f -- "$ANDROID_KEYSTORE_PATH"' EXIT
           signing_args=()
+          launcher_args=(--release)
+          expected_count=1
           if [[ -n $ANDROID_KEYSTORE_BASE64 ]]; then
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
             signing_args+=(--release)
@@ -143,9 +157,14 @@ jobs:
               -alias "$ANDROID_KEY_ALIAS" -storepass "$ANDROID_KEYSTORE_PASSWORD" -keypass "$ANDROID_KEY_PASSWORD" \
               -keyalg RSA -keysize 3072 -validity 30 -dname 'CN=LoopWall CI Development' -noprompt
             signing_mode='Temporary development key, valid only for this build pairing'
+            # Never publish a debuggable test APK signed with the production key.
+            launcher_args+=(--also-test)
+            expected_count=2
           fi
-          bash scripts/build-launcher-android.sh --version "$LAUNCHER_VERSION" "${signing_args[@]}"
+          JAVA_HOME="$LAUNCHER_JAVA_HOME" PATH="$LAUNCHER_JAVA_HOME/bin:$PATH" \
+            bash scripts/build-launcher-android.sh --version "$LAUNCHER_VERSION" "${launcher_args[@]}"
           if [[ $BUILD_PAIRED_PLAYER == true ]]; then
+            expected_count=$((expected_count + 2))
             for abi in arm64-v8a armeabi-v7a; do
               bash scripts/build-player-android.sh --abi "$abi" --version "$PLAYER_VERSION" "${signing_args[@]}"
             done
@@ -155,6 +174,8 @@ jobs:
           apk_count=0
           {
             printf 'LoopWall Android signing / pairing report\nSource: %s\nMode: %s\n' "$GITHUB_SHA" "$signing_mode"
+            printf 'Launcher release = ordinary HOME. Launcher debug (if provided) = testOnly, for reversible tests only.\n'
+            printf 'A Release variant built with a temporary key is still a development package.\n'
             while IFS= read -r -d '' apk; do
               digest=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
               [[ $digest =~ ^[0-9a-fA-F]{64}$ ]] || { printf 'Missing APK certificate digest\n' >&2; exit 1; }
@@ -163,11 +184,10 @@ jobs:
               printf '%s  %s\n' "$digest" "$(basename "$apk")"
               apk_count=$((apk_count + 1))
             done < <(find dist/launcher-android dist/player-android -maxdepth 1 -name '*.apk' -type f -print0 2>/dev/null)
+            [[ $apk_count == "$expected_count" ]] || { printf 'Unexpected APK count, expected %s\n' "$expected_count" >&2; exit 1; }
             if [[ $BUILD_PAIRED_PLAYER == true ]]; then
-              [[ $apk_count == 3 ]] || { printf 'Expected Launcher plus two Player APKs\n' >&2; exit 1; }
-              printf '\nAll three APKs share one certificate. Choose the player ABI matching the device.\n'
+              printf '\nAll APKs share one certificate. Choose the player ABI matching the device.\n'
             else
-              [[ $apk_count == 1 ]] || { printf 'Expected exactly one Launcher APK\n' >&2; exit 1; }
               printf '\nLauncher-only build: compatibility with an already-installed player requires the same certificate.\n'
             fi
             printf 'Temporary CI keys cannot guarantee upgrades between workflow runs. No keys are distributed.\n'
@@ -229,9 +249,11 @@ jobs:
           LoopWall Launcher Android，默认中文，基于 Garlic Launcher，采用 AGPLv3，保留原作者 Nikolaos Sagiadinos 归属。
 
           Launcher 是独立 Android Home/守护程序，适用于 API 25+，通用架构。播放器仍独立维护与构建，播放排期在 Windows 管理器编写为 SMIL。
-          默认同时构建 arm64-v8a / armeabi-v7a Player 并验证三份 APK 的证书一致；本次实际产物与证书见 PAIRING.txt。请选择符合设备 CPU 的 Player。
+          默认同时构建 arm64-v8a / armeabi-v7a Player 并核对每个 APK 的证书。实际产物与证书见 PAIRING.txt。请选择符合设备 CPU 的 Player。
 
-          未配置仓库长期签名密钥时，使用仅本次构建共享的临时开发密钥，不能保证跨构建覆盖升级，也不能直接覆盖官方应用。仅 Launcher 产物不能假定与历史 Player APK 配对。不会自动卸载应用、获取 root 或设置设备所有者。
+          日常使用选 universal-release 普通桌面，无需 Device Owner。临时证书构建另附 universal-debug 测试包，带 testOnly。只在可维护的设备上用管理器 0.1.5 或 adb install -r -t 安装测试包，验证后先撤销测试管理权限，再换回同签名普通版。普通版设置 Device Owner 后可能需要恢复出厂才能撤销。
+
+          未配置仓库长期签名密钥时，两种构建类型均使用仅本次构建共享的临时开发密钥，不能跨构建覆盖升级，也不能直接覆盖官方应用。仅 Launcher 产物不能假定与历史 Player APK 配对。不会自动卸载应用、获取 root 或设置设备所有者。
           对外发布附完整对应源码、第三方声明、CycloneDX SBOM 和 SHA256。仍需在目标广告机验收系统 Home 行为、权限与播放恢复。
           EOF
           mapfile -d '' -t assets < <(find dist/android-products -type f -print0)

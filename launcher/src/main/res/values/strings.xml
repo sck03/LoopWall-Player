@@ -21,7 +21,16 @@
     <string name="config_wifi">Wi-Fi 设置</string>
     <string name="android_settings">Android 系统设置</string>
     <string name="set_content_url">设置播放入口</string>
-    <string name="no_device_owner">启动器尚未设为 Device Owner（设备所有者）。请由管理员按部署说明手动配置；安装 APK 不会自动获得设备管理权限。</string>
+    <string name="ordinary_mode">普通模式 · 在系统中选择 LoopWall 为默认桌面后，可随开机启动。</string>
+    <string name="ordinary_home">普通模式 · 已设为默认桌面，返回桌面后可恢复播放。</string>
+    <string name="managed_home">受管模式 · 已设为默认桌面</string>
+    <string name="test_home">测试管理模式 · 当前为普通默认桌面，可在系统设置中切换。</string>
+    <string name="test_mode">测试管理模式 · 请在系统中选择默认桌面。测试后请撤销管理权限。</string>
+    <string name="managed_limited">受管模式 · 系统未启用全部管理功能，请检查桌面和设备策略。</string>
+    <string name="home_settings">选择默认桌面</string>
+    <string name="settings_unavailable">此系统未提供该设置入口，请在设备的默认应用或厂商设置中选择桌面。</string>
+    <string name="player_unavailable">无法启动播放器，请检查应用是否已启用及系统启动限制。</string>
+    <string name="recovery_paused">播放器连续返回桌面，已暂停自动启动。请检查节目或手动重试。</string>
     <string name="no_basic_permissions">缺少播放设备所需权限，请由管理员检查系统设置。</string>
     <string name="save_and_close">保存并返回</string>
     <string name="own_back_button">显示悬浮返回按钮（仅受支持的 root 设备）</string>
@@ -63,7 +72,7 @@
     <string name="section_access">维护访问</string>
     <string name="section_save">保存设置</string>
     <string name="config_summary">修改后点击保存。取消将保留原有配置。</string>
-    <string name="content_url_hint">填写 SMIL 文件的网络地址或设备上的完整路径。资源文件由播放器管理。</string>
+    <string name="content_url_hint">新播放器首次启动时可读取此地址。留空使用播放器自己的设置。已有节目请在播放器中切换。</string>
     <string name="content_url_example">https://example.com/index.smil</string>
     <string name="startup_hint">等待时间为 5–300 秒，便于管理员在自动播放前进入设置。</string>
     <string name="service_password_hint">维护密码控制严格播放模式与维护模式的切换。已设置密码时，留空可保留原密码。</string>

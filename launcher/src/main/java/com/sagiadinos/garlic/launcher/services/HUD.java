@@ -24,6 +24,8 @@ import android.content.Intent;
 import android.graphics.PixelFormat;
 import android.os.Build;
 import android.os.IBinder;
+import android.provider.Settings;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -64,6 +66,11 @@ public class HUD extends Service
 
         // Starts the button overlay.
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        if (windowManager == null || !Settings.canDrawOverlays(this))
+        {
+            stopSelf();
+            return;
+        }
         overlayPowerBtn = new ImageView(this);
         overlayPowerBtn.setImageResource(R.drawable.back_btn);
 
@@ -82,7 +89,17 @@ public class HUD extends Service
         params.x = 10;
         params.y = 10;
 
-        windowManager.addView(overlayPowerBtn, params);
+        try
+        {
+            windowManager.addView(overlayPowerBtn, params);
+        }
+        catch (WindowManager.BadTokenException | WindowManager.InvalidDisplayException | SecurityException e)
+        {
+            Log.w("Launcher", "Cannot attach optional navigation overlay", e);
+            overlayPowerBtn = null;
+            stopSelf();
+            return;
+        }
 
         overlayPowerBtn.setOnClickListener(new View.OnClickListener()
         {

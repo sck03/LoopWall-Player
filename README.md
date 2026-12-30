@@ -10,9 +10,11 @@ LoopWall 数字标牌项目，包含 **Windows 独立管理器**、**基于 Garl
 
 支持横屏、竖屏与自定义画布，图片、视频、网页和网页 ZIP，分区播放列表、日期时段编排及 SMIL 导入导出。默认工程为 **1080 × 1920 竖屏**；编排尺寸不修改广告机的系统旋转。
 
-管理器“应用维护”支持 Player / Launcher 发布查询、校验下载、本地 APK 检查、保留数据安装与更新；Launcher 安装后可自动尝试 Device Owner，失败显示系统原因。使用方式及签名配套见 [应用维护](docs/APP-MAINTENANCE.md)。
+“应用维护”可以检查和下载 APK、保留数据更新，并回读安装版本。**日常开机播放只需将普通版 Launcher 设为默认桌面**。管理器 0.1.5 默认不申请 Device Owner，可另行勾选安装后尝试。测试授权、撤销、换包顺序见 [应用维护](docs/APP-MAINTENANCE.md)。
 
-## 成品下载
+## 已发布成品
+
+下表是历史发布。`main` 中的管理器 0.1.5、Launcher 1003 基线和新版操作流程见 [现场验证](docs/VALIDATION.md)。旧版管理器 0.1.4 默认勾选授权，日常使用请先取消。旧 Launcher 1001 虽有 Debug 字样，未声明 `testOnly`，不适合可撤销的管理测试。
 
 | 程序 | 下载 | 选择说明 |
 | --- | --- | --- |
@@ -20,7 +22,7 @@ LoopWall 数字标牌项目，包含 **Windows 独立管理器**、**基于 Garl
 | Android 中文播放器 1083 | [同签名配套预发布](https://github.com/sck03/LoopWall-Player/releases/tag/launcher-build-2) | ARMv7 / ARM64 分包；现有 RK3288 使用 `armeabi-v7a` |
 | Android Launcher 1001 | [同签名配套预发布](https://github.com/sck03/LoopWall-Player/releases/tag/launcher-build-2) | 通用 APK，与同页 Player 1083 配套；查看 `PAIRING.txt` |
 
-发布页提供 SHA-256；构建提交、包大小与验证范围见 [发布验证记录](docs/VALIDATION.md)。Android 配套包使用同一次临时 debug 证书，不能覆盖官方或其他不同签名的安装，也不保证跨次构建覆盖升级；未自动升级现场设备。Windows EXE 未作 Authenticode 签名。
+发布页提供 SHA-256。Android 配套预发布使用同一次临时开发证书，不保证跨构建覆盖升级，也不能直接覆盖不同证书的现场或官方安装。Windows EXE 未作 Authenticode 签名。
 
 ## 开发与维护
 
@@ -38,7 +40,7 @@ GitHub Actions 中分别运行 [Build Windows manager](https://github.com/sck03/
 
 上游每日检查，通过临时 PR 分支提交更新，人工合并后删除分支；不会自动发布或升级广告机。见 [上游同步维护](docs/UPSTREAM-SYNC.md)。项目边界、扩展方式及界面约定见 [架构与维护](docs/ARCHITECTURE.md)。
 
-Android 启动器已基于官方 Launcher 作为独立子树引入 `launcher/`。Player 2.x 对接 Launcher 1.x；配置、设备命令和正常退出通过签名验证的 Provider 通信。完整互通需要 Player/Launcher 同证书，设备控制还受 Device Owner 与固件权限约束，见 [Launcher 说明与兼容条件](docs/LAUNCHER.md)。本轮不替换现场启动助手或播放入口。
+Launcher 1.x 与 Player 2.x 通过同证书验证的 Provider 传递配置、设备命令和正常退出通知。Launcher 支持 Android 7.1.1（API 25）起的普通 HOME 和可选受管模式。已在一台 Android 7.1.2 广告机验证卸载旧助手后重启恢复原节目，其他系统的默认桌面、后台限制和厂商权限仍须实机确认。详见 [兼容条件](docs/LAUNCHER.md)。
 
 播放器和 Launcher 保留上游 AGPLv3，修改范围见 [Player](player/LOOPWALL.md) 与 [Launcher](launcher/LOOPWALL.md)。发布二进制时附对应源码、构建脚本及适用的第三方声明。管理器通过 SMIL/ADB 独立互通；组件来源见 [管理器第三方声明](windows-manager/THIRD-PARTY-NOTICES.md)。
 

@@ -34,8 +34,9 @@ import '../../src/styles.css';
 import '../../src/workspace.css';
 const hash = 'a'.repeat(64);
 const status = { androidApi:25, androidVersion:'7.1.2', abis:['armeabi-v7a','armeabi'],
- player:{packageName:'com.sagiadinos.garlic.player',installed:true,versionName:'old',versionCode:10},
- launcher:{packageName:'com.sagiadinos.garlic.launcher',installed:false,versionName:null,versionCode:null},
+ homeActivity:'com.android.launcher3/.Launcher',
+ player:{packageName:'com.sagiadinos.garlic.player',installed:true,versionName:'old',versionCode:10,testOnly:false},
+ launcher:{packageName:'com.sagiadinos.garlic.launcher',installed:false,versionName:null,versionCode:null,testOnly:false},
  deviceOwner:{component:null,isLauncher:false,message:'尚未设置设备所有者'} };
 const assets = [
  {id:1,name:'Player-armv7.apk',product:'player',abi:'armeabi-v7a',version:'test',buildType:'release',size:100,sha256:hash,downloadable:true,unavailableReason:null},
@@ -43,7 +44,7 @@ const assets = [
  {id:3,name:'Player-no-digest.apk',product:'player',abi:'armeabi-v7a',version:'test',buildType:'release',size:100,sha256:null,downloadable:false,unavailableReason:'GitHub 未提供 SHA-256 摘要'},
  {id:4,name:'Launcher-universal.apk',product:'launcher',abi:'universal',version:'test',buildType:'release',size:100,sha256:hash,downloadable:true,unavailableReason:null}
 ];
-const state = window.__maintenance = {calls:[], offline:false, minSdk:25, abis:['armeabi-v7a'], confirm:true,
+const state = window.__maintenance = {calls:[], offline:false, minSdk:25, abis:['armeabi-v7a'], confirm:true, testOnly:false, status,
  async invoke(command,args) {
   state.calls.push({command,args});
   if (command==='get_app_status') return structuredClone(status);
@@ -52,8 +53,21 @@ const state = window.__maintenance = {calls:[], offline:false, minSdk:25, abis:[
    return [{id:1,tag:'fixture-v1',name:'前端测试发布',publishedAt:'2026-12-30T00:00:00Z',prerelease:false,htmlUrl:'https://github.com/sck03/LoopWall-Player/releases',assets}];
   }
   if(command==='download_android_asset') {const asset=assets.find(a=>a.id===args.assetId);return {...asset,path:'E:/fixture/download.apk',releaseId:1,assetId:asset.id};}
-  if(command==='inspect_apk') return {path:args.path,appKind:args.appKind,packageName:status[args.appKind].packageName,versionName:'fixture-new',versionCode:20,minSdk:state.minSdk,targetSdk:29,abis:args.appKind==='launcher'?[]:state.abis,size:100,sha256:hash,warnings:['签名兼容性由 Android 包管理器检查']};
-  if(command==='install_apk') {status[args.appKind]={...status[args.appKind],installed:true,versionName:'fixture-new',versionCode:20}; return {installed:true,appKind:args.appKind,packageName:status[args.appKind].packageName,versionName:'fixture-new',versionCode:20,deviceOwnerAttempted:args.attemptDeviceOwner,deviceOwnerSuccess:false,deviceOwnerMessage:args.attemptDeviceOwner?'设备已有账号，无法设置 Device Owner':'',log:['前端安装响应夹具，无真实设备操作']};}
+  if(command==='inspect_apk') return {path:args.path,appKind:args.appKind,packageName:status[args.appKind].packageName,versionName:'fixture-new',versionCode:20,minSdk:state.minSdk,targetSdk:29,abis:args.appKind==='launcher'?[]:state.abis,testOnly:state.testOnly,size:100,sha256:hash,warnings:['签名兼容性由 Android 包管理器检查']};
+  if(command==='install_apk') {
+   status[args.appKind]={...status[args.appKind],installed:true,versionName:'fixture-new',versionCode:20,testOnly:state.testOnly};
+   const granted=args.appKind==='launcher' && args.attemptDeviceOwner && state.testOnly;
+   if(granted) status.deviceOwner={component:status.launcher.packageName+'/.receiver.AdminReceiver',isLauncher:true,message:'测试设备所有者'};
+   return {installed:true,appKind:args.appKind,packageName:status[args.appKind].packageName,versionName:'fixture-new',versionCode:20,deviceOwnerAttempted:args.attemptDeviceOwner,deviceOwnerSuccess:granted,deviceOwnerMessage:granted?'测试授权成功':args.attemptDeviceOwner?'设备已有账号，无法设置 Device Owner':'',log:['前端安装响应夹具，无真实设备操作']};
+  }
+  if(command==='set_launcher_home') {
+   status.homeActivity=status.launcher.packageName+'/.MainActivity';
+   return {success:true,message:'已确认普通桌面',log:[]};
+  }
+  if(command==='remove_test_owner') {
+   status.deviceOwner={component:null,isLauncher:false,message:'尚未设置设备所有者'};
+   return {success:true,message:'测试管理员已撤销',log:[]};
+  }
   if(command==='attempt_device_owner') return {success:false,message:'设备已有账号，无法设置 Device Owner',log:['前端配置响应夹具']};
   throw new Error('Unexpected fixture command '+command);
  }
@@ -273,8 +287,7 @@ try {
     name: /Launcher 安装成功后，自动尝试配置 Device Owner/,
   });
   await provision.waitFor();
-  assert.equal(await provision.isChecked(), true);
-  await provision.uncheck();
+  assert.equal(await provision.isChecked(), false);
   await install.click();
   await page
     .getByRole("heading", {
@@ -317,7 +330,7 @@ try {
     true,
   );
   report.checks.push(
-    "Launcher defaults to provisioning enabled; user opt-out is respected; successful install and denied provisioning are displayed separately.",
+    "Launcher defaults to install only. Provisioning is opt-in and a denial is distinct from installation success.",
   );
   const installsBefore = await page.evaluate(
     () =>
@@ -338,6 +351,47 @@ try {
   );
   report.checks.push(
     "Separate Device Owner action does not invoke package installation.",
+  );
+  const home = page.getByRole("button", { name: "设为普通默认桌面", exact: true });
+  const revoke = page.getByRole("button", { name: "撤销测试管理权限", exact: true });
+  const chooseLocal = page.getByRole("button", { name: "选择本地 APK", exact: true });
+  assert.equal(await provision.isChecked(), false);
+  assert.equal(await revoke.count(), 0);
+  await page.evaluate(() => (window.__maintenance.testOnly = true));
+  await chooseLocal.click();
+  await page.getByText("测试包（testOnly）", { exact: true }).waitFor();
+  await provision.check();
+  await install.click();
+  await revoke.waitFor();
+  assert.equal(await home.isDisabled(), true);
+  assert.equal(await provision.isChecked(), false);
+  await page.evaluate(() => (window.__maintenance.testOnly = false));
+  await chooseLocal.click();
+  await page.getByText("请先撤销测试管理权限，再换用普通版 Launcher。").waitFor();
+  assert.equal(await install.isDisabled(), true);
+  await page.evaluate(() => (window.__maintenance.confirm = false));
+  await revoke.click();
+  assert.equal(await page.evaluate(() => window.__maintenance.calls.some(
+    (call) => call.command === "remove_test_owner",
+  )), false);
+  await page.evaluate(() => (window.__maintenance.confirm = true));
+  await revoke.click();
+  await page.getByText("测试管理员已撤销", { exact: true }).waitFor();
+  await revoke.waitFor({ state: "detached" });
+  assert.equal(await install.isEnabled(), true);
+  await install.click();
+  await page.getByRole("heading", { name: "启动器 Launcher已安装：fixture-new (20)", exact: true }).waitFor();
+  await home.click();
+  await page.getByText("当前为 LoopWall Launcher", { exact: true }).waitFor();
+  assert.equal(await home.isDisabled(), true);
+  assert.deepEqual(
+    await page.evaluate(() => window.__maintenance.calls.filter((call) =>
+      ["remove_test_owner", "set_launcher_home", "attempt_device_owner"].includes(call.command)
+    ).map((call) => call.command)),
+    ["attempt_device_owner", "remove_test_owner", "set_launcher_home"],
+  );
+  report.checks.push(
+    "Test owner blocks a regular APK. Cancellation does nothing. Revoking, updating and choosing ordinary HOME are separate actions with readback.",
   );
   for (const viewport of [
     { width: 1480, height: 940 },
@@ -386,6 +440,7 @@ try {
     "选择本地 APK",
     "安装 / 更新到广告机",
     "单独尝试配置",
+    "设为普通默认桌面",
   ])
     assert.equal(
       await page

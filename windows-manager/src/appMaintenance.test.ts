@@ -3,6 +3,7 @@ import {
   apkInstallBlock,
   assetDownloadBlock,
   assetMatchesDevice,
+  productReleases,
   shouldAttemptDeviceOwner,
   type ApkInspection,
   type CatalogAsset,
@@ -17,6 +18,7 @@ const apk: ApkInspection = {
   versionCode: 20,
   minSdk: 25,
   targetSdk: 29,
+  testOnly: false,
   abis: ["armeabi-v7a"],
   size: 100,
   sha256: "a".repeat(64),
@@ -25,16 +27,19 @@ const apk: ApkInspection = {
 const status: DeviceAppStatus = {
   androidApi: 25,
   androidVersion: "7.1.2",
+  homeActivity: null,
   abis: ["armeabi-v7a", "armeabi"],
   player: {
     packageName: apk.packageName,
     installed: true,
+    testOnly: false,
     versionName: "old",
     versionCode: 19,
   },
   launcher: {
     packageName: "com.sagiadinos.garlic.launcher",
     installed: false,
+    testOnly: false,
     versionName: null,
     versionCode: null,
   },
@@ -54,6 +59,27 @@ const asset: CatalogAsset = {
 };
 
 describe("Android maintenance compatibility and install intent", () => {
+  it("chooses the latest usable build per product, retaining explicit preview filtering", () => {
+    const release = { id: 1, name: "older", tag: "a", publishedAt: "2026-12-29", htmlUrl: "", prerelease: false, assets: [{ ...asset, version: "2.0.0-loopwall.99" }] };
+    const pair = { ...release, id: 2, prerelease: true, assets: [
+      { ...asset, version: "2.0.0-loopwall.100" },
+      { ...asset, product: "launcher" as const, version: "1.0.0-loopwall.8" },
+    ] };
+    const invalid = { ...release, id: 3, assets: [{ ...asset, version: "2.0.0-loopwall.101", sha256: null }] };
+    const entries = [release, invalid, pair];
+    expect(productReleases(entries, "player", true).map((r) => r.id)).toEqual([2, 1, 3]);
+    expect(productReleases(entries, "player", false).map((r) => r.id)).toEqual([1, 3]);
+    expect(productReleases(entries, "launcher", true)).toEqual([pair]);
+    expect(productReleases(entries, "launcher", false)).toEqual([]);
+  });
+
+  it("protects the test owner from a non-test replacement", () => {
+    expect(apkInstallBlock({ ...apk, appKind: "launcher" }, {
+      ...status,
+      launcher: { ...status.launcher, installed: true, testOnly: true },
+      deviceOwner: { ...status.deviceOwner, isLauncher: true },
+    })).toContain("撤销");
+  });
   it("blocks missing or malformed release digests even when downloadable is true", () => {
     expect(assetDownloadBlock({ ...asset, sha256: null })).toContain("摘要");
     expect(assetDownloadBlock({ ...asset, sha256: "a".repeat(63) })).toContain(

@@ -1,6 +1,6 @@
 # LoopWall Launcher modifications
 
-Modification date: 2026-12-30.
+Last modified on 2026-12-31 (Asia/Shanghai).
 
 This is an independently maintained derivative of [Garlic Launcher](https://github.com/garlic-signage/garlic-launcher)
 by Nikolaos Sagiadinos, imported as a Git subtree at upstream commit
@@ -21,7 +21,14 @@ keys. LoopWall APKs cannot replace official APKs signed with another certificate
 Matching player/launcher APKs need the same signing certificate. Temporary CI
 development certificates are not a persistent production upgrade identity.
 
-The Windows manager is a separate application; the launcher does not contain
-the SMIL editor or player core. Device Owner setup and vendor-specific screen,
-standby and reboot behavior require separate target-device validation. This
-source import does not install or provision an existing signage device.
+Build 1003 supports an ordinary Android HOME without Device Owner. It starts
+the player from a visible activity, pauses retries after three quick returns,
+respects deliberate exits, and supports TV entry points. Android 8 and later
+do not start the legacy background watchdog. The debug variant declares
+testOnly and avoids persistent HOME and lock task. Revoke test management
+and verify the result before replacing the test build with the ordinary APK.
+
+The Windows manager remains separate from the launcher and the SMIL core.
+An Android 7.1.2 device was tested with the ordinary HOME after removing
+test management. See [validation](../docs/VALIDATION.md) for the scope of
+the device test and the Robolectric checks on other Android versions.

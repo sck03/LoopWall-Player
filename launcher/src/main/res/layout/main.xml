@@ -29,10 +29,12 @@
         <ImageView android:layout_width="64dp" android:layout_height="64dp" android:src="@drawable/ic_loopwall_launcher" android:importantForAccessibility="no" />
         <TextView style="@style/LoopWallTitle" android:text="@string/app_name" />
         <TextView style="@style/LoopWallHint" android:text="@string/launcher_summary" />
+        <TextView android:id="@+id/tvMode" style="@style/LoopWallText" android:paddingTop="12dp" />
         <TextView android:id="@+id/tvInformation" style="@style/LoopWallText" android:accessibilityLiveRegion="polite" android:paddingTop="12dp" android:paddingBottom="12dp" android:textColor="#FFE0A3" android:visibility="visible" />
         <ProgressBar android:id="@+id/progressDownload" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:indeterminate="false" android:max="100" android:visibility="gone" />
         <TextView style="@style/LoopWallSection" android:text="@string/section_actions" />
         <Button android:id="@+id/btStartPlayer" style="@style/LoopWallButton" android:onClick="handleGarlicPlayerStartTimer" android:text="@string/play" android:visibility="gone" />
+        <Button android:id="@+id/btHomeSettings" style="@style/LoopWallButton" android:onClick="openHomeSettings" android:text="@string/home_settings" android:visibility="gone" />
         <Button android:id="@+id/btToggleServiceMode" style="@style/LoopWallButton" android:onClick="toggleServiceMode" android:text="@string/enter_service_mode" android:visibility="gone" />
         <Button android:id="@+id/btAdminConfiguration" style="@style/LoopWallButton" android:onClick="configAdmin" android:text="@string/config_launcher" android:visibility="gone" />
         <Button android:id="@+id/btAndroidSettings" style="@style/LoopWallButton" android:onClick="openAndroidSettings" android:text="@string/android_settings" android:visibility="gone" />

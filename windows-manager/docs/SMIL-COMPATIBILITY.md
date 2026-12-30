@@ -1,8 +1,8 @@
 # Garlic 2.x SMIL 支持与时间语义
 
-本工具的兼容层为独立 Rust 实现，位于 `src-tauri/src/model.rs`、`src-tauri/src/smil.rs`。目标设备基线为 RK3288、Android 7.1.2、Garlic Player `v2.0.0-dev.1081`。以下规则依据已保存的官方 SMIL 文档与公开 `master` 源码说明核查，不能把公开分支等同于设备开发版的精确构建提交。
+管理器独立实现了 Garlic Player 2.x 支持的 SMIL 子集，核心在 `src-tauri/src/model.rs`、`smil.rs` 和 `smil/generated.rs`。输出面向该播放器，未做全部 W3C SMIL 配置或其他厂商播放器的合规认证。
 
-开发期间保留现场的 `/sdcard/garlic-player/bridge.smil` 播放入口。单元测试与源码核查已完成；本文件不宣称已在现场替换节目并完成图片、视频或日历排期的实播验收。Windows 预览用于布局和素材检查，也不承担完整 Garlic SMIL 引擎的等价执行。
+管理器 0.1.5 与 LoopWall Player 1083 已在 RK3288 / Android 7.1.2 上完成临时目录投放、回读、图像、视频、网页和一次墙钟触发的实播检查。详情见 [设备验证](DEVICE-VALIDATION.md)。Windows 预览仅用于检查素材和布局。
 
 ## 新建工程的输出范围
 
@@ -13,12 +13,15 @@
 | 图片、视频、网页 | `img`、`video`、`ref type="text/html"` |
 | 单区播放顺序、列表循环 | `seq` 与 `repeatCount` |
 | 多区同时播放 | 外层 `par`，各分区有独立播放容器 |
-| 项目时长、循环 | `dur`、`repeatCount`；视频 `media` 使用媒体本身的结束事件 |
+| 项目时长、循环 | `dur`、`repeatCount`。视频“完整播放”省略 `dur`，由媒体结束事件推进 |
+| 图片和视频的切换保留 | 默认不写 `fill`。可选输出 `fill="transition"`，请求播放器在切换时保留前一项画面 |
 | 日历排期、重叠与默认节目 | 每个分区独立的 `excl`、`priorityClass` 与绝对 `wallclock` 开始/结束触发器 |
 
 本地素材输出设备绝对路径，在线素材输出 HTTP(S) URL。Windows 路径不会写入播放器使用的 `src`。中文、空格、引号及 `&` 等字符按 XML 规则转义。网页包投放后引用其 HTML 入口，并保留内部目录；普通 ZIP 先在电脑解压后再投放。
 
-图片与网页需要明确时长或 `indefinite`。视频可以设为完整播放（`media`），也可以指定时长。某项或其循环为 `indefinite` 时，默认顺序列表后面的内容将无法开始，编译器会提示。列表循环与单项循环分别保存。
+图片与网页需要明确时长或 `indefinite`。视频可以设为完整播放，也可指定时长。某项或其循环为 `indefinite` 时，默认顺序列表后面的内容无法开始，编译器会提示。列表循环与单项循环分别保存。
+
+Android 原生图片解码不保证支持 SVG 或 SVGZ。导出时会提示，随包示例使用 PNG。视频建议使用目标设备支持的 H.264 MP4。部分轮播和切换采样曾看到主区短暂黑屏。可选的切换保留不会延长时长或改变排期，只对图片、视频生效。该属性已验证编译、导入和回写，硬件效果仍需复测。
 
 ## 日期、星期与跨午夜
 
@@ -54,10 +57,12 @@ Garlic 的 `Rn` 表示**首次触发加 n 次重复**，因此上例有两次周
 
 ## 导入与未知语法保留
 
-本工具有两种明确的文档模式：
+0.1.5 不向 SMIL 写入工程 JSON。保留 `.garlic.json` 和素材目录，可完整恢复编辑用的分区名、素材库、本机路径和设备设置。
 
-1. 工具生成的 SMIL 带有 `urn:garlic-windows-manager:project:1` 元数据。导入时恢复工程，再重新生成并比较 XML；只有元数据与实际输出一致时，才直接进入可视化编辑。手动改过输出但留下旧元数据的文件会转入原文保留模式，避免以过期元数据覆盖改动。
-2. 其他现有 SMIL 使用**原文保留模式**：未知节点、属性、命名空间、注释及 XML 原有空白均随原文保存；导出与投放使用该原文。画布只展示可识别布局与媒体摘要，不能在该模式下悄悄重写为简化文档。XML 编辑器允许直接修改原文，并在导出或投放前验证。
+1. **可视化编辑**。从实际布局、媒体与时序节点重建工程，再用同一编译器重新生成并比对文档，允许换行格式和首尾空白差异。可恢复分区、轮播、完整视频、排期先后和切换保留。时段日期可能收窄为首末实际触发日，优先级按实际顺序重建。原始数值或未写入 XML 的本机信息需从工程恢复。
+2. **原文保留**。重建结果与输入不一致时保留原文，包括未知元素、属性、命名空间、注释和空白。画布只显示摘要。可以在 XML 页编辑并验证，导出与投放使用原文。
+
+旧版 `gm:project` 仅在完整符合旧版 v1 序列化且整份播放结构可重建时识别并剥离。不会采用其中的本机文件、连接信息或播放时序。扩展、损坏或无法识别的元数据随原文保留。分享历史文件前仍应检查其中是否有本机信息。
 
 当前全屏网页 `bridge.smil` 可直接导入、查看、原样导出或投放。若要通过画布改它，可选择“创建可视化副本”，确认只带入已识别布局与媒体；原文仍保存在工程 `importedXml` 中，另存工程后继续编辑。高级触发器、状态、订阅、未知节点和复杂时序不会在副本中自动重建，界面会先说明这个边界。
 
@@ -65,14 +70,14 @@ Garlic 的 `Rn` 表示**首次触发加 n 次重复**，因此上例有两次周
 
 ## 自动验证与未覆盖边界
 
-`smil.rs` 的单元测试覆盖：中文与 XML 特殊字符、生成文件恢复工程、未知 XML 原文保留、修改过的输出不被旧元数据覆盖、多个分区引用一致、周循环与有限日期次数、单日一次播放、无期限周循环、跨午夜日期、优先级顺序和默认列表、缺失素材与无效路径/时长、完整视频播放、无限内容阻断后续项提示、DTD 与错误根元素。
+从管理器目录运行 `cargo test --locked --manifest-path src-tauri/Cargo.toml --lib smil::tests`。测试覆盖 XML 转义、未知扩展原文保留、旧元数据、本地路径隔离、多分区、有限与无限周循环、跨午夜、优先级和默认列表、完整视频、切换保留、SVG 提示、无效路径和时长、DTD 与错误根元素。
 
-独立测试命令使用仅引入正式 `model.rs` 与 `smil.rs` 的临时 Cargo harness，结果为 **12 项通过，0 失败**；主工程也可以运行 `cargo test --lib smil::tests`。测试不证明目标设备的解码、浏览器表现与运行时排期已经完成实播验证。
+示例回归测试逐个编译两种 `.garlic.json`，比对随包 `.smil`，再检查回读重编译及素材实际路径。维护示例时，通过 `node scripts/create-examples.mjs` 生成工程、PNG 和网页，需 Playwright 的 Chromium 或指定 `GARLIC_EXAMPLE_BROWSER`。视频来源见 [测试媒体](TEST-MEDIA.md)。用管理器打开工程并导出同名 SMIL 后再运行上述测试。
 
 本地预览的网页运行于单独的 loopback 源，不授予 Tauri 文件或 ADB 桥接权限。视频使用按需读取与 Range 响应；视频扩展名不保证编码受 WebView2 或 Android 支持。H.264/AAC 等实际素材仍需分别检查 Windows 预览和设备播放。
 
 ## 核查来源
 
-- [Garlic 官方 SMIL 文档](https://github.com/garlic-signage/garlic-player/blob/master/src/core/docs/smil.md)，本地快照为 [reference/smil-reference.md](reference/smil-reference.md)。关键位置：原文 137（内部 ID）、163–172（`seq/par/body`）、191–205（优先级）、242–254（时序及 `seq` 子项限制）、278–299（墙钟语法）、328–345（`Rn` 与 `previous/next`）、417–419（分区引用）、504–543（时段中途启动与开始/结束列表）、547–572（排他容器及暂停）。
+- [Garlic 官方 SMIL 文档](https://github.com/garlic-signage/garlic-player/blob/master/src/core/docs/smil.md) 与 [开发时的文档快照](https://github.com/sck03/LoopWall-Player/blob/main/windows-manager/docs/reference/smil-reference.md)。重点核对 `seq/par/body`、`priorityClass`、`wallclock`、分区引用、排他容器与暂停。
 - [Android 前端说明](https://github.com/garlic-signage/garlic-player/blob/master/src/player-ui/android/README.md)。
-- [参考快照来源及许可说明](reference/README.md)。
+- [参考快照来源及许可说明](https://github.com/sck03/LoopWall-Player/blob/main/windows-manager/docs/reference/README.md)。

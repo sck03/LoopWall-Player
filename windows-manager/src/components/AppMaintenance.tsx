@@ -18,6 +18,8 @@ import {
   apkInstallBlock,
   assetDownloadBlock,
   assetMatchesDevice,
+  ownerWarning,
+  productReleases,
   shouldAttemptDeviceOwner,
   type AndroidAppKind,
   type ApkInspection,
@@ -62,7 +64,8 @@ export function AppMaintenance({
   const [abi, setAbi] = useState("all");
   const [apk, setApk] = useState<ApkInspection | null>(null);
   const [downloaded, setDownloaded] = useState<DownloadedApk | null>(null);
-  const [attemptOwner, setAttemptOwner] = useState(true);
+  const [attemptOwner, setAttemptOwner] = useState(false);
+  const [actionTitle, setActionTitle] = useState("Device Owner");
   const [result, setResult] = useState<InstallResult | null>(null);
   const [ownerResult, setOwnerResult] = useState<DeviceOwnerAttempt | null>(
     null,
@@ -75,6 +78,7 @@ export function AppMaintenance({
 
   useEffect(() => {
     setStatus(null);
+    setAttemptOwner(false);
     setResult(null);
     setOwnerResult(null);
     setAbi("all");
@@ -119,6 +123,7 @@ export function AppMaintenance({
 
   async function inspect(path: string, appKind: AndroidAppKind) {
     setApk(null);
+    setAttemptOwner(false);
     setResult(null);
     const response = await call<ApkInspection>("inspect_apk", {
       path,
@@ -137,11 +142,8 @@ export function AppMaintenance({
       });
       setReleases(response);
       setCatalogLoaded(true);
-      setReleaseId(
-        response.some((entry) => String(entry.id) === releaseId)
-          ? releaseId
-          : String(response[0]?.id || ""),
-      );
+      setReleaseId("");
+      setAbi("all");
       log(`已读取 ${response.length} 个 Android 发布版本`);
     });
   }
@@ -169,12 +171,13 @@ export function AppMaintenance({
     const provision = shouldAttemptDeviceOwner(selected.appKind, attemptOwner);
     const approved = await confirm(
       "安装或更新 Android 应用",
-      `目标设备：${target.address || "当前 ADB 设备"}\n应用：${androidAppLabels[selected.appKind]}\n版本：${selected.versionName} (${selected.versionCode})\n文件：${selected.path}\n\n将通过 Android 包管理器保留数据安装更新。签名不一致时会停止并显示原因。${provision ? "\nLauncher 安装成功后将尝试设置 Device Owner；若设备不符合条件，会保留已安装应用并显示原因。" : ""}`,
-      false,
+      `目标设备：${target.address || "当前 ADB 设备"}\n应用：${androidAppLabels[selected.appKind]}\n版本：${selected.versionName} (${selected.versionCode})\n文件：${selected.path}\n\n将保留数据安装更新。签名不一致时会停止。\n${selected.testOnly ? "已识别 testOnly，将添加 -t 参数。\n" : ""}${provision ? "安装成功后将尝试配置 Device Owner。" + ownerWarning(selected.testOnly) : "此次安装不会申请设备所有者权限。"}`,
+      provision,
       "开始安装",
     );
     if (!approved || deviceKeyRef.current !== key) return;
     void perform("安装 Android 应用", async () => {
+      setAttemptOwner(false);
       setResult(null);
       setOwnerResult(null);
       const response = await call<InstallResult>("install_apk", {
@@ -198,35 +201,69 @@ export function AppMaintenance({
     });
   }
 
-  async function provisionOwner() {
+  function selectProduct(next: AndroidAppKind) {
+    setProduct(next);
+    setReleaseId("");
+    setAbi("all");
+    setApk(null);
+    setDownloaded(null);
+    setAttemptOwner(false);
+  }
+
+  async function runPolicyAction(
+    command: "attempt_device_owner" | "remove_test_owner" | "set_launcher_home",
+  ) {
     if (!status?.launcher.installed || busy) return;
     const key = deviceKey;
     const target = { ...config };
+    const actions = {
+      attempt_device_owner: {
+        title: "尝试配置 Device Owner",
+        label: "Device Owner",
+        detail: "为已安装的 LoopWall Launcher 申请设备所有者权限。" + ownerWarning(status.launcher.testOnly),
+        submit: "尝试配置",
+      },
+      remove_test_owner: {
+        title: "撤销测试管理权限",
+        label: "撤销测试管理权限",
+        detail: "仅撤销 LoopWall 测试版的设备所有者和管理员权限。不会卸载应用、清除节目或改选桌面。",
+        submit: "确认撤销",
+      },
+      set_launcher_home: {
+        title: "设置普通默认桌面",
+        label: "默认桌面",
+        detail: "将用户 0 的默认桌面切换到 LoopWall Launcher。下次开机或返回桌面时可以自动播放，仍可在系统设置中更换桌面。",
+        submit: "设为默认桌面",
+      },
+    };
+    const action = actions[command];
     if (
       !(await confirm(
-        "尝试配置 Device Owner",
-        `目标设备：${target.address || "当前 ADB 设备"}\n将为已安装的 LoopWall Launcher 尝试设置设备所有者。\n\nAndroid 可能因已有账号、其他设备所有者或设备状态拒绝；程序会显示实际结果。`,
-        false,
-        "尝试配置",
+        action.title,
+        `目标设备：${target.address || "当前 ADB 设备"}\n\n${action.detail}`,
+        command !== "set_launcher_home",
+        action.submit,
       ))
     )
       return;
     if (deviceKeyRef.current !== key) return;
-    void perform("配置 Device Owner", async () => {
+    void perform(action.title, async () => {
+      setActionTitle(action.label);
       setOwnerResult(null);
-      const response = await call<DeviceOwnerAttempt>("attempt_device_owner", {
-        config: target,
-      });
-      if (deviceKeyRef.current === key) setOwnerResult(response);
-      for (const line of response.log) log(line);
-      log(response.message, !response.success);
-      await refreshAfterInstall();
+      setResult(null);
+      try {
+        const response = await call<DeviceOwnerAttempt>(command, { config: target });
+        if (deviceKeyRef.current === key) setOwnerResult(response);
+        for (const line of response.log) log(line);
+        log(response.message, !response.success);
+      } finally {
+        await refreshAfterInstall();
+      }
     });
   }
 
-  const visibleReleases = releases.filter(
-    (entry) => includePrerelease || !entry.prerelease,
-  );
+  const visibleReleases = productReleases(releases, product, includePrerelease);
+  const isHome = status?.homeActivity?.startsWith("com.sagiadinos.garlic.launcher/");
   const release =
     visibleReleases.find((entry) => String(entry.id) === releaseId) ||
     visibleReleases[0];
@@ -321,7 +358,7 @@ export function AppMaintenance({
                     {!status
                       ? "等待设备检测"
                       : status[kind].installed
-                        ? `${status[kind].versionName || "未知版本"} (${status[kind].versionCode ?? "—"})`
+                        ? `${status[kind].versionName || "未知版本"} (${status[kind].versionCode ?? "—"})${status[kind].testOnly ? " · 测试包" : ""}`
                         : "尚未安装"}
                   </p>
                   <code>
@@ -335,6 +372,20 @@ export function AppMaintenance({
           </div>
           <div className="maintenance-owner">
             <div>
+              <strong>默认桌面 · 开机播放</strong>
+              <p>{isHome ? "当前为 LoopWall Launcher" : "普通模式即可开机播放，无需设备所有者权限。"}</p>
+              {status && <code>{status.homeActivity || "未能识别，请到 Android 系统设置确认"}</code>}
+            </div>
+            <Button
+              disabled={busy || !desktop || !status?.launcher.installed || !!status.deviceOwner.component || !!isHome}
+              onClick={() => void runPolicyAction("set_launcher_home")}
+            >
+              <Monitor size={16} />
+              设为普通默认桌面
+            </Button>
+          </div>
+          <div className="maintenance-owner">
+            <div>
               <strong>Device Owner（设备所有者）</strong>
               <p>
                 {status
@@ -345,18 +396,25 @@ export function AppMaintenance({
                 <code>{status.deviceOwner.component}</code>
               )}
             </div>
+            {status?.deviceOwner.isLauncher && status.launcher.testOnly ? (
+              <Button disabled={busy || !desktop} onClick={() => void runPolicyAction("remove_test_owner")}>
+                <ShieldCheck size={16} />
+                撤销测试管理权限
+              </Button>
+            ) : (
             <Button
               disabled={
                 busy ||
                 !desktop ||
                 !status?.launcher.installed ||
-                status.deviceOwner.isLauncher
+                !!status.deviceOwner.component
               }
-              onClick={() => void provisionOwner()}
+              onClick={() => void runPolicyAction("attempt_device_owner")}
             >
               <ShieldCheck size={16} />
               单独尝试配置
             </Button>
+            )}
           </div>
         </div>
       </section>
@@ -377,7 +435,7 @@ export function AppMaintenance({
             获取发布文件，下载时核对发布摘要。
           </p>
           <p className="maintenance-note">
-            Player 与 Launcher 请使用同一次配套发布或同一长期签名的 APK。
+            请选用同一次配套发布或同一长期签名的 Player 和 Launcher。Release 构建也可能使用临时证书。
           </p>
           <label className="maintenance-checkbox">
             <input
@@ -398,8 +456,7 @@ export function AppMaintenance({
                 disabled={busy}
                 value={product}
                 onChange={(event) => {
-                  setProduct(event.target.value as AndroidAppKind);
-                  setAbi("all");
+                  selectProduct(event.target.value as AndroidAppKind);
                 }}
               >
                 {Object.entries(androidAppLabels).map(([kind, label]) => (
@@ -463,7 +520,7 @@ export function AppMaintenance({
                     <strong>{asset.name}</strong>
                     <p>
                       {asset.abi} · {formatBytes(asset.size)} ·{" "}
-                      {asset.buildType === "debug" ? "调试构建" : "正式构建"}
+                      {asset.buildType === "debug" ? "调试构建" : "Release 构建"}
                     </p>
                     {blocked && (
                       <p className="maintenance-warning">{blocked}</p>
@@ -516,7 +573,7 @@ export function AppMaintenance({
         </div>
         <div className="maintenance-body">
           <p className="maintenance-note">
-            跨 CI 临时签名无法保证两应用联动；安装成功不代表配套已验证。保留数据更新须沿用已安装应用的签名。
+            保留数据更新须沿用已安装应用的签名。请核对配套发布的 PAIRING.txt，不同批次的临时证书不能相互覆盖。
           </p>
           <FieldRow label="本地 APK 对应应用">
             <select
@@ -524,8 +581,7 @@ export function AppMaintenance({
               disabled={busy}
               value={product}
               onChange={(event) => {
-                setProduct(event.target.value as AndroidAppKind);
-                setAbi("all");
+                selectProduct(event.target.value as AndroidAppKind);
               }}
             >
               {Object.entries(androidAppLabels).map(([kind, label]) => (
@@ -563,6 +619,8 @@ export function AppMaintenance({
                 <dd>{apk.packageName}</dd>
                 <dt>版本号</dt>
                 <dd>{apk.versionCode}</dd>
+                <dt>安装模式</dt>
+                <dd>{apk.testOnly ? "测试包（testOnly）" : "普通安装"}</dd>
                 <dt>系统要求</dt>
                 <dd>Android API ≥ {apk.minSdk}</dd>
                 <dt>CPU 架构</dt>
@@ -598,7 +656,7 @@ export function AppMaintenance({
               <span>
                 Launcher 安装成功后，自动尝试配置 Device Owner
                 <small>
-                  若条件不满足会保留安装结果，并显示 Android 返回的具体原因。
+                  {attemptOwner ? ownerWarning(apk.testOnly) : "默认只安装应用。普通桌面可单独设置。"}
                 </small>
               </span>
             </label>
@@ -660,7 +718,7 @@ export function AppMaintenance({
             {ownerResult && (
               <>
                 <h3>
-                  Device Owner：{ownerResult.success ? "配置完成" : "暂未完成"}
+                  {actionTitle}：{ownerResult.success ? "操作完成" : "暂未完成"}
                 </h3>
                 <p>{ownerResult.message}</p>
                 <details>

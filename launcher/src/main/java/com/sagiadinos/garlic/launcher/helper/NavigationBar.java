@@ -20,10 +20,10 @@ package com.sagiadinos.garlic.launcher.helper;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.util.Log;
 import android.view.View;
 
 import com.sagiadinos.garlic.launcher.configuration.MainConfiguration;
-import com.sagiadinos.garlic.launcher.services.HUD;
 
 /**
  * class to handle the show/hide of the Navigation bar
@@ -57,7 +57,14 @@ public class NavigationBar
     {
         if (sc.hasOwnBackButton())
         {
-            a.startService(i);
+            try
+            {
+                a.startService(i);
+            }
+            catch (SecurityException | IllegalStateException e)
+            {
+                Log.w("Launcher", "Optional navigation overlay unavailable", e);
+            }
         }
         a.getWindow().getDecorView()
             .setSystemUiVisibility(

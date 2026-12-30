@@ -100,6 +100,13 @@ test('package verification catches a stale license hash even when SHA256SUMS mat
     'licenses/runtime/Microsoft-WebView2-SDK-1.0.3800.47-LICENSE.txt': 'fixture',
     'examples/portrait.garlic.json': '{}',
     'examples/landscape.garlic.json': '{}',
+    'examples/portrait.smil': '<smil/>',
+    'examples/landscape.smil': '<smil/>',
+    'examples/assets/welcome.png': 'fixture',
+    'examples/assets/test-h264.mp4': 'fixture',
+    'examples/assets/clock/index.html': 'fixture',
+    'examples/assets/clock/clock.js': 'fixture',
+    'examples/assets/clock/style.css': 'fixture',
   };
   for (const [relative, contents] of Object.entries(files)) {
     const destination = path.join(bundle, relative);

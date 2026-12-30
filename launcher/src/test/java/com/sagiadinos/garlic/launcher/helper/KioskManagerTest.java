@@ -1,5 +1,7 @@
 package com.sagiadinos.garlic.launcher.helper;
 
+import android.content.pm.ApplicationInfo;
+
 import com.sagiadinos.garlic.launcher.BuildConfig;
 import com.sagiadinos.garlic.launcher.MainActivity;
 import com.sagiadinos.garlic.launcher.configuration.MainConfiguration;
@@ -121,6 +123,17 @@ class KioskManagerTest
     }
 
     @Test
+    void testOnlyOwnerDoesNotMakeHomePersistent()
+    {
+        KioskManager manager = createClass();
+        when(DeviceOwnerMocked.isAdminActive()).thenReturn(true);
+        when(DeviceOwnerMocked.isDeviceOwner()).thenReturn(true);
+        MainActivityMocked.getApplicationInfo().flags = ApplicationInfo.FLAG_TEST_ONLY;
+        manager.becomeHomeActivity();
+        verify(HomeLauncherManagerMocked, never()).becomeHomeActivity(DeviceOwnerMocked);
+    }
+
+    @Test
     void becomeHomeActivityFailsAdminActive()
     {
         KioskManager MyTestClass = createClass();
@@ -147,6 +160,7 @@ class KioskManagerTest
         DeviceOwnerMocked         = mock(DeviceOwner.class);
         HomeLauncherManagerMocked = mock(HomeLauncherManager.class);
         MainActivityMocked        = mock(MainActivity.class);
+        when(MainActivityMocked.getApplicationInfo()).thenReturn(mock(ApplicationInfo.class));
         MainConfigurationMocked   = mock(MainConfiguration.class);
         return new KioskManager(DeviceOwnerMocked, HomeLauncherManagerMocked, MainActivityMocked, MainConfigurationMocked);
     }

@@ -309,6 +309,9 @@ try {
 
   await step('Add playlist item and configure calendar with overnight slot', 'ui', async () => {
     await page.getByRole('button', { name: '加入播放列表', exact: true }).click();
+    const fill = page.getByRole('checkbox', { name: '切换时保留画面至下一项' });
+    assert.equal(await fill.isChecked(), false);
+    await fill.check();
     await page.getByRole('checkbox', { name: '为此内容指定日期与时段' }).check();
     const fields = page.locator('.schedule-fields');
     await fields.getByLabel('开始日期', { exact: true }).fill('2026-12-28');
@@ -339,6 +342,9 @@ try {
     assert.match(xml, /height="1920"/);
     assert.match(xml, /manager-validation\/web\/index\.html/);
     assert.match(xml, /(?:wallclock|expr|excl)/, 'Calendar must produce executable SMIL timing structure');
+    assert.equal(xml.match(/fill="transition"/g)?.length, 1);
+    assert.doesNotMatch(xml, /gm:project|urn:garlic-windows-manager:project|[A-Za-z]:\\/);
+    assert.ok(!fixture.device.address || !xml.includes(fixture.device.address));
     await page.getByRole('button', { name: '验证 XML', exact: true }).click();
     await waitIdle();
     await queueDialog('save', smilPath);
@@ -359,6 +365,7 @@ try {
     assert.equal(saved.height, 1920);
     assert.equal(saved.regions.length, 3);
     assert.equal(saved.regions[2].items[0].schedule.startTime, '22:00');
+    assert.equal(saved.regions[2].items[0].transitionFill, true);
     assert.deepEqual(saved.regions[2].items[0].schedule.weekdays, [1, 3]);
     await openProjectUi(savedPath);
     assert.deepEqual(await canvasSize(), { width: 1080, height: 1920 });
@@ -366,6 +373,30 @@ try {
     assert.match(await page.locator('.sidebar-project p').innerText(), /已保存/);
     await screenshot('08-native-reopened');
     return { path: savedPath, regionCount: saved.regions.length, calendarPreserved: true };
+  });
+
+  await step('Reopen exported SMIL and bundled projects with the packaged compiler', 'backend', async () => {
+    const exported = await fs.readFile(smilPath, 'utf8');
+    const imported = await invoke('import_smil', { xml: exported });
+    assert.equal(imported.smilMode, 'generated');
+    assert.equal(imported.regions[2].items[0].transitionFill, true);
+    assert.equal((await invoke('compile_smil', { project: imported })).xml, exported);
+    const examples = path.resolve(process.env.GARLIC_E2E_EXAMPLES || path.join(workspace, 'examples'));
+    const programs = [];
+    for (const name of ['portrait', 'landscape']) {
+      const file = path.join(examples, name);
+      const project = await invoke('load_project', { path: file + '.garlic.json' });
+      const xml = (await fs.readFile(file + '.smil', 'utf8')).replaceAll('\r\n', '\n');
+      const compiled = await invoke('compile_smil', { project });
+      assert.equal(compiled.xml, xml);
+      assert.doesNotMatch(xml, /fill="transition"|gm:project|\.svg/i);
+      await invoke('validate_smil', { xml });
+      const reopened = await invoke('import_smil', { xml });
+      assert.equal(reopened.smilMode, 'generated');
+      assert.equal((await invoke('compile_smil', { project: reopened })).xml, xml);
+      programs.push({ name, width: project.width, height: project.height, bytes: Buffer.byteLength(xml) });
+    }
+    return { programs, transitionFill: true, privateProjectDataInSmil: false };
   });
 
   await step('Advanced imported XML remains byte-for-byte unchanged', 'backend', async () => {

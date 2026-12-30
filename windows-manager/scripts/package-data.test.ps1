@@ -70,7 +70,7 @@ try {
     }
     Write-TestText (Join-Path $target 'README.md') 'static release file'
     Write-TestText (Join-Path $target 'PACKAGE.json') '{"schemaVersion":1,"bundleName":"Garlic-Manager-Windows-x64-Lite","runtimeMode":"lite","mutableDirectory":"data/"}'
-    foreach ($required in @('Garlic-Manager.exe', 'WebView2Loader.dll', 'tools/adb.exe', 'tools/AdbWinApi.dll', 'tools/AdbWinUsbApi.dll', 'licenses/DEPENDENCIES.json', 'licenses/runtime/Microsoft-WebView2-Fixed-Runtime-License.html', 'licenses/runtime/Microsoft-WebView2-SDK-1.0.3800.47-LICENSE.txt', 'examples/portrait.garlic.json', 'examples/landscape.garlic.json')) { Write-TestText (Join-Path $target $required) 'test fixture only' }
+    foreach ($required in @('Garlic-Manager.exe', 'WebView2Loader.dll', 'tools/adb.exe', 'tools/AdbWinApi.dll', 'tools/AdbWinUsbApi.dll', 'licenses/DEPENDENCIES.json', 'licenses/runtime/Microsoft-WebView2-Fixed-Runtime-License.html', 'licenses/runtime/Microsoft-WebView2-SDK-1.0.3800.47-LICENSE.txt', 'examples/portrait.garlic.json', 'examples/landscape.garlic.json', 'examples/portrait.smil', 'examples/landscape.smil', 'examples/assets/welcome.png', 'examples/assets/test-h264.mp4', 'examples/assets/clock/index.html', 'examples/assets/clock/clock.js', 'examples/assets/clock/style.css')) { Write-TestText (Join-Path $target $required) 'test fixture only' }
     Write-TestText (Join-Path $target 'examples\data\published.txt') 'nested public data is a static resource'
     $sums = @(Get-StaticPackageFiles $target | ForEach-Object { '{0}  {1}' -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.FullName.Substring($target.Length + 1).Replace('\', '/') })
     Write-TestText (Join-Path $target 'SHA256SUMS') (($sums -join "`n") + "`n")

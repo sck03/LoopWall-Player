@@ -6,7 +6,7 @@ use roxmltree::{Document, Node};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 
-const PROJECT_NS: &str = "urn:garlic-windows-manager:project:1";
+mod generated;
 const MAX_XML_BYTES: usize = 20 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize)]
@@ -142,7 +142,12 @@ fn emit_media(
     } else {
         format!(" dur=\"{}\"", escape(item.duration.trim()))
     };
-    out.push_str(&format!("{indent}<{tag} id=\"{id}\" src=\"{}\" region=\"{}\"{kind}{duration} repeatCount=\"{}\"/>\n",
+    let fill = if item.transition_fill && matches!(tag, "img" | "video") {
+        " fill=\"transition\""
+    } else {
+        ""
+    };
+    out.push_str(&format!("{indent}<{tag} id=\"{id}\" src=\"{}\" region=\"{}\"{kind}{duration}{fill} repeatCount=\"{}\"/>\n",
         escape(source), escape(&region.id), escape(item.repeat.trim())));
     Ok(())
 }
@@ -276,6 +281,7 @@ pub fn compile_project(project: &Project) -> Result<CompileResult, String> {
     }
     let mut warnings = vec![];
     let mut assets = HashMap::new();
+    let mut warned_svg = HashSet::new();
     for a in &project.assets {
         if a.id.is_empty() || assets.insert(a.id.as_str(), a).is_some() {
             return Err("素材 ID 为空或重复".into());
@@ -322,7 +328,22 @@ pub fn compile_project(project: &Project) -> Result<CompileResult, String> {
                     item.asset_id
                 )
             })?;
-            media_source(asset)?;
+            let source = media_source(asset)?;
+            if asset.kind == "image"
+                && source
+                    .split(['?', '#'])
+                    .next()
+                    .and_then(|s| s.rsplit_once('.'))
+                    .is_some_and(|(_, ext)| {
+                        ext.eq_ignore_ascii_case("svg") || ext.eq_ignore_ascii_case("svgz")
+                    })
+                && warned_svg.insert(source)
+            {
+                warnings.push(format!(
+                    "图片“{}”为 SVG，部分 Android 播放器无法解码，可能显示空白。建议先转为 PNG 或 JPEG。",
+                    asset.name
+                ));
+            }
             if !valid_duration(item.duration.trim(), asset.kind == "video") {
                 return Err(format!("素材“{}”的时长无效；请输入正数秒（如 10s）、时钟值、indefinite；视频可用 media", asset.name));
             }
@@ -344,8 +365,9 @@ pub fn compile_project(project: &Project) -> Result<CompileResult, String> {
             }
         }
     }
-    let metadata = serde_json::to_string(project).map_err(|e| e.to_string())?;
-    let mut xml = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<smil>\n  <head>\n    <meta name=\"title\" content=\"{}\"/>\n    <metadata><gm:project xmlns:gm=\"{PROJECT_NS}\">{}</gm:project></metadata>\n    <layout>\n      <root-layout width=\"{}\" height=\"{}\" backgroundColor=\"{}\"/>\n", escape(&project.name), escape(&metadata), project.width, project.height, escape(&project.background));
+    // The editable project (local paths, device configuration and original
+    // documents) belongs in .garlic.json only. SMIL travels to the player.
+    let mut xml = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<smil>\n  <head>\n    <meta name=\"title\" content=\"{}\"/>\n    <layout>\n      <root-layout width=\"{}\" height=\"{}\" backgroundColor=\"{}\"/>\n", escape(&project.name), project.width, project.height, escape(&project.background));
     for r in &project.regions {
         // Garlic resolves media.region against regionName, falling back to id.
         // Keep both identical for old and new parsers and imported tools.
@@ -480,26 +502,7 @@ fn dimension(n: Node<'_, '_>, name: &str, default: f64, base: f64) -> f64 {
 pub fn import_smil(xml: &str) -> Result<Project, String> {
     validate_xml(xml)?;
     let doc = Document::parse(xml).map_err(|e| e.to_string())?;
-    if let Some(saved) = doc.descendants().find(|n| {
-        n.is_element()
-            && n.tag_name().namespace() == Some(PROJECT_NS)
-            && n.tag_name().name() == "project"
-    }) {
-        if let Some(text) = saved.text() {
-            if let Ok(project) = serde_json::from_str::<Project>(text) {
-                if let Ok(compiled) = compile_project(&project) {
-                    if compiled.xml.replace("\r\n", "\n").trim() == xml.replace("\r\n", "\n").trim()
-                    {
-                        return Ok(project);
-                    }
-                }
-            }
-        }
-    }
     let mut project = Project {
-        smil_mode: "preserve".into(),
-        imported_xml: Some(xml.into()),
-        raw_smil: Some(xml.into()),
         regions: vec![],
         ..Project::default()
     };
@@ -548,6 +551,12 @@ pub fn import_smil(xml: &str) -> Result<Project, String> {
             ..Region::default()
         });
     }
+    let indices: HashMap<_, _> = project
+        .regions
+        .iter()
+        .enumerate()
+        .map(|(index, region)| (region.id.clone(), index))
+        .collect();
     for (i, node) in doc
         .descendants()
         .filter(|n| {
@@ -582,7 +591,7 @@ pub fn import_smil(xml: &str) -> Result<Project, String> {
             ..Asset::default()
         });
         let region = attr(node, "region")
-            .and_then(|id| project.regions.iter().position(|r| r.id == id))
+            .and_then(|id| indices.get(id).copied())
             .unwrap_or(0);
         project.regions[region].items.push(PlaylistItem {
             id: format!("imported_item_{i}"),
@@ -595,9 +604,16 @@ pub fn import_smil(xml: &str) -> Result<Project, String> {
                 })
                 .into(),
             repeat: attr(node, "repeatCount").unwrap_or("1").into(),
+            transition_fill: attr(node, "fill") == Some("transition"),
             schedule: None,
         });
     }
+    if let Some(editable) = generated::recover(&doc, &project) {
+        return Ok(editable);
+    }
+    project.smil_mode = "preserve".into();
+    project.imported_xml = Some(xml.into());
+    project.raw_smil = Some(xml.into());
     Ok(project)
 }
 
@@ -623,11 +639,62 @@ mod tests {
         p
     }
     #[test]
+    fn bundled_programs_match_the_editor_and_can_be_reimported() {
+        let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples");
+        for name in ["portrait", "landscape"] {
+            let saved = std::fs::read(examples.join(format!("{name}.garlic.json"))).unwrap();
+            let project: Project = serde_json::from_slice(&saved).unwrap();
+            let compiled = compile_project(&project).unwrap();
+            assert!(compiled.warnings.is_empty(), "{:?}", compiled.warnings);
+            let xml = std::fs::read_to_string(examples.join(format!("{name}.smil"))).unwrap();
+            assert_eq!(compiled.xml, xml.replace("\r\n", "\n"));
+            let reopened = import_smil(&xml).unwrap();
+            assert_eq!(reopened.smil_mode, "generated");
+            assert_eq!(compile_project(&reopened).unwrap().xml, compiled.xml);
+            for asset in &project.assets {
+                let mut source = examples.join(&asset.source);
+                if asset.is_directory {
+                    source.push(&asset.entry);
+                }
+                assert!(source.is_file(), "Missing sample: {}", source.display());
+                assert_eq!(
+                    asset
+                        .device_path
+                        .strip_prefix("/sdcard/garlic-player/manager-demo/"),
+                    source
+                        .strip_prefix(examples.join("assets"))
+                        .unwrap()
+                        .to_str()
+                        .map(|path| path.replace('\\', "/"))
+                        .as_deref()
+                );
+            }
+        }
+    }
+    #[test]
     fn generated_roundtrip_and_escape() {
-        let p = fixture();
+        let mut p = fixture();
+        p.device.address = "example-device:5555".into();
+        p.device.adb_path = r"D:\private\adb.exe".into();
+        p.assets[0].source = r"E:\private\site".into();
+        p.imported_xml = Some("<smil><!-- old document --></smil>".into());
         let xml = compile_project(&p).unwrap().xml;
         assert!(xml.contains("广告 &amp; 视频"));
-        assert_eq!(p, import_smil(&xml).unwrap());
+        for private in [
+            "private",
+            "example-device",
+            "old document",
+            "metadata",
+            "gm:project",
+        ] {
+            assert!(!xml.contains(private));
+        }
+        let edited = import_smil(&xml.replace('\n', "\r\n")).unwrap();
+        assert_eq!(edited.smil_mode, "generated");
+        assert_eq!(edited.device, DeviceConfig::default());
+        assert!(edited.assets[0].source.is_empty());
+        assert_eq!(edited.name, p.name);
+        assert_eq!(compile_project(&edited).unwrap().xml, xml);
     }
     #[test]
     fn region_id_and_region_name_match_references_for_multiple_regions() {
@@ -657,15 +724,140 @@ mod tests {
         assert_eq!(compile_project(&p).unwrap().xml, raw);
     }
     #[test]
-    fn external_edits_to_generated_xml_are_not_overwritten_by_metadata() {
-        let p = fixture();
+    fn legacy_metadata_cannot_override_playback_or_supply_paths() {
+        let mut p = fixture();
+        p.device.adb_path = "legacy.exe".into();
+        p.assets[0].source = "legacy.html".into();
+        let tag = format!("    <metadata><gm:project xmlns:gm=\"urn:garlic-windows-manager:project:1\">{}</gm:project></metadata>\n", escape(&serde_json::to_string(&p).unwrap()));
         let xml = compile_project(&p)
             .unwrap()
             .xml
             .replace("dur=\"10s\"", "dur=\"37s\"");
+        let legacy = xml.replace("    <layout>", &format!("{tag}    <layout>"));
+        let imported = import_smil(&legacy).unwrap();
+        assert_eq!(imported.smil_mode, "generated");
+        assert_eq!(imported.device, DeviceConfig::default());
+        assert_eq!(imported.assets[0].source, "");
+        assert_eq!(imported.regions[0].items[0].duration, "37s");
+        assert_eq!(compile_project(&imported).unwrap().xml, xml);
+    }
+    #[test]
+    fn unknown_or_damaged_metadata_is_preserved_verbatim() {
+        let xml = compile_project(&fixture()).unwrap().xml;
+        let serialized = serde_json::to_string(&fixture()).unwrap();
+        for json in [
+            r#"{"version":1,broken"#.to_owned(),
+            r#"{"version":1,"vendor":true}"#.to_owned(),
+            serialized.replacen("\"version\":1", "\"version\":1,\"vendor\":true", 1),
+            serialized.replacen("\"version\":1", "\"version\":2", 1),
+        ] {
+            let tag = format!("    <metadata><gm:project xmlns:gm=\"urn:garlic-windows-manager:project:1\">{}</gm:project></metadata>\n", escape(&json));
+            let external = xml.replace("    <layout>", &format!("{tag}    <layout>"));
+            let imported = import_smil(&external).unwrap();
+            assert_eq!(imported.smil_mode, "preserve");
+            assert_eq!(compile_project(&imported).unwrap().xml, external);
+        }
+    }
+    #[test]
+    fn preserve_extensions_even_if_the_rest_is_generated() {
+        let xml = compile_project(&fixture())
+            .unwrap()
+            .xml
+            .replace("<ref ", "<!--keep--><ref custom=\"yes\" ");
         let imported = import_smil(&xml).unwrap();
         assert_eq!(imported.smil_mode, "preserve");
         assert_eq!(compile_project(&imported).unwrap().xml, xml);
+    }
+    #[test]
+    fn svg_warning_is_case_insensitive_and_deduplicated() {
+        let mut p = fixture();
+        p.assets[0].kind = "image".into();
+        let item = p.regions[0].items[0].clone();
+        p.regions[0].items.push(item);
+        for (source, warnings) in [
+            ("https://example.org/logo.SvG?size=12#badge", 1),
+            ("https://example.org/logo.svgz#badge", 1),
+            ("https://example.org/logo.png?v=.svg", 0),
+        ] {
+            p.assets[0].source = source.into();
+            assert_eq!(compile_project(&p).unwrap().warnings.len(), warnings);
+        }
+    }
+    #[test]
+    fn transition_fill_is_optional_and_survives_roundtrip_without_changing_duration() {
+        let mut p = fixture();
+        let old = serde_json::to_string(&p).unwrap();
+        assert!(!old.contains("transitionFill"));
+        p = serde_json::from_str(&old).unwrap();
+        assert!(!compile_project(&p).unwrap().xml.contains(" fill="));
+        p.regions[0].items[0].transition_fill = true;
+        assert!(!compile_project(&p).unwrap().xml.contains(" fill="));
+        for kind in ["image", "video"] {
+            p.assets[0].kind = kind.into();
+            let xml = compile_project(&p).unwrap().xml;
+            assert!(xml.contains("dur=\"10s\" fill=\"transition\" repeatCount=\"1\""));
+            let restored = import_smil(&xml).unwrap();
+            assert_eq!(restored.smil_mode, "generated");
+            assert!(restored.regions[0].items[0].transition_fill);
+            assert_eq!(compile_project(&restored).unwrap().xml, xml);
+            let custom = xml.replace("fill=\"transition\"", "fill=\"hold\"");
+            assert_eq!(import_smil(&custom).unwrap().smil_mode, "preserve");
+        }
+    }
+    #[test]
+    fn recover_calendar_default_list_and_full_video_in_multiple_regions() {
+        let mut p = fixture();
+        p.assets[0].kind = "video".into();
+        p.assets[0].device_path = "/sdcard/demo.mp4".into();
+        let item = &mut p.regions[0].items[0];
+        item.duration.clear();
+        item.transition_fill = true;
+        item.repeat = "2".into();
+        let base = item.clone();
+        let mut region = p.regions[0].clone();
+        region.id = "second".into();
+        region.repeat = "3".into();
+        region.items.push(PlaylistItem {
+            schedule: Some(Schedule {
+                start_date: "2026-12-30".into(),
+                end_date: "2027-01-18".into(),
+                weekdays: vec![1, 3, 5],
+                start_time: "23:30".into(),
+                end_time: "01:10".into(),
+                priority: -1,
+            }),
+            ..base.clone()
+        });
+        region.items.push(PlaylistItem {
+            schedule: Some(Schedule::default()),
+            ..base.clone()
+        });
+        region.items.push(PlaylistItem {
+            schedule: Some(Schedule {
+                start_date: "2027-02-09".into(),
+                end_date: "2027-02-09".into(),
+                ..Schedule::default()
+            }),
+            ..base
+        });
+        p.regions.push(region);
+        let xml = compile_project(&p).unwrap().xml;
+        let imported = import_smil(&xml).unwrap();
+        assert_eq!(imported.smil_mode, "generated");
+        assert_eq!(imported.regions[0].items[0].duration, "");
+        assert_eq!(imported.regions[1].repeat, "3");
+        let items = &imported.regions[1].items;
+        assert!(items[0].schedule.is_none());
+        assert_eq!(items[1].schedule.as_ref().unwrap().end_time, "01:10");
+        assert_eq!(items[2].schedule.as_ref().unwrap().end_date, "");
+        assert_eq!(compile_project(&imported).unwrap().xml, xml);
+        for changed in [
+            xml.replace("T01:10:00", "T01:10:03"),
+            xml.replace("R2/", "R18446744073709551615/"),
+        ] {
+            assert_ne!(changed, xml);
+            assert_eq!(import_smil(&changed).unwrap().smil_mode, "preserve");
+        }
     }
     #[test]
     fn week_and_cross_midnight_end_anchor() {

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-launcher-home"
+description = "Enables the set_launcher_home command without any pre-configured scope."
+commands.allow = ["set_launcher_home"]
+
+[[permission]]
+identifier = "deny-set-launcher-home"
+description = "Denies the set_launcher_home command without any pre-configured scope."
+commands.deny = ["set_launcher_home"]

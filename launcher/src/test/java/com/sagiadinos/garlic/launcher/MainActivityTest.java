@@ -93,15 +93,19 @@ public class MainActivityTest
     // ---------------------------------------------------------------- without device owner
 
     @Test
-    public void withoutDeviceOwnerShowsHintOnly()
+    public void ordinaryModeOffersHomeSettingsAndDoesNotRequestSpecialAccess()
     {
         MainActivity activity = Robolectric.buildActivity(MainActivity.class).setup().get();
 
         TextView tvInformation = activity.findViewById(R.id.tvInformation);
-        assertEquals(app.getString(R.string.no_device_owner), tvInformation.getText().toString());
+        assertEquals(app.getString(R.string.no_garlic), tvInformation.getText().toString());
         assertEquals(View.VISIBLE, tvInformation.getVisibility());
-        assertTrue(shadowOf(app).getRegisteredReceivers().isEmpty());
+        assertTrue(isReceiverRegisteredFor(PLAYER_CLOSED_ACTION));
+        assertEquals(View.VISIBLE, activity.findViewById(R.id.btHomeSettings).getVisibility());
+        assertEquals(View.GONE, activity.findViewById(R.id.btToggleServiceMode).getVisibility());
         assertNull(shadowOf(app).getNextStartedActivity());
+        activity.findViewById(R.id.btHomeSettings).performClick();
+        assertEquals(android.provider.Settings.ACTION_HOME_SETTINGS, shadowOf(activity).getNextStartedActivity().getAction());
     }
 
     @Test
@@ -113,7 +117,7 @@ public class MainActivityTest
 
         assertFalse(MyMainConfiguration.isFirstStart());
         assertNotNull(MyMainConfiguration.getUUID());
-        assertNotNull(MyMainConfiguration.getSmilIndex());
+        assertEquals("", MyMainConfiguration.getSmilIndex());
     }
 
     @Test
@@ -134,21 +138,19 @@ public class MainActivityTest
 
         assertTrue(MyMainConfiguration.isDeviceRooted());
         assertTrue(ShadowShellExecute.getCommands().isEmpty());
-        assertEquals(app.getString(R.string.no_device_owner), text(activity, R.id.tvInformation));
+        // This test's only HOME candidate is the launcher itself.
+        assertEquals(app.getString(R.string.ordinary_home), text(activity, R.id.tvMode));
     }
 
     @Test
-    public void rootedDeviceOwnerGrantsMissingPermissionsViaShell()
+    public void rootedDeviceOwnerDoesNotElevateLauncherAtStartup()
     {
         ShadowRootChecker.setRooted(true);
         becomeDeviceOwner();
 
         Robolectric.buildActivity(MainActivity.class).setup();
 
-        assertTrue(ShadowShellExecute.getCommands().contains(
-                "pm grant com.sagiadinos.garlic.launcher android.permission.WRITE_EXTERNAL_STORAGE"));
-        assertTrue(ShadowShellExecute.getCommands().contains(
-                "pm grant com.sagiadinos.garlic.launcher android.permission.READ_EXTERNAL_STORAGE"));
+        assertTrue(ShadowShellExecute.getCommands().isEmpty());
     }
 
     @Test
@@ -242,7 +244,10 @@ public class MainActivityTest
 
         assertTrue(activity.isPlayerPlaying());
         assertPlayerStarted();
-        assertWatchDogStarted();
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O)
+            assertWatchDogStarted();
+        else
+            assertNull(shadowOf(app).getNextStartedService());
     }
 
     @Test
@@ -296,8 +301,13 @@ public class MainActivityTest
         assertFalse(activity.isPlayerPlaying());
         assertEquals(app.getString(R.string.play), text(activity, R.id.btStartPlayer));
         Intent stopped = shadowOf(app).getNextStoppedService();
-        assertNotNull(stopped);
-        assertEquals(WatchDogService.class.getName(), stopped.getComponent().getClassName());
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O)
+        {
+            assertNotNull(stopped);
+            assertEquals(WatchDogService.class.getName(), stopped.getComponent().getClassName());
+        }
+        else
+            assertNull(stopped);
     }
 
     @Test
@@ -586,7 +596,7 @@ public class MainActivityTest
     }
 
     @Test
-    public void withoutContentUrlCountdownDoesNotStart()
+    public void missingPlayerDoesNotStartCountdown()
     {
         becomeDeviceOwner();
         MainActivity activity = Robolectric.buildActivity(MainActivity.class).setup().get();
@@ -612,7 +622,7 @@ public class MainActivityTest
     }
 
     @Test
-    public void rootedDeviceGrantsMissingPlayerPermissions()
+    public void rootedDeviceDoesNotGrantStorageToPlayer()
     {
         ShadowRootChecker.setRooted(true);
         ShadowShellExecute.setResult(true);
@@ -621,10 +631,7 @@ public class MainActivityTest
 
         Robolectric.buildActivity(MainActivity.class).setup();
 
-        assertTrue(ShadowShellExecute.getCommands().contains(
-                "pm grant " + PLAYER_PACKAGE + " android.permission.READ_EXTERNAL_STORAGE"));
-        assertTrue(ShadowShellExecute.getCommands().contains(
-                "pm grant " + PLAYER_PACKAGE + " android.permission.WRITE_EXTERNAL_STORAGE"));
+        assertTrue(ShadowShellExecute.getCommands().isEmpty());
     }
 
     @Test
@@ -725,11 +732,88 @@ public class MainActivityTest
         info.applicationInfo.packageName   = PLAYER_PACKAGE;
         shadowOf(app.getPackageManager()).installPackage(info);
 
+        addPlayerActivity();
+    }
+
+    private void addPlayerActivity()
+    {
         ComponentName player = new ComponentName(PLAYER_PACKAGE, PLAYER_ACTIVITY);
         shadowOf(app.getPackageManager()).addActivityIfNotPresent(player);
         IntentFilter filter = new IntentFilter(Intent.ACTION_MAIN);
         filter.addCategory(Intent.CATEGORY_LAUNCHER);
         shadowOf(app.getPackageManager()).addIntentFilterForActivity(player, filter);
+    }
+
+    @Test
+    @Config(sdk = {25, 26, 28, 30, 33, 35, 36})
+    public void ordinaryHomeRecoversOnlyInForegroundWithoutStorageGrants()
+    {
+        installPlayerPackageOnly();
+        addPlayerActivity();
+        MyMainConfiguration.storePlayerStartDelay(5);
+        MyMainConfiguration.storeSmilIndex("/sdcard/program/index.smil");
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup();
+        assertEquals("/sdcard/program/index.smil", MyMainConfiguration.getSmilIndex());
+        assertTrue(ShadowShellExecute.getCommands().isEmpty());
+        controller.pause().stop();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(6));
+        assertNull(nextStartedPlayer());
+        controller.restart().start().resume();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(6));
+        assertPlayerStarted();
+        controller.pause().stop().restart().start().resume();
+        assertNull(nextStartedPlayer());
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(6));
+        assertPlayerStarted();
+        controller.pause().stop().restart().start().resume();
+        app.sendBroadcast(new Intent(PLAYER_CLOSED_ACTION).setPackage(app.getPackageName()));
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(6));
+        assertFalse(controller.get().isPlayerPlaying());
+        assertNull(nextStartedPlayer());
+        controller.pause().stop().destroy();
+        ConnectivityManager connectivity = (ConnectivityManager) app.getSystemService(Context.CONNECTIVITY_SERVICE);
+        assertTrue(shadowOf(connectivity).getNetworkCallbacks().isEmpty());
+    }
+
+    @Test
+    public void repeatedImmediateReturnsPauseUntilManualRetry()
+    {
+        installPlayer();
+        MyMainConfiguration.storePlayerStartDelay(5);
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup();
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(6));
+            assertPlayerStarted();
+            controller.pause().stop().restart().start().resume();
+        }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(15));
+        assertNull(nextStartedPlayer());
+        assertEquals(app.getString(R.string.recovery_paused), text(controller.get(), R.id.tvInformation));
+        controller.get().findViewById(R.id.btStartPlayer).performClick();
+        assertPlayerStarted();
+    }
+
+    @Test
+    public void cancellingCountdownSurvivesRecreation()
+    {
+        installPlayer();
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup();
+        controller.get().findViewById(R.id.btStartPlayer).performClick();
+        controller.recreate();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(30));
+        assertNull(nextStartedPlayer());
+    }
+
+    @Test
+    public void staleManagedConfigurationDoesNotLockAnOrdinaryHome()
+    {
+        MyMainConfiguration.toggleActiveServicePassword(true);
+        MyMainConfiguration.setStrictKioskMode(true);
+        MainActivity activity = Robolectric.buildActivity(MainActivity.class).setup().get();
+        assertEquals(View.GONE, activity.findViewById(R.id.btToggleServiceMode).getVisibility());
+        assertEquals(View.VISIBLE, activity.findViewById(R.id.btAndroidSettings).getVisibility());
+        assertTrue(activity.findViewById(R.id.btStartPlayer).isEnabled());
     }
 
     private MainActivity startedPlayer()

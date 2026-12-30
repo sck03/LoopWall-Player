@@ -37,7 +37,10 @@ public class CopyHandler
     public void copy(File source, File destination) throws IOException
     {
         long source_size      = getSizeof(source);
-        long destination_size = getFreeSpace(destination.getAbsolutePath().replace("/SMIL", ""));
+        File parent = destination.getAbsoluteFile().getParentFile();
+        if (parent == null)
+            throw new IOException("Missing destination directory");
+        long destination_size = getFreeSpace(parent.getAbsolutePath());
 
         if (source_size > destination_size)
             throw new IOException(destination.getAbsolutePath() + " has not enough space.");

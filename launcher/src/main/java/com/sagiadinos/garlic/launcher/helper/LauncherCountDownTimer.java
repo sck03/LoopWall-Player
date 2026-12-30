@@ -41,7 +41,7 @@ public class LauncherCountDownTimer
             @Override
             public void onTick(long millisUntilFinished)
             {
-                String s = MyMainActivity.getString(R.string.count_down, String.valueOf(millisUntilFinished / 1000));
+                String s = MyMainActivity.getString(R.string.count_down, String.valueOf((millisUntilFinished + 999) / 1000));
                 MyMainActivity.setBtStartPlayerText(s);
             }
 

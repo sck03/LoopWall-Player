@@ -22,6 +22,7 @@ package com.sagiadinos.garlic.launcher.receiver;
 import android.app.admin.DeviceAdminReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.util.Log;
 
 import com.sagiadinos.garlic.launcher.MainActivity;
 
@@ -35,7 +36,14 @@ public class AdminReceiver extends DeviceAdminReceiver
         // restart MainActivity
         Intent a = createIntent(ctx);
         a.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        ctx.startActivity(a);
+        try
+        {
+            ctx.startActivity(a);
+        }
+        catch (SecurityException | IllegalStateException e)
+        {
+            Log.w("Launcher", "Open the launcher manually to refresh device policy", e);
+        }
     }
 
     /**

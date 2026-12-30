@@ -440,6 +440,8 @@ class InstallAppReceiverTest
     @Test
     void rootedReadsPlayerDataDirectoryAsRoot() throws IOException
     {
+        // The production allowlist accepts only absolute Android paths, never drive letters.
+        org.junit.jupiter.api.Assumptions.assumeTrue(File.separatorChar == '/', "requires Unix paths");
         Prefs.edit().putBoolean("is_device_rooted", true).commit();
         String apk_path = new File(tmp, PLAYER_DATA_CACHE + "/garlic-player.apk").getCanonicalPath();
         List<String> commands = new ArrayList<>();
@@ -468,6 +470,7 @@ class InstallAppReceiverTest
     @Test
     void failedRootCopyReportsAborted()
     {
+        org.junit.jupiter.api.Assumptions.assumeTrue(File.separatorChar == '/', "requires Unix paths");
         Prefs.edit().putBoolean("is_device_rooted", true).commit();
         assertEquals(1, abortedAndRootCommands(new File(tmp, PLAYER_DATA_CACHE + "/garlic-player.apk").getPath()).size());
     }

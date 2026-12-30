@@ -123,6 +123,9 @@ pub struct PlaylistItem {
     pub asset_id: String,
     pub duration: String,
     pub repeat: String,
+    // Omit the default so v1 projects keep their original serialization.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub transition_fill: bool,
     pub schedule: Option<Schedule>,
 }
 
@@ -133,6 +136,7 @@ impl Default for PlaylistItem {
             asset_id: String::new(),
             duration: "10s".into(),
             repeat: "1".into(),
+            transition_fill: false,
             schedule: None,
         }
     }

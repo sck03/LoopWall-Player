@@ -19,7 +19,6 @@
 package com.sagiadinos.garlic.launcher.configuration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 
@@ -28,7 +27,6 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.Locale;
 import java.util.Objects;
 
 import static org.mockito.Mockito.*;
@@ -69,20 +67,9 @@ class ConfigXMLModelTest
     void readConfigXmlWithMissingConfig()
     {
         final ConfigXMLModel MyModel = createModel();
-        Locale.setDefault(Locale.forLanguageTag("pt-BR"));
-
-        Exception exception = assertThrows(FileNotFoundException.class, new Executable()
-        {
-            @Override
-            public void execute() throws Throwable
-            {
-                MyModel.readConfigXml(new File("no/existing/filepath"));
-            }
-        });
-
-       // assertEquals("no/existing/filepath (Datei oder Verzeichnis nicht gefunden)", exception.getMessage());
-        // Todo Try to find out how we get this idiotic system to throw error messages in english for testing
-        assertTrue(Objects.requireNonNull(exception.getMessage()).contains("no/existing/filepath"));
+        File missing = new File("no/existing/filepath");
+        Exception exception = assertThrows(FileNotFoundException.class, () -> MyModel.readConfigXml(missing));
+        assertTrue(Objects.requireNonNull(exception.getMessage()).contains(missing.getPath()));
     }
 
 

@@ -43,6 +43,7 @@ export interface ApkInspection {
   versionCode: number;
   minSdk: number;
   targetSdk: number | null;
+  testOnly: boolean;
   abis: string[];
   size: number;
   sha256: string;
@@ -52,6 +53,7 @@ export interface ApkInspection {
 export interface InstalledApp {
   packageName: string;
   installed: boolean;
+  testOnly: boolean;
   versionName: string | null;
   versionCode: number | null;
 }
@@ -62,6 +64,7 @@ export interface DeviceAppStatus {
   abis: string[];
   player: InstalledApp;
   launcher: InstalledApp;
+  homeActivity: string | null;
   deviceOwner: {
     component: string | null;
     isLauncher: boolean;
@@ -91,6 +94,37 @@ export const androidAppLabels: Record<AndroidAppKind, string> = {
   player: "播放器 Player",
   launcher: "启动器 Launcher",
 };
+
+export const ownerWarning = (testOnly: boolean) =>
+  testOnly
+    ? "测试包仅供临时验证。测试后请撤销管理权限并核对默认桌面，再换回普通包。"
+    : "设备所有者会长期管理本机。普通包无法用标准 ADB 命令撤权，临时签名可能导致后续换版需要恢复出厂。请确认会长期保管签名。";
+
+// GitHub orders releases by commit date, which need not follow APK build numbers.
+export function productReleases(
+  releases: CatalogRelease[],
+  product: AndroidAppKind,
+  includePrerelease: boolean,
+): CatalogRelease[] {
+  const collator = new Intl.Collator("en", { numeric: true });
+  const candidates = releases
+    .filter((release) => includePrerelease || !release.prerelease)
+    .map((release) => {
+      const productAssets = release.assets.filter((a) => a.product === product);
+      const usable = productAssets.filter((a) => !assetDownloadBlock(a));
+      const versions = (usable.length ? usable : productAssets)
+        .map((a) => a.version)
+        .sort(collator.compare);
+      return { release, version: versions.at(-1), usable: !!usable.length };
+    })
+    .filter(({ version }) => version);
+  return candidates.sort((a, b) =>
+    Number(b.usable) - Number(a.usable) ||
+    collator.compare(b.version || "", a.version || "") ||
+    b.release.publishedAt.localeCompare(a.release.publishedAt) ||
+    b.release.id - a.release.id,
+  ).map(({ release }) => release);
+}
 
 export function normalizeAndroidAbi(abi: string): string {
   const value = abi.trim().toLowerCase();
@@ -150,6 +184,8 @@ export function apkInstallBlock(
   )
     return `APK 架构 ${apk.abis.join(" / ")} 与设备 ${status.abis.join(" / ") || "未知"} 不兼容。`;
   const installed = status[apk.appKind];
+  if (apk.appKind === "launcher" && installed.testOnly && !apk.testOnly && status.deviceOwner.isLauncher)
+    return "请先撤销测试管理权限，再换用普通版 Launcher。";
   if (
     installed.installed &&
     installed.versionCode !== null &&

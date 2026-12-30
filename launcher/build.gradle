@@ -30,13 +30,15 @@ android {
     namespace = "com.sagiadinos.garlic.launcher"
     // AGP 8.12 is tested up to compile SDK 36; 37.x would need AGP 9
     compileSdk = 36
+    // Use the SDK package provisioned by build-launcher-android.sh and CI.
+    buildToolsVersion = "36.0.0"
     sourceSets { main { java.srcDirs = ['src/main/java', 'src/main/java/Utilis'] } }
     defaultConfig {
         applicationId "com.sagiadinos.garlic.launcher"
         minSdk = 25
         targetSdk = 29 // Same compatibility baseline as the paired Android player.
-        // version: base from gradle.properties, build number from the build server (see there); local builds get 1
-        def requestedBuild = (project.findProperty('buildNumber') ?: '1').toString()
+        // Local baseline and CI override are shared with the packaging script.
+        def requestedBuild = project.property('buildNumber').toString()
         if (!(requestedBuild ==~ /[0-9]{1,10}/) || requestedBuild.toLong() < 1 || requestedBuild.toLong() > 2100000000)
             throw new GradleException('Launcher buildNumber must be between 1 and 2100000000')
         def buildNumber = requestedBuild.toInteger()
@@ -79,6 +81,14 @@ android {
         unitTests.includeAndroidResources = true
         unitTests.all {
             useJUnitPlatform()
+            // Robolectric's Android 16 runtime requires Java 21. Keep the
+            // existing Java 17 build usable with Android 7.1 through 15.
+            if (!JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_21)) {
+                systemProperty 'robolectric.enabledSdks', (25..35).join(',')
+            } else {
+                // Required by Robolectric 4.17 for Android 16 shared memory.
+                jvmArgs '--add-exports=java.base/jdk.internal.access=ALL-UNNAMED'
+            }
             // Robolectric/JaCoCo append to the boot classpath, so the JVM cannot use class data sharing and warns about it
             jvmArgs '-Xshare:off'
             // count classes loaded by the Robolectric class loader in the coverage

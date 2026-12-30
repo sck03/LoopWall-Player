@@ -220,6 +220,26 @@ async fn attempt_device_owner(
     .map_err(|error| error.to_string())?
 }
 #[tauri::command]
+async fn set_launcher_home(
+    config: DeviceConfig,
+) -> Result<app_maintenance::DeviceOwnerAttempt, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        device::with_task(|| app_maintenance::set_launcher_home(&config))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+#[tauri::command]
+async fn remove_test_owner(
+    config: DeviceConfig,
+) -> Result<app_maintenance::DeviceOwnerAttempt, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        device::with_task(|| app_maintenance::remove_test_owner(&config))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+#[tauri::command]
 fn cancel_task() -> Result<(), String> {
     device::cancel_current()
 }
@@ -323,6 +343,8 @@ pub fn run() {
             get_app_status,
             install_apk,
             attempt_device_owner,
+            set_launcher_home,
+            remove_test_owner,
             connect_device,
             list_directory,
             directory_usage,

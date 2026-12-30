@@ -61,7 +61,7 @@ try {
     }
     foreach ($name in $entries.Keys) { if (-not $expected.Contains($name)) { throw "Archive file not included in checksum inventory: $name" } }
     if (-not $expected.Contains($prefix + 'PACKAGE.json')) { throw 'Package metadata is not included in the static checksum inventory' }
-    foreach ($required in @('Garlic-Manager.exe', 'WebView2Loader.dll', 'tools/adb.exe', 'tools/AdbWinApi.dll', 'tools/AdbWinUsbApi.dll', 'README.md', 'licenses/DEPENDENCIES.json', 'licenses/runtime/Microsoft-WebView2-Fixed-Runtime-License.html', 'licenses/runtime/Microsoft-WebView2-SDK-1.0.3800.47-LICENSE.txt', 'examples/portrait.garlic.json', 'examples/landscape.garlic.json')) {
+    foreach ($required in @('Garlic-Manager.exe', 'WebView2Loader.dll', 'tools/adb.exe', 'tools/AdbWinApi.dll', 'tools/AdbWinUsbApi.dll', 'README.md', 'licenses/DEPENDENCIES.json', 'licenses/runtime/Microsoft-WebView2-Fixed-Runtime-License.html', 'licenses/runtime/Microsoft-WebView2-SDK-1.0.3800.47-LICENSE.txt', 'examples/portrait.garlic.json', 'examples/landscape.garlic.json', 'examples/portrait.smil', 'examples/landscape.smil', 'examples/assets/welcome.png', 'examples/assets/test-h264.mp4', 'examples/assets/clock/index.html', 'examples/assets/clock/clock.js', 'examples/assets/clock/style.css')) {
         if (-not $entries.ContainsKey($prefix + $required)) { throw "Required package component missing: $required" }
     }
     $runtimePath = $prefix + 'webview2/msedgewebview2.exe'

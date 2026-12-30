@@ -30,11 +30,13 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ResolveInfo;
 import android.net.ConnectivityManager;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.provider.Settings;
 
 import android.os.StatFs;
 import android.text.InputType;
-import android.support.annotation.NonNull;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.MotionEvent;
@@ -55,10 +57,8 @@ import com.sagiadinos.garlic.launcher.configuration.MainConfiguration;
 import com.sagiadinos.garlic.launcher.helper.DeviceOwner;
 import com.sagiadinos.garlic.launcher.helper.HomeLauncherManager;
 import com.sagiadinos.garlic.launcher.helper.KioskManager;
-import com.sagiadinos.garlic.launcher.helper.AppPermissions;
 import com.sagiadinos.garlic.launcher.helper.RootChecker;
 import com.sagiadinos.garlic.launcher.helper.Screen;
-import com.sagiadinos.garlic.launcher.helper.ShellExecute;
 import com.sagiadinos.garlic.launcher.helper.VersionInformation;
 import com.sagiadinos.garlic.launcher.receiver.AdminReceiver;
 import com.sagiadinos.garlic.launcher.receiver.ReceiverManager;
@@ -81,20 +81,18 @@ public class MainActivity extends Activity
     private LauncherCountDownTimer PlayerCountDown        = null;
     private DeviceOwner         MyDeviceOwner          = null;
     private MainConfiguration   MyMainConfiguration = null;
-    private AppPermissions      MyAppPermissions;
+    private boolean             managed;
+    private boolean             managedReady;
+    private boolean             resumed;
+    private long                lastLaunch;
+    private int                 quickReturns;
+    private ConnectivityManager networkMonitor;
     private KioskManager        MyKiosk               = null;
     private ReceiverManager     MyReceiverManager = null;
-   // private TaskExecutionReport MyTaskExecutionReport;
     private Screen              MyScreen;
     private ActivityManager     MyActivityManager;
     private DiscSpace           MyDiscSpace  = null;
     private InfoLine            MyInfoLine   = null;
-
-    @Override
-    public void onRequestPermissionsResult(int request_code, @NonNull String[] permissions, @NonNull int[] grant_results)
-    {
-        AppPermissions.onRequestPermissionsResult(this, request_code, permissions, grant_results);
-    }
 
     @Override
     public void onCreate(Bundle savedInstanceState)
@@ -114,40 +112,16 @@ public class MainActivity extends Activity
         // init screen area
         MyScreen = new Screen(getDisplayMetrics());
         MyActivityManager = (ActivityManager)  this.getSystemService(Context.ACTIVITY_SERVICE);
-        NavigationBar.show(this, MyMainConfiguration, new Intent(this, HUD.class));
 
         MyDeviceOwner = new DeviceOwner((DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE),
                 new ComponentName(this, AdminReceiver.class),
                 new ComponentName(this, MainActivity.class),
                 new IntentFilter(Intent.ACTION_MAIN)
         );
-        // Device Owner provisioning is an explicit administrator deployment step.
-        if (!MyDeviceOwner.isDeviceOwner())
-        {
-            displayInformationText(getString(R.string.no_device_owner));
-            return;
-        }
-
-        // at this point we are Device Owner, so, check permissions
-        MyAppPermissions = new AppPermissions(this, MyMainConfiguration, new ShellExecute(Runtime.getRuntime()));
-        if (!AppPermissions.hasAllPermissions(this))
-            MyAppPermissions.handleAllPermissions();
-
         // Observe this app's storage only. Player owns its resources and cache;
         // starting the launcher must never remove shared/offline player content.
         String storagePath = getFilesDir().getAbsolutePath();
         MyDiscSpace = new DiscSpace(new StatFs(storagePath), storagePath);
-        boolean is_player_installed = Installer.isMediaPlayerInstalled(this);
-        MyMainConfiguration.togglePlayerInstalled(is_player_installed);
-        if (is_player_installed && !Installer.hasPlayerPermissions(this)
-                && MyAppPermissions.grantPlayerPermissions())
-        {
-         /*   DeviceOwner.reboot(
-                    (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE),
-                    new ComponentName(this, AdminReceiver.class)
-            );
-        */}
-
         MyKiosk = new KioskManager(MyDeviceOwner,
                 new HomeLauncherManager(this, new Intent(Intent.ACTION_MAIN)),
                 this,
@@ -155,46 +129,122 @@ public class MainActivity extends Activity
         );
         PlayerCountDown = new LauncherCountDownTimer(this);
 
-        MyKiosk.pin();
-        MyDeviceOwner.determinePermittedLockTaskPackages(this);
         hideInformationText();
         MyReceiverManager = new ReceiverManager(this);
         MyReceiverManager.registerAllReceiver();
-        initButtonViews();
-        checkForInstalledPlayer();
+        // A new HOME session starts playback. Rotation must respect an explicit pause.
+        if (savedInstanceState == null || savedInstanceState.getBoolean("autoPlay", true))
+            current_player_state = PlayerState.WAITING;
+        if (savedInstanceState != null)
+        {
+            lastLaunch = savedInstanceState.getLong("lastLaunch");
+            quickReturns = savedInstanceState.getInt("quickReturns");
+        }
         checkForNetwork();
     }
 
-      @Override
-    protected void onResume()
+    @Override
+    protected void onSaveInstanceState(Bundle state)
     {
-        if (MyDeviceOwner.isDeviceOwner() && AppPermissions.hasAllPermissions(this))
-        {
-            if (MyActivityManager.getLockTaskModeState() == ActivityManager.LOCK_TASK_MODE_NONE)
-                MyKiosk.pin();
-
-            NavigationBar.show(this, MyMainConfiguration, new Intent(this, HUD.class));
-            if (MyInfoLine != null)
-                MyInfoLine.refreshFreeDiscSpace();
-        }
-        super.onResume();
+        state.putBoolean("autoPlay", current_player_state != PlayerState.STOPPED);
+        state.putLong("lastLaunch", lastLaunch);
+        state.putInt("quickReturns", quickReturns);
+        super.onSaveInstanceState(state);
     }
 
     @Override
-    public void onRestart()
+    protected void onResume()
     {
-        if (MyDeviceOwner.isDeviceOwner() && AppPermissions.hasAllPermissions(this))
-            toogleServiceModeVisibility();
+        super.onResume();
+        resumed = true;
+        NavigationBar.show(this, MyMainConfiguration, new Intent(this, HUD.class));
+        if (MyInfoLine != null)
+            MyInfoLine.refreshFreeDiscSpace();
 
-        super.onRestart();
+        boolean installed = Installer.isMediaPlayerInstalled(this);
+        boolean added = installed && !MyMainConfiguration.isPlayerInstalled();
+        MyMainConfiguration.togglePlayerInstalled(installed);
+        refreshMode();
+        initButtonViews();
+        if (!installed)
+        {
+            stopPlayer();
+            displayInformationText(getString(R.string.no_garlic));
+            return;
+        }
+        // This activity becomes visible again if Android removes the player task.
+        // A deliberate exit is signalled by the signed provider and cancels this timer.
+        if (current_player_state == PlayerState.PLAYING)
+        {
+            quickReturns = SystemClock.elapsedRealtime() - lastLaunch < 10000 ? quickReturns + 1 : 0;
+            if (quickReturns >= 3)
+            {
+                stopPlayer();
+                displayInformationText(getString(R.string.recovery_paused));
+                return;
+            }
+            startGarlicPlayerDelayed();
+        }
+        else if (added || current_player_state == PlayerState.WAITING)
+            startGarlicPlayer();
+    }
+
+    @Override
+    protected void onPause()
+    {
+        resumed = false;
+        PlayerCountDown.cancel();
+        super.onPause();
+    }
+
+    private void refreshMode()
+    {
+        managed = MyDeviceOwner.isDeviceOwner();
+        if (!managed)
+            managedReady = false;
+        try
+        {
+            if (managed && !managedReady)
+            {
+                MyKiosk.becomeHomeActivity();
+                MyDeviceOwner.determinePermittedLockTaskPackages(this);
+                managedReady = true;
+            }
+            if (managed && MyKiosk.isStrictKioskModeActive() && MyActivityManager != null
+                    && MyActivityManager.getLockTaskModeState() == ActivityManager.LOCK_TASK_MODE_NONE)
+                MyKiosk.pin();
+        }
+        catch (SecurityException | UnsupportedOperationException | IllegalStateException e)
+        {
+            managedReady = false;
+            Log.w("Launcher", "Device policy not available on this firmware", e);
+        }
+        TextView mode = findViewById(R.id.tvMode);
+        boolean home = MyKiosk.isHomeActivity();
+        if (managed && MyKiosk.isTestOnly())
+            mode.setText(home ? R.string.test_home : R.string.test_mode);
+        else if (managed)
+            mode.setText(managedReady && home ? R.string.managed_home : R.string.managed_limited);
+        else
+            mode.setText(home ? R.string.ordinary_home : R.string.ordinary_mode);
+        findViewById(R.id.btHomeSettings).setVisibility(managed && !MyKiosk.isTestOnly() ? View.GONE : View.VISIBLE);
     }
 
     @Override
     protected void onDestroy()
     {
-        // MyReceiverManager is null when onCreate stopped early (no device owner).
-        // Not bound to hasAllPermissions(): from Android 8 it is false with targetSdk 25,
-        // and every recreate() would register the receivers once more.
+        PlayerCountDown.cancel();
+        if (networkMonitor != null)
+        {
+            try
+            {
+                networkMonitor.unregisterNetworkCallback(MyInfoLine);
+            }
+            catch (IllegalArgumentException | SecurityException e)
+            {
+                Log.w("Launcher", "Network callback already removed or unavailable", e);
+            }
+        }
         if (MyReceiverManager != null)
         {
             MyReceiverManager.unregisterAllReceiver();
@@ -232,7 +282,8 @@ public class MainActivity extends Activity
     private void stopPlayerAndExitKioskMode()
     {
         stopPlayerRestart();
-        stopLockTask();
+        if (MyActivityManager != null && MyActivityManager.getLockTaskModeState() != ActivityManager.LOCK_TASK_MODE_NONE)
+            stopLockTask();
     }
 
     private void launchOtherLauncher()
@@ -254,7 +305,7 @@ public class MainActivity extends Activity
         {
             startActivity(intent);
         }
-        catch (ActivityNotFoundException e)
+        catch (ActivityNotFoundException | SecurityException e)
         {
             Log.e("Launcher", "Launcher activity not found", e);
         }
@@ -264,6 +315,7 @@ public class MainActivity extends Activity
     private void checkForNetwork()
     {
         initUIElements();
+        initInfoLine();
 
         ConnectivityManager connectivityManager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
         if (connectivityManager == null)
@@ -272,12 +324,18 @@ public class MainActivity extends Activity
             return;
         }
 
-        initInfoLine();
-        connectivityManager.registerDefaultNetworkCallback(MyInfoLine);
+        try
+        {
+            connectivityManager.registerDefaultNetworkCallback(MyInfoLine);
+            networkMonitor = connectivityManager;
+        }
+        catch (RuntimeException e)
+        {
+            Log.w("Launcher", "Network monitoring unavailable", e);
+        }
     }
 
     private void initUIElements() {
-        TextView tvAppVersion = findViewById(R.id.tvAppVersion);
         TextView tvFreeDiscSpace = findViewById(R.id.tvFreeDiscSpace);
         TextView tvIP = findViewById(R.id.tvIP);
 
@@ -297,19 +355,6 @@ public class MainActivity extends Activity
         MyInfoLine.refreshFreeDiscSpace();
     }
 
-
-    private void checkForInstalledPlayer()
-    {
-        if (Installer.hasPlayerPermissions(this) && MyMainConfiguration.isPlayerInstalled())
-        {
-            startGarlicPlayer();
-            return;
-        }
-
-        // Never fetch an upstream APK automatically: its signing key differs
-        // from our paired launcher/player release key.
-        displayInformationText(getString(R.string.no_garlic));
-   }
 
     private void initButtonViews()
     {
@@ -331,7 +376,7 @@ public class MainActivity extends Activity
 
         toogleServiceModeVisibility();
 
-        if (MyKiosk.isStrictKioskModeActive())
+        if (managed && MyKiosk.isStrictKioskModeActive())
         {
             btStartPlayer.setEnabled(false);
             btToggleServiceMode.setText(R.string.enter_service_mode);
@@ -345,7 +390,6 @@ public class MainActivity extends Activity
             btToggleServiceMode.setText(R.string.enter_strict_mode);
             btAndroidSettings.setVisibility(View.VISIBLE);
         }
-        MyKiosk.becomeHomeActivity();
     }
 
     public void setPlayerStatus(PlayerState state)
@@ -362,6 +406,8 @@ public class MainActivity extends Activity
 
     public void toggleServiceMode(View view)
     {
+        if (!managed)
+            return;
         stopPlayerRestart(); // otherwise we start the countdown multiple times when recreate
 
         final AlertDialog.Builder alert = new AlertDialog.Builder(this);
@@ -395,6 +441,8 @@ public class MainActivity extends Activity
                     MyKiosk.toggleServiceMode(true);
                     btToggleServiceMode.setText(R.string.enter_strict_mode);
                     MyDeviceOwner.deactivateRestrictions();
+                    if (MyActivityManager != null && MyActivityManager.getLockTaskModeState() != ActivityManager.LOCK_TASK_MODE_NONE)
+                        MyKiosk.unpin();
                 }
                 else
                 {
@@ -402,6 +450,7 @@ public class MainActivity extends Activity
                     btToggleServiceMode.setText(R.string.enter_service_mode);
                     MyDeviceOwner.activateRestrictions();
                 }
+                current_player_state = PlayerState.WAITING;
                 recreate();
             }
             else
@@ -439,42 +488,30 @@ public class MainActivity extends Activity
 
     public void startGarlicPlayerDelayed()
     {
-        if (MyMainConfiguration.getSmilIndex() == null)
+        if (!MyMainConfiguration.isPlayerInstalled())
         {
             btStartPlayer.setText(R.string.play);
             return;
         }
 
         current_player_state = PlayerState.WAITING;
-        PlayerCountDown.setCountDown(MyMainConfiguration.getPlayerStartDelay() * 1000L, 1000);
-        PlayerCountDown.start();
+        long seconds = Math.max(5, Math.min(300, MyMainConfiguration.getPlayerStartDelay()));
+        PlayerCountDown.setCountDown(seconds * 1000L, 1000);
+        if (resumed)
+            PlayerCountDown.start();
 
-    }
-
-    public void handleTestButton(View view)
-    {
-/*        Intent i = new Intent("com.sagiadinos.garlic.launcher.receiver.CommandReceiver");
-        i.putExtra("command", "screen_off");
-        i.putExtra("task_id", "app_installed");
-        sendBroadcast(i);
- */
-        // start an app
     }
 
     public void stopPlayer()
     {
-        current_player_state   = PlayerState.STOPPED;
-        stopService(new Intent(this, WatchDogService.class));
-
-        if (btStartPlayer != null) // prevent crash if exit launcher without rights
-            btStartPlayer.setText(R.string.play);
+        stopPlayerRestart();
     }
 
 
 
     public void handleGarlicPlayerStartTimer(View view)
     {
-        if (!btStartPlayer.getText().equals(getResources().getString(R.string.play)))
+        if (current_player_state == PlayerState.WAITING)
         {
             if (PlayerCountDown != null)
             {
@@ -483,6 +520,7 @@ public class MainActivity extends Activity
         }
         else
         {
+            quickReturns = 0;
             startGarlicPlayerInstantly(view);
         }
     }
@@ -496,34 +534,81 @@ public class MainActivity extends Activity
     public void openAndroidSettings(View view)
     {
         stopPlayerRestart();
-        startActivityForResult(new Intent(android.provider.Settings.ACTION_SETTINGS), 0);
+        openSettings(Settings.ACTION_SETTINGS);
+    }
+
+    public void openHomeSettings(View view)
+    {
+        stopPlayerRestart();
+        if (!openSettings(Settings.ACTION_HOME_SETTINGS))
+            openSettings(Settings.ACTION_SETTINGS);
+    }
+
+    private boolean openSettings(String action)
+    {
+        try
+        {
+            startActivityForResult(new Intent(action), 0);
+            return true;
+        }
+        catch (ActivityNotFoundException | SecurityException e)
+        {
+            displayInformationText(getString(R.string.settings_unavailable));
+            return false;
+        }
     }
 
     public void startGarlicPlayerInstantly(View view)
     {
+        if (!resumed)
+            return;
         PlayerCountDown.cancel();
         MyMainConfiguration.toggleJustBooted(false);
-        NavigationBar.hide(this, MyMainConfiguration, new Intent(this, HUD.class));
-        startService(new Intent(this, WatchDogService.class)); // this is ok no nesting or leaks
-        current_player_state   = PlayerState.PLAYING;
-        startApp(DeviceOwner.PLAYER_PACKAGE_NAME);
-    }
-
-    private void startApp(String package_name)
-    {
+        String package_name = DeviceOwner.PLAYER_PACKAGE_NAME;
         Intent intent = getPackageManager().getLaunchIntentForPackage(package_name);
         if (intent == null)
+            intent = getPackageManager().getLeanbackLaunchIntentForPackage(package_name);
+        if (intent == null)
         {
+            stopPlayer();
             displayInformationText(getString(R.string.player_missing, package_name));
             return;
         }
-        startActivity(intent);
+        try
+        {
+            hideInformationText();
+            NavigationBar.hide(this, MyMainConfiguration, new Intent(this, HUD.class));
+            startActivity(intent);
+            lastLaunch = SystemClock.elapsedRealtime();
+            current_player_state = PlayerState.PLAYING;
+        }
+        catch (ActivityNotFoundException | SecurityException | IllegalStateException e)
+        {
+            Log.w("Launcher", "Unable to launch player", e);
+            stopPlayer();
+            NavigationBar.show(this, MyMainConfiguration, new Intent(this, HUD.class));
+            displayInformationText(getString(R.string.player_unavailable));
+            return;
+        }
+        // Background service restrictions must not turn a successful launch into a failure.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O)
+        {
+            try
+            {
+                startService(new Intent(this, WatchDogService.class));
+            }
+            catch (SecurityException | IllegalStateException e)
+            {
+                Log.w("Launcher", "Legacy watchdog unavailable, relying on HOME", e);
+            }
+        }
     }
 
     private void stopPlayerRestart()
     {
         current_player_state   = PlayerState.STOPPED;
-        stopService(new Intent(this, WatchDogService.class));
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O)
+            stopService(new Intent(this, WatchDogService.class));
         PlayerCountDown.cancel();
 
         if (btStartPlayer != null) // prevent crash if exit launcher without rights
@@ -532,7 +617,7 @@ public class MainActivity extends Activity
 
     private void toogleServiceModeVisibility()
     {
-        if (MyMainConfiguration.hasActiveServicePassword())
+        if (managed && MyMainConfiguration.hasActiveServicePassword())
         {
             btToggleServiceMode.setVisibility(View.VISIBLE);
         }

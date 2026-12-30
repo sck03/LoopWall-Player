@@ -30,8 +30,6 @@ import android.os.UserManager;
 import android.provider.Settings;
 import android.util.Log;
 
-import com.sagiadinos.garlic.launcher.BuildConfig;
-
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -46,8 +44,6 @@ import java.util.List;
  *
  *  for removing. Only debug version
  *  adb shell dpm remove-active-admin com.sagiadinos.garlic.launcher/.receiver.AdminReceiver
- *
- * adb shell  "su -c 'am broadcast -a android.intent.action.MASTER_CLEAR'"
  *
  */
 public class DeviceOwner
@@ -128,12 +124,20 @@ public class DeviceOwner
 
     public boolean isAdminActive()
     {
-        return MyDevicePolicyManager.isAdminActive(MyDeviceAdmin);
+        return MyDevicePolicyManager != null && MyDevicePolicyManager.isAdminActive(MyDeviceAdmin);
     }
 
     public boolean isDeviceOwner()
     {
-        return MyDevicePolicyManager.isDeviceOwnerApp(LAUNCHER_PACKAGE_NAME);
+        try
+        {
+            return MyDevicePolicyManager != null && MyDevicePolicyManager.isDeviceOwnerApp(LAUNCHER_PACKAGE_NAME);
+        }
+        catch (SecurityException | UnsupportedOperationException | IllegalStateException e)
+        {
+            Log.w(TAG, "Device policy unavailable", e);
+            return false;
+        }
     }
 
     public static void lockNow(DevicePolicyManager dpm)

@@ -22,8 +22,14 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
 
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.software.leanback" android:required="false" />
     <queries>
         <package android:name="com.sagiadinos.garlic.player" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
     </queries>
 
     <application
@@ -42,6 +48,7 @@
 
         <activity
             android:name=".MainActivity"
+            android:launchMode="singleTask"
             android:theme="@style/LoopWallTheme"
             android:exported="true">
             <intent-filter>
@@ -52,9 +59,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <intent-filter>
-                <action android:name="android.settings.WIFI_SETTINGS" />
-
-                <category android:name="android.intent.category.DEFAULT" />
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
         <activity android:name=".ActivityConfigAdmin" android:theme="@style/LoopWallTheme" />

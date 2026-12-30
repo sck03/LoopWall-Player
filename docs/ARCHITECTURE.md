@@ -13,11 +13,12 @@ Android Launcher 已采用独立 APK，负责设备运行管理；保留官方�
 | `src/components/PreviewMedia.tsx`、`ScheduleFields.tsx` | 素材预览、分区轮播模拟与排期表单 | 预览通过 `api.ts` 获取受限资源地址；排期判定复用 `project.ts`，表单只传递值和回调 |
 | `src/project.ts`、`canvas.ts`、`closeGuard.ts`、`runtimeConsent.ts` | 工程变换、画布几何、关闭保护、许可状态 | 纯逻辑可独立测试；设计像素与屏幕缩放明确换算 |
 | `src/api.ts`、`types.ts` | IPC 适配与前端类型 | 业务错误向用户中文呈现；浏览器演示不得伪造设备成功 |
-| `src/components/AppMaintenance.tsx`、`src/appMaintenance.ts` | 独立应用维护页、兼容性规则与接口类型 | 不依赖工程状态；安装与 Device Owner 结果分开显示 |
-| `src-tauri/src/model.rs`、`smil.rs` | 数据模型、校验、SMIL 编译及导入 | 不依赖界面；原文模式保留未知 XML，不静默丢弃高级内容 |
+| `src/components/AppMaintenance.tsx`、`src/appMaintenance.ts` | 应用维护页、版本排序、兼容性规则和确认提示 | 普通 HOME、申请授权与撤销测试管理分开确认，默认不申请 |
+| `src-tauri/src/model.rs`、`smil.rs`、`smil/generated.rs` | 工程模型、校验、SMIL 编译、从可识别的播放结构恢复可编辑工程 | 不在播放文件中嵌入本机工程。重编译不匹配时保留原文 |
 | `device.rs` | ADB、路径约束、资源投放 | 先暂存和校验资源，最后提交入口；切换播放须显式操作 |
 | `app_catalog.rs` | 固定 GitHub 仓库发布查询、受限下载与摘要验证 | 不接受前端 URL；下载只写便携 `data/downloads` |
-| `app_maintenance.rs` | APK 检查、保留数据安装、Device Owner 检查与尝试 | 固定包名/组件，复用 ADB 任务锁；Android 强制验证更新签名，不自动卸载或重置设备 |
+| `app_maintenance.rs`、`app_maintenance/manifest.rs` | APK 检查、文本/二进制清单、保留数据更新、管理状态与申请 | 固定包名和组件，复用 ADB 任务锁，回读版本号和测试标记 |
+| `app_maintenance/launcher_policy.rs` | 用户 0 的普通 HOME 读取及切换、撤销本应用测试所有者 | 先核对现有管理关系，操作后回读实际 HOME 或设备策略 |
 | `local.rs`、`preview.rs`、`storage.rs` | 素材/ZIP、受限预览服务、便携目录 | 不将预览网页升级为本地文件/设备的任意访问入口 |
 | `lib.rs`、`main.rs` | Tauri 命令与启动装配 | 阻塞任务移出 UI 线程，保持 IPC 接口稳定 |
 | `player/src/core/` | SMIL、下载缓存、配置、运行时与协议 | 核心不依赖 Android 或 SDL 界面；技术协议值不做显示层翻译 |
@@ -40,7 +41,7 @@ Android 和 SDL 的中文化放在各自显示层；不翻译配置键、协议�
 
 Launcher 主界面和配置页使用原生系统中文字体、18sp 基本文字、48dp 以上触摸控件与可滚动布局，不锁定方向；密码、数值选择和许可说明分别封装。首次运行不执行 root、设备所有者配置、官方下载或跨包缓存删除。设备控制能力由 Android 权限及固件决定，界面应清楚显示前提与失败原因。
 
-管理器的 [应用维护](APP-MAINTENANCE.md) 提供明确安装操作，以及可取消的 Launcher 安装后 Device Owner 尝试；不因打开页面或检测版本修改设备。APK 临时副本和下载保持在便携数据目录，发布包不包含个人下载缓存。
+[应用维护](APP-MAINTENANCE.md) 的安装、普通桌面与管理关系各自回读结果。测试管理权限须先撤销再换普通版。新增 Tauri 命令时同时维护 `build.rs`、`lib.rs`、生成的命令权限和 `capabilities/main.json`，运行 `tests/command_permissions.rs` 防止命令注册后界面无权调用。APK 临时副本和下载保存在便携数据目录，发布包排除个人数据。
 
 ## 扩展与兼容
 

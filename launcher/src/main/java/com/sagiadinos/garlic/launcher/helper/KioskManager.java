@@ -19,6 +19,8 @@
 
 package com.sagiadinos.garlic.launcher.helper;
 
+import android.content.pm.ApplicationInfo;
+
 import com.sagiadinos.garlic.launcher.BuildConfig;
 import com.sagiadinos.garlic.launcher.MainActivity;
 import com.sagiadinos.garlic.launcher.configuration.MainConfiguration;
@@ -48,7 +50,7 @@ public class KioskManager
 
     public void pin()
     {
-        if (BuildConfig.DEBUG) // to get rid of this annoying Couldn't terminate previous instance  shit
+        if (BuildConfig.DEBUG || isTestOnly())
             return;
 
         if (MyDeviceOwner.isLockTaskPermitted())
@@ -79,10 +81,17 @@ public class KioskManager
 
     public void becomeHomeActivity()
     {
-        if (checkForDeviceRights())
+        // A persistent HOME can outlive a test administrator on vendor firmware.
+        // Test packages must use the ordinary, user-changeable HOME preference.
+        if (checkForDeviceRights() && !isTestOnly())
         {
             MyLauncher.becomeHomeActivity(MyDeviceOwner);
         }
+    }
+
+    public boolean isTestOnly()
+    {
+        return (MyMainActivity.getApplicationInfo().flags & ApplicationInfo.FLAG_TEST_ONLY) != 0;
     }
 
     private boolean checkForDeviceRights()

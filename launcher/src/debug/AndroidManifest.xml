@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Android permits dpm remove-active-admin for test-only admins.
+         Never bind a temporary CI signing key to a permanent owner. -->
+    <application android:testOnly="true" />
+</manifest>

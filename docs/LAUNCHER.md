@@ -1,8 +1,8 @@
 # LoopWall Launcher
 
-LoopWall Launcher 是独立 Android 原生应用，源码位于 [`launcher/`](../launcher/)，基于官方 Garlic Launcher 维护。它与播放器、Windows 管理器分别构建，不把设备管理逻辑放进 SMIL 核心。修改日期为 2026-12-30，原作者版权、AGPLv3 和对应源码入口保留；见 [修改说明](../launcher/LOOPWALL.md)。
+LoopWall Launcher 是独立的 Android 原生应用，源码位于 [`launcher/`](../launcher/)，基于官方 Garlic Launcher 维护。它与播放器、Windows 管理器分别构建，设备管理独立于 SMIL 核心。原作者版权、AGPLv3 和对应源码入口见 [修改说明](../launcher/LOOPWALL.md)。
 
-当前配套预发布为 [launcher-build-2](https://github.com/sck03/LoopWall-Player/releases/tag/launcher-build-2)：Launcher `1.0.0-loopwall.1001` 通用 APK 与 Player `2.0.0-loopwall.1083` 双 ABI，三包同一次临时开发证书，配对证据为同页 `PAIRING.txt`。661 项测试通过，APK 签名与对应源码均已独立静态核验；未在现场安装或完成硬件守护验收。
+`main` 中 Launcher 的构建号基线为 1003。日常开机播放推荐使用**普通版 + Android 默认桌面**，无需 Device Owner。[历史配套预发布](https://github.com/sck03/LoopWall-Player/releases/tag/launcher-build-2) 是 Launcher 1001 和 Player 1083，三包使用同一次临时开发证书。1001 没有 `testOnly`，不适合撤销测试，也不能覆盖本地其他签名的 1003。
 
 ## 模块职责与界面
 
@@ -35,19 +35,31 @@ Provider 继续使用 Binder UID 和 Android `checkSignatures` 验证调用方�
 
 `accepted` 表示识别并交给设备控制逻辑，不代表硬件已经完成重启或待机；系统权限异常、固件不支持以及 debug 构建主动跳过真实重启需要分别判断。旧官方命令广播计划在未来 Launcher 2.0 移除，本项目已迁移至 Provider，后续仍须检查上游接口变化。
 
-## Android 与现场边界
+## 普通桌面与受管模式
+
+| 场景 | 行为 |
+| --- | --- |
+| 开机播放 | 先确认播放器入口和资源可读。在管理器 0.1.5 选择“设为普通默认桌面”，也可通过 Launcher 的“选择默认桌面”进入系统设置。保留原厂桌面。 |
+| 回到 HOME | Launcher 在前台才倒计时。离开前台时取消，回到桌面按配置重新计时，倒计时范围为 5 到 300 秒。开机可另选立即播放。 |
+| 播放异常 | 任务被系统移除并回到桌面时重新拉起。连续三次在启动后不到 10 秒就返回时暂停，排查播放器及节目后手动启动。 |
+| 主动退出 | 同签名 Player 发出退出通知，取消本次自动重启。维护后手动播放。 |
+| 受管设备 | 普通版获得 Device Owner 并运行后可设持久 HOME。严格模式和锁定任务还需要管理策略及系统支持。 |
+| 测试包 | 新版 Debug 标有 `testOnly`，跳过持久 HOME 和锁定任务。仅在受控测试中授权，先撤销并回读，再覆盖普通包。 |
+
+部分固件会在卸载其他开机助手后重置默认桌面。清理后再次检测 HOME，确认指向 `com.sagiadinos.garlic.launcher/.MainActivity`。若返回系统选择器，重新设定并核对。维护时可以在系统设置中切回原厂桌面。
+
+## 其他 Android 设备的适配与验收
 
 源码基线是官方 [`5ef4f7f3974950cf80e1eab7e59ea97f0b6e9c0c`](https://github.com/garlic-signage/garlic-launcher/commit/5ef4f7f3974950cf80e1eab7e59ea97f0b6e9c0c)，上游版本为 `1.0.0-dev`；Player 2.x 当前对接 Launcher 1.x，两者主版本无需一致。本项目 Launcher 使用 `1.0.0-loopwall.<构建号>`，独立于播放器和管理器版本。
 
-编译 SDK 为 36，最低 API 25 / Android 7.1.1，target SDK 29 与当前播放器兼容基线一致。Device Owner、默认 HOME、锁定任务、静默安装、重启和开关屏分别受系统版本、受管设备配置与厂商固件限制。安装 APK 本身不会授予这些能力，也不能保证深度待机和断电恢复在全部固件可用。
+最低 Android 7.1.1（API 25），编译 SDK 36，target SDK 29。Launcher 为纯 Java 通用 APK。Player 需要按 Android 实际可用 ABI 选 ARMv7 或 ARM64，另行确认系统 WebView、媒体解码和共享存储访问。Launcher 可在没有共享存储授权时显示主界面，Player 读取节目仍需相应权限。
 
-管理器“应用维护”支持安装后尝试或独立尝试 Device Owner，先读取现有所有者，不覆盖其他所有者。也可在已规划的测试设备上手工配置，例如确认满足 Android 前提后执行：
+- 系统应用入口和电视 Leanback 入口均可用，触屏与电视特性均为可选。不同遥控器、定制桌面和屏幕方向仍要逐机检查。
+- Android 8 及以上依靠默认桌面回到前台，不启动旧后台 WatchDog。系统允许打开其他应用或厂商限制 HOME 时，不能保证强行抢回前台。
+- Android 11 起需考虑包可见性及存储限制。声明了 Player 和 HOME 查询。API 33 起内部动态接收器限制外部访问。默认应用、静默安装、硬件开关屏和深度待机仍受系统与固件限制。
+- 新机先试同证书配套安装，检查 Player 手动播放、默认 HOME、主动退出、异常返回和维护入口，再在维护时段重启验证。厂商禁止换 HOME 时需厂商设置支持。仅在明确规划的受管设备上申请 Device Owner，流程见 [应用维护](APP-MAINTENANCE.md)。
 
-```sh
-adb shell dpm set-device-owner --user 0 com.sagiadinos.garlic.launcher/.receiver.AdminReceiver
-```
-
-管理器会将安装与授权结果分开显示，详见 [应用维护](APP-MAINTENANCE.md)。设备若已有账号、管理应用或其他所有者，命令可能被系统拒绝；程序不会自动删除账号、root 或恢复出厂。Launcher 自身首次启动和构建脚本均不执行设备配置。现有 RK3288 的 `local.bridge.boot` 与播放入口不由本轮代码变更替换。
+已在一台 RK3288 / Android 7.1.2 上实测普通版 1003，撤销测试授权后换回普通版、移除旧开机助手、重设默认桌面，并在重启后恢复原节目。API 26、28、30、33、35、36 有 Robolectric 测试，其他品牌硬件和固件行为未作同等实机验证。详见 [实机记录](../windows-manager/docs/DEVICE-VALIDATION.md)。
 
 ## 独立构建与维护
 
