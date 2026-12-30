@@ -116,6 +116,7 @@ class SettingsProviderTest
         LauncherInfo.versionName = "v0.1.0.174";
         when(ContextMocked.getPackageManager()).thenReturn(PackageManagerMocked);
         when(PackageManagerMocked.getPackageInfo("com.sagiadinos.garlic.launcher", 0)).thenReturn(LauncherInfo);
+        when(ContextMocked.getString(R.string.version_debug_suffix)).thenReturn("（测试版）");
 
         // ContentProvider() is a stub, so create the instance without constructor
         MyTestClass = mock(SettingsProvider.class, withSettings().defaultAnswer(CALLS_REAL_METHODS));
@@ -342,7 +343,7 @@ class SettingsProviderTest
     @Test
     void queryLauncherVersion()
     {
-        String expected = "v0.1.0.174" + (BuildConfig.DEBUG ? "debug" : "");
+        String expected = "v0.1.0.174" + (BuildConfig.DEBUG ? "（测试版）" : "");
 
         assertQueryResult("launcher_version", null, expected);
     }

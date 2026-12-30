@@ -80,7 +80,9 @@ public class SettingsProviderContractTest
         String version = queryValue("launcher_version", null);
 
         assertNotNull(version);
-        assertTrue(version.endsWith(BuildConfig.DEBUG ? "debug" : ""));
+        String suffix = BuildConfig.DEBUG
+                ? RuntimeEnvironment.getApplication().getString(R.string.version_debug_suffix) : "";
+        assertEquals(BuildConfig.VERSION_NAME + suffix, version);
     }
 
     @Test

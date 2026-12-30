@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.res.Configuration;
+import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -61,6 +62,8 @@ public class LauncherUiTest
         assertTrue(body.isTextSelectable());
 
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+        // AlertDialog dispatches button listeners through the main Handler.
+        shadowOf(Looper.getMainLooper()).idle();
 
         ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
         assertNotNull(clipboard.getPrimaryClip());
@@ -75,6 +78,7 @@ public class LauncherUiTest
         activity.setTheme(R.style.LoopWallTheme);
         LauncherAboutDialog.show(activity);
         ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+        shadowOf(Looper.getMainLooper()).idle();
 
         AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
         ScrollView scroll = (ScrollView) shadowOf(dialog).getView();
