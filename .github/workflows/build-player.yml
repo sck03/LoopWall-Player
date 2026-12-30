@@ -61,7 +61,7 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y autoconf automake libtool libltdl-dev pkg-config nasm bison flex gperf gettext
+          sudo apt-get install -y autoconf autoconf-archive automake libtool libltdl-dev pkg-config nasm bison flex gperf gettext
           python3 -m venv "$RUNNER_TEMP/player-build-tools"
           "$RUNNER_TEMP/player-build-tools/bin/pip" install --disable-pip-version-check cmake==3.31.6 ninja==1.11.1.4
           printf '%s\n' "$RUNNER_TEMP/player-build-tools/bin" >> "$GITHUB_PATH"

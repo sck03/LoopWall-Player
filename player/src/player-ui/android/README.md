@@ -27,7 +27,7 @@ CI 自行下载 Google Android Command-line Tools `19.0`（build `13114758`）�
 不依赖 GitHub runner 是否预装 Android 工具或设置 PATH。
 NDK 27 自带的 libc++ 完整支持此核心需要的 `std::format`，避免 NDK 26 的实验库链接。
 vcpkg 源码和 port baseline 固定为 `080c143a31f5a773e45ab6c161dace7804d4e939`；先检出该提交并运行其 bootstrap 脚本。
-Linux 构建主机还需要 autoconf、automake、libtool、pkg-config、nasm、bison、flex、gperf、gettext。
+Linux 构建主机还需要 autoconf、autoconf-archive、automake、libtool、pkg-config、nasm、bison、flex、gperf、gettext。
 
 在仓库根目录运行（Linux/macOS Bash，或具备上述工具的 Windows Git Bash）：
 

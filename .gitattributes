@@ -7,6 +7,8 @@
 # Preserve vendor license documents exactly as received.
 windows-manager/licenses/** -text -whitespace
 windows-manager/tools/NOTICE.txt -text -whitespace
+# The consent version hashes this displayed license text, including line endings.
+windows-manager/src/legal/webview2-fixed.txt text eol=lf
 # Build entry points must also work after a Windows checkout.
 *.sh text eol=lf
 *.yml text eol=lf
