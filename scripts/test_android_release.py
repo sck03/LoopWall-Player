@@ -1,0 +1,135 @@
+"""Release guards. No SDK, network or production credentials required."""
+import base64
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+from zipfile import ZipFile
+
+import android_sign as signing
+from android_versions import build_number, history, plan
+
+LAUNCHER = "1.0.0-loopwall.1004"
+PLAYER = "2.0.0-loopwall.1084"
+MAIN = "refs/heads/main"
+
+
+class Versions(unittest.TestCase):
+    def setUp(self):
+        self.floors = history([], [], "1", "4")
+
+    def test_first_pair_upgrades_field_builds(self):
+        result = plan("launcher", True, "", "", MAIN, self.floors)
+        self.assertEqual((LAUNCHER, PLAYER), (result["launcher"], result["player"]))
+        self.assertEqual("LoopWall-Android-L1004-P1084", result["artifact"])
+        self.assertEqual(["universal", *signing.PLAYER_ABIS], json.loads(result["targets"]))
+
+    def test_independent_versions_shared_between_both_workflows(self):
+        release = {"draft": False, "assets": [
+            {"name": f"LoopWall-Launcher-{LAUNCHER}-universal-release.apk"},
+            {"name": "LoopWall-Player-1.0.0-loopwall.1168-armeabi-v7a-release.apk"},
+            {"name": "LoopWall-Player-9.0.0-loopwall.1164-arm64-v8a-release.apk"}]}
+
+        def artifact(name, run=3, repo=1, branch="main"):
+            return {"name": "LoopWall-Android-" + name, "workflow_run": {
+                "head_repository_id": repo, "id": run, "head_branch": branch}}
+
+        floors = history([release], [artifact("L1018-P1166"), artifact("L0-P1170", branch="player-v2"),
+                         artifact("L2000-P2000", repo=2), artifact("L3000-P3000", branch="experiment"),
+                         artifact("L4000-P4000", run=4)], "1", "4")
+        self.assertEqual({"launcher": 1018, "player": 1170}, floors)
+        self.assertEqual("LoopWall-Android-L0-P1171", plan("player", False, "", "", MAIN, floors)["artifact"])
+        self.assertEqual("LoopWall-Android-L1019-P0", plan("launcher", False, "", "", MAIN, floors)["artifact"])
+
+    def test_only_trusted_refs_and_increasing_versions(self):
+        for version in ("v", "  ", "2.0.0-loopwall.0", "v2.0.0-loopwall.01084", "2.0.0-loopwall.1083",
+                        "2.0.0-loopwall.2080000000", PLAYER + "\nUNEXPECTED=1"):
+            with self.subTest(version=version), self.assertRaises(ValueError):
+                plan("player", False, version, "", MAIN, self.floors)
+        for ref in ("refs/tags/launcher-v" + LAUNCHER, "refs/heads/feature", "refs/tags/player-v"):
+            with self.assertRaises(ValueError):
+                plan("player", False, "", "", ref, self.floors)
+        with self.assertRaises(ValueError):
+            plan("launcher", False, "", PLAYER, MAIN, self.floors)
+        with self.assertRaises(ValueError):
+            plan("launcher", True, "", "v", MAIN, self.floors)
+        with self.assertRaises(ValueError):
+            build_number("launcher", "1.0.0-loopwall.2100000001")
+        tag = "player-v" + PLAYER
+        self.assertEqual(tag, plan("player", False, "", "", "refs/tags/" + tag, self.floors)["tag"])
+
+
+class Signing(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.products = signing.packages(LAUNCHER, "")
+        self.stem, self.package = next(iter(self.products.items()))
+        self.apk = self.root / (self.stem + "-unsigned.apk")
+        with ZipFile(self.apk, "w") as apk:
+            apk.writestr("AndroidManifest.xml", b"fixture")
+        self.badging = ("package: name='com.sagiadinos.garlic.launcher' versionCode='1004' "
+                        f"versionName='v{LAUNCHER}'\nsdkVersion:'25'\n")
+        self.report = ("Verified using v2 scheme (APK Signature Scheme v2): true\n"
+                       "Signer #1 certificate SHA-256 digest: " + signing.CERTIFICATE + "\n")
+
+    def verify(self, manifest="", badging=None, report=None):
+        with patch.object(signing, "sdk_tools", return_value=self.root), \
+                patch.object(signing, "run", side_effect=[badging or self.badging, manifest, report or self.report]):
+            return signing.verify_apk(self.apk, *self.package)
+
+    def test_accept_single_matching_v2_signer(self):
+        self.assertEqual(1004, self.verify())
+
+    def test_reject_debug_test_wrong_package_wrong_api_and_wrong_version(self):
+        for flag in ("debuggable", "testOnly"):
+            with self.assertRaisesRegex(ValueError, "testOnly"):
+                self.verify(f"A: android:{flag}(0x0101000f)=(type 0x12)0xffffffff")
+        for field in ("1004", "launcher", "25"):
+            with self.assertRaises(ValueError):
+                self.verify(badging=self.badging.replace(field, "0"))
+
+    def test_reject_wrong_or_additional_signer_and_missing_v2(self):
+        for report in (self.report.replace(signing.CERTIFICATE, "0" * 64),
+                       self.report + self.report.replace("#1", "#2"), self.report.replace("true", "false")):
+            with self.assertRaises(ValueError):
+                self.verify(report=report)
+
+    def test_no_fallback_without_credentials(self):
+        with patch.dict(os.environ, {}, clear=True), self.assertRaisesRegex(ValueError, "four"):
+            signing.sign(self.root, self.root / "outputs", self.products)
+        self.assertFalse((self.root / "outputs").exists())
+
+    def test_wrong_key_refused_before_signing_and_removed(self):
+        values = dict.fromkeys(signing.KEY_NAMES, "fixture")
+        values.update(ANDROID_KEYSTORE_BASE64=base64.b64encode(b"fixture").decode(), RUNNER_TEMP=str(self.root))
+        with patch.dict(os.environ, values), patch.object(signing, "validate_files"), \
+                patch.object(signing.subprocess, "check_output", return_value=b"different certificate"), \
+                patch.object(signing.subprocess, "run") as run, self.assertRaisesRegex(ValueError, "Wrong release"):
+            signing.sign(self.root, self.root / "outputs", self.products)
+        run.assert_not_called()
+        self.assertEqual([], list(self.root.rglob("*.p12")))
+
+    def test_verify_exact_file_set_and_hashes(self):
+        names = signing.companions(self.stem, "launcher")
+        for name in names:
+            (self.root / name).write_text("notice")
+        sums = self.root / (self.stem + "-SHA256SUMS.txt")
+        sums.write_text(signing.checksums(self.root, [self.apk.name, *names]))
+        with patch.object(signing, "verify_apk", return_value=1004):
+            signing.validate_files(self.root, self.products, False)
+            extra = self.root / "unexpected.apk"
+            extra.write_bytes(b"extra")
+            with self.assertRaisesRegex(ValueError, "Unexpected"):
+                signing.validate_files(self.root, self.products, False)
+            extra.unlink()
+            (self.root / names[0]).write_text("changed")
+            with self.assertRaisesRegex(ValueError, "Checksum"):
+                signing.validate_files(self.root, self.products, False)
+
+
+if __name__ == "__main__":
+    unittest.main()

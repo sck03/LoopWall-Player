@@ -8,10 +8,10 @@
     <string name="device_admin_description">管理专用播放设备的桌面、锁定任务及重启。请由管理员在受管设备上配置。</string>
     <string name="become_launcher">设为默认桌面</string>
     <string name="restore_old_launcher">恢复原桌面</string>
-    <string name="play">启动播放器</string>
+    <string name="play">恢复播放</string>
     <string name="unpin_app">退出锁定任务</string>
     <string name="pin_app">锁定播放应用</string>
-    <string name="count_down">%1$s 秒后播放，点此取消</string>
+    <string name="count_down">%1$s 秒后播放，点此暂停自动播放</string>
     <string name="no_garlic">尚未找到可用播放器。请从 LoopWall Releases 获取与本启动器使用相同发布证书的播放器 APK，由管理员安装后重新打开启动器。\nhttps://github.com/sck03/LoopWall-Player/releases</string>
     <string name="no_network">网络未连接，请在系统设置中检查网络。</string>
     <string name="download_player_in_progress">正在下载播放器，请稍候…</string>
@@ -28,6 +28,11 @@
     <string name="test_mode">测试管理模式 · 请在系统中选择默认桌面。测试后请撤销管理权限。</string>
     <string name="managed_limited">受管模式 · 系统未启用全部管理功能，请检查桌面和设备策略。</string>
     <string name="home_settings">选择默认桌面</string>
+    <string name="temporary_home">临时进入系统桌面</string>
+    <string name="choose_system_home">选择要临时打开的系统桌面</string>
+    <string name="home_help">临时进入不会更改默认桌面。按 HOME 返回后点“恢复播放”。要更改开机桌面，请在“选择默认桌面”中选系统桌面或 LoopWall。</string>
+    <string name="home_unavailable">未能打开可用的系统桌面，请在“选择默认桌面”或 Android 系统设置中检查。</string>
+    <string name="maintenance_paused">已暂停自动播放。点“恢复播放”重新开始。下次开机仍按默认桌面启动。</string>
     <string name="settings_unavailable">此系统未提供该设置入口，请在设备的默认应用或厂商设置中选择桌面。</string>
     <string name="player_unavailable">无法启动播放器，请检查应用是否已启用及系统启动限制。</string>
     <string name="recovery_paused">播放器连续返回桌面，已暂停自动启动。请检查节目或手动重试。</string>

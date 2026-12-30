@@ -109,6 +109,107 @@ public class MainActivityTest
     }
 
     @Test
+    @Config(sdk = {25, 30, 35, 36})
+    public void ordinaryTemporaryHomePausesCountdownWithoutChangingDefault()
+    {
+        installOtherLauncher();
+        installPlayer();
+        MyMainConfiguration.storePlayerStartDelay(5);
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity activity = controller.get();
+        View button = activity.findViewById(R.id.btTemporaryHome);
+        assertEquals(View.VISIBLE, button.getVisibility());
+        button.performClick();
+        Intent launched = shadowOf(app).getNextStartedActivity();
+        assertNotNull(launched);
+        assertEquals(new ComponentName(OTHER_LAUNCHER, OTHER_LAUNCHER + ".Launcher"), launched.getComponent());
+        assertTrue(launched.hasCategory(Intent.CATEGORY_HOME));
+        controller.pause().stop().restart().start().resume();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10));
+        assertNull(shadowOf(app).getNextStartedActivity());
+        activity.findViewById(R.id.btStartPlayer).performClick();
+        assertPlayerStarted();
+    }
+
+    @Test
+    public void missingSystemHomeOffersFallbackAndMultipleHomesRequireChoice()
+    {
+        MainActivity activity = Robolectric.buildActivity(MainActivity.class).setup().get();
+        activity.openTemporaryHome(null);
+        assertEquals(app.getString(R.string.home_unavailable), text(activity, R.id.tvInformation));
+        assertNull(shadowOf(app).getNextStartedActivity());
+        installOtherLauncher();
+        installSystemHome("com.vendor.home");
+        activity.openTemporaryHome(null);
+        assertNull(shadowOf(app).getNextStartedActivity());
+        AlertDialog choices = ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull(choices);
+        assertEquals(2, choices.getListView().getCount());
+    }
+
+    private Intent maintenance(String action)
+    {
+        return new Intent(app.getPackageName() + "." + action)
+                .setComponent(new ComponentName(app, app.getPackageName() + ".Maintenance"));
+    }
+
+    @Test
+    public void protectedAliasSupportsColdStartAndDoesNotReplayAfterRecreation() throws Exception
+    {
+        installOtherLauncher();
+        installPlayer();
+        Intent request = maintenance("SYSTEM_HOME");
+        android.content.pm.ActivityInfo alias = app.getPackageManager().getActivityInfo(request.getComponent(), 0);
+        assertTrue(alias.exported);
+        assertEquals("android.permission.DUMP", alias.permission);
+        assertEquals(MainActivity.class.getName(), alias.targetActivity);
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class, request).setup();
+        Intent launched = shadowOf(app).getNextStartedActivity();
+        assertNotNull(launched);
+        assertEquals(OTHER_LAUNCHER, launched.getComponent().getPackageName());
+        controller.recreate();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(30));
+        assertNull(shadowOf(app).getNextStartedActivity());
+    }
+
+    @Test
+    public void shellMaintenancePausesAndResumesOnceEvenWithInstantBoot()
+    {
+        installPlayer();
+        MyMainConfiguration.toggleNoPlayerStartDelayAfterBoot(true);
+        MyMainConfiguration.toggleJustBooted(true);
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).create();
+        controller.get().onNewIntent(maintenance("PAUSE"));
+        controller.start().resume();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(30));
+        assertNull(nextStartedPlayer());
+        assertEquals(app.getString(R.string.maintenance_paused), text(controller.get(), R.id.tvInformation));
+        controller.pause();
+        controller.get().onNewIntent(maintenance("RESUME"));
+        controller.resume();
+        assertPlayerStarted();
+        controller.pause().resume();
+        assertNull(nextStartedPlayer());
+    }
+
+    @Test
+    public void publicMainIgnoresMaintenanceAndManagedModeCannotOpenTemporaryHome()
+    {
+        installOtherLauncher();
+        MainActivity activity = Robolectric.buildActivity(MainActivity.class).create().get();
+        activity.onNewIntent(maintenance("SYSTEM_HOME").setClass(app, MainActivity.class));
+        activity.onResume();
+        assertNull(shadowOf(app).getNextStartedActivity());
+        becomeDeviceOwner();
+        activity.onPause();
+        activity.onNewIntent(maintenance("SYSTEM_HOME"));
+        activity.onResume();
+        assertEquals(View.GONE, activity.findViewById(R.id.btTemporaryHome).getVisibility());
+        activity.openTemporaryHome(null);
+        assertNull(shadowOf(app).getNextStartedActivity());
+    }
+
+    @Test
     public void firstStartCreatesUuidAndDefaultContent()
     {
         assertTrue(MyMainConfiguration.isFirstStart());
@@ -675,8 +776,16 @@ public class MainActivityTest
 
     private void installOtherLauncher()
     {
-        ComponentName launcher = new ComponentName(OTHER_LAUNCHER, OTHER_LAUNCHER + ".Launcher");
-        shadowOf(app.getPackageManager()).addActivityIfNotPresent(launcher);
+        installSystemHome(OTHER_LAUNCHER);
+    }
+
+    private void installSystemHome(String packageName)
+    {
+        ComponentName launcher = new ComponentName(packageName, packageName + ".Launcher");
+        android.content.pm.ActivityInfo home = shadowOf(app.getPackageManager()).addActivityIfNotPresent(launcher);
+        home.exported = true;
+        home.applicationInfo.flags |= ApplicationInfo.FLAG_SYSTEM;
+        shadowOf(app.getPackageManager()).addOrUpdateActivity(home);
         IntentFilter filter = new IntentFilter(Intent.ACTION_MAIN);
         filter.addCategory(Intent.CATEGORY_HOME);
         filter.addCategory(Intent.CATEGORY_DEFAULT);

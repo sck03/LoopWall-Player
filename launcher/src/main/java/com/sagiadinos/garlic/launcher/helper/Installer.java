@@ -22,6 +22,7 @@ package com.sagiadinos.garlic.launcher.helper;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
@@ -34,6 +35,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -87,17 +89,24 @@ public class Installer
         return (is_read && is_write);
     }
 
-    public static ResolveInfo determineOtherLauncherPackagename(PackageManager pm)
+    public static List<ResolveInfo> systemHomes(PackageManager pm)
     {
         Intent i = new Intent(Intent.ACTION_MAIN);
         i.addCategory(Intent.CATEGORY_HOME);
-        List<ResolveInfo> lst = pm.queryIntentActivities(i, 0);
-        for (ResolveInfo resolveInfo : lst)
+        List<ResolveInfo> homes = new ArrayList<>();
+        for (ResolveInfo candidate : pm.queryIntentActivities(i, PackageManager.MATCH_DEFAULT_ONLY))
         {
-            if (!resolveInfo.activityInfo.packageName.equals(DeviceOwner.LAUNCHER_PACKAGE_NAME))
-                return resolveInfo;
+            if (candidate == null || candidate.activityInfo == null) continue;
+            android.content.pm.ActivityInfo activity = candidate.activityInfo;
+            if (activity.applicationInfo == null || activity.name == null || activity.packageName == null
+                    || !activity.exported || !activity.enabled || !activity.applicationInfo.enabled
+                    || DeviceOwner.LAUNCHER_PACKAGE_NAME.equals(activity.packageName)
+                    || "android".equals(activity.packageName) || activity.name.endsWith(".FallbackHome")
+                    || (activity.applicationInfo.flags & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) == 0)
+                continue;
+            homes.add(candidate);
         }
-        return null;
+        return homes;
     }
 
 

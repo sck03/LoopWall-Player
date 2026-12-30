@@ -6,8 +6,9 @@ usage() {
   cat <<'EOF'
 Usage: bash scripts/build-launcher-android.sh [options]
   --version VERSION  e.g. 1.0.0-loopwall.1004; final numeric build is required
-  --release          Build a release APK (requires all signing variables)
-  --also-test        With --release, also package a testOnly Debug APK for local QA
+  --release          Local release with the pinned production certificate
+  --unsigned-release Stage an unsigned Release for the isolated signing job
+  --also-test        With --release, build a separate debug-key testOnly APK
   --output DIR       Absolute output directory (default: dist/launcher-android)
   --help             Show this help
 
@@ -15,8 +16,7 @@ Prerequisites: JDK 21 (full suite) or 17 (up to API 35), SDK 36/build-tools 36.0
 The Java-only APK supports every architecture on Android API 25 or newer.
 Release signing: ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD,
 ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD. Use the same key for the paired player.
-Debug is testOnly and requires adb install -t. Without a supplied key it uses
-the local Android debug keystore. Keep production-signed test APKs private.
+Debug is testOnly, always uses the local debug key and requires adb install -t.
 EOF
 }
 
@@ -25,6 +25,7 @@ repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 launcher_dir="$repo_dir/launcher"
 version=
 variant=Debug
+unsigned=false
 also_test=false
 output="$repo_dir/dist/launcher-android"
 while [[ $# -gt 0 ]]; do
@@ -34,22 +35,22 @@ while [[ $# -gt 0 ]]; do
       [[ $# -ge 2 && -n $2 ]] || die "Missing value for $1."
       case "$1" in --version) version=$2 ;; --output) output=$2 ;; esac
       shift 2 ;;
-    --release) variant=Release; shift ;;
+    --release|--unsigned-release)
+      [[ $variant == Debug ]] || die 'Select a single signing mode.'
+      variant=Release
+      if [[ $1 == --unsigned-release ]]; then unsigned=true; fi
+      shift ;;
     --also-test) also_test=true; shift ;;
     *) die "Unknown argument '$1'." ;;
   esac
 done
-[[ $also_test == false || $variant == Release ]] || die '--also-test requires --release.'
+[[ $also_test == false || ( $variant == Release && $unsigned == false ) ]] || die '--also-test requires --release.'
 [[ $output == /* || $output =~ ^[A-Za-z]:[/\\] ]] || die '--output must be an absolute directory.'
 for tool in java javac unzip sha256sum git python3 find; do
   command -v "$tool" >/dev/null || die "Missing tool: $tool"
 done
 if [[ -z $version ]]; then
-  base=$(sed -n 's/^launcherVersion=//p' "$launcher_dir/gradle.properties" | tr -d '\r')
-  baseline=$(sed -n 's/^buildNumber=//p' "$launcher_dir/gradle.properties" | tr -d '\r')
-  run=${GITHUB_RUN_NUMBER:-0}
-  [[ $baseline =~ ^[0-9]+$ && $run =~ ^[0-9]+$ ]] || die 'Invalid launcher build number.'
-  version="$base.$((10#$baseline + 10#$run))"
+  version=$(python3 "$repo_dir/scripts/android_versions.py" --local launcher)
 fi
 version=${version#v}
 [[ $version =~ ^([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+)?)\.([0-9]+)$ ]] || die 'Version must end with a numeric build, e.g. 1.0.0-loopwall.1004.'
@@ -65,11 +66,14 @@ jdk=$(java -version 2>&1 | sed -n 's/.*version "\([0-9]*\)\..*/\1/p')
 sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
 [[ -n $sdk && -f $sdk/platforms/android-36/android.jar && -d $sdk/build-tools/36.0.0 ]] || die 'Set ANDROID_HOME to an SDK with platforms;android-36 and build-tools;36.0.0.'
 export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
-if [[ $variant == Release || -n ${ANDROID_KEYSTORE_PATH:-} ]]; then
+if [[ $variant == Release && $unsigned == false ]]; then
   for name in ANDROID_KEYSTORE_PATH ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
     [[ -n ${!name:-} ]] || die "Signing requires $name."
   done
   [[ -f $ANDROID_KEYSTORE_PATH ]] || die 'ANDROID_KEYSTORE_PATH does not exist.'
+else
+  unset ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PATH ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD
+  [[ $unsigned == false || ! -e $launcher_dir/keystore.properties ]] || die 'Remove local signing settings before unsigned builds.'
 fi
 build_root=${LOOPWALL_LAUNCHER_BUILD_ROOT:-"$repo_dir/build/launcher-android"}
 [[ $build_root == /* || $build_root =~ ^[A-Za-z]:[/\\] ]] || die 'LOOPWALL_LAUNCHER_BUILD_ROOT must be absolute.'
@@ -99,14 +103,22 @@ if bom.get("bomFormat") != "CycloneDX" or not bom.get("components"):
     raise SystemExit("Expected a nonempty CycloneDX dependency manifest")
 PY
 package_launcher() {
-  local variant=$1 lower_variant apk_dir apk badging manifest stem commit
+  local variant=$1 lower_variant apk_dir apk badging manifest stem commit suffix=
   local -a apks
   lower_variant=$(printf '%s' "$variant" | tr '[:upper:]' '[:lower:]')
   apk_dir="$launcher_dir/build/outputs/apk/GarlicLauncher/$lower_variant"
   mapfile -d '' -t apks < <(find "$apk_dir" -maxdepth 1 -type f -name '*.apk' -print0)
   [[ ${#apks[@]} == 1 ]] || die "Expected one APK in $apk_dir."
   apk=${apks[0]}
-  "$apksigner" verify --verbose "$apk"
+  if [[ $unsigned == false ]]; then
+    "$apksigner" verify --verbose "$apk"
+    if [[ $variant == Release ]]; then
+      python3 "$repo_dir/scripts/android_sign.py" verify-apk "$apk" launcher "$version" "universal"
+    fi
+  else
+    [[ $apk == *-unsigned.apk ]] || die 'Expected unsigned release output.'
+    suffix=-unsigned
+  fi
   badging=$("$aapt" dump badging "$apk" | tr -d '\r')
   grep -Fq "package: name='com.sagiadinos.garlic.launcher' versionCode='$build_number' versionName='v$version'" <<<"$badging" || die 'Unexpected APK identity or version.'
   grep -Fxq "sdkVersion:'25'" <<<"$badging" || die 'Unexpected minimum Android API level.'
@@ -118,7 +130,7 @@ package_launcher() {
   fi
   if unzip -Z1 "$apk" | grep '^lib/' >/dev/null; then die 'Launcher unexpectedly contains native libraries; review its architecture support.'; fi
   stem="LoopWall-Launcher-$version-universal-$lower_variant"
-  cp -- "$apk" "$output/$stem.apk"
+  cp -- "$apk" "$output/$stem$suffix.apk"
   cp -- "$launcher_dir/LICENSE" "$output/$stem-AGPL-3.0.txt"
   cp -- "$launcher_dir/THIRD-PARTY-NOTICES.md" "$output/$stem-THIRD-PARTY-NOTICES.md"
   cp -- "$launcher_dir/licenses/APACHE-2.0.txt" "$output/$stem-APACHE-2.0.txt"
@@ -136,15 +148,15 @@ package_launcher() {
     if [[ $variant == Debug ]]; then
       printf 'TEST ONLY: use adb install -r -t. Revoke test administration and verify removal before installing the ordinary APK.\n'
     else printf 'ORDINARY BUILD: use as Android HOME. Device Owner is optional and may require a factory reset to remove.\n'; fi
-    printf 'Check PAIRING.txt in CI products. Temporary keys cannot be reused across CI runs, including Release variants.\n'
+    printf 'Check PAIRING.txt in signed CI products. Never install unsigned staging files.\n'
     printf 'Use Android settings or Manager to select HOME. Installation alone does not grant management rights.\n'
   } > "$output/$stem-README.txt"
   (
     cd -- "$output"
-    sha256sum "$stem.apk" "$stem-AGPL-3.0.txt" "$stem-THIRD-PARTY-NOTICES.md" \
+    sha256sum "$stem$suffix.apk" "$stem-AGPL-3.0.txt" "$stem-THIRD-PARTY-NOTICES.md" \
       "$stem-APACHE-2.0.txt" "$stem.cdx.json" "$stem-README.txt" > "$stem-SHA256SUMS.txt"
   )
-  printf 'Android Launcher ready: %s/%s.apk\n' "$output" "$stem"
+  printf 'Android Launcher ready: %s/%s%s.apk\n' "$output" "$stem" "$suffix"
 }
 
 package_launcher "$variant"

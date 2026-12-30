@@ -6,8 +6,9 @@ usage() {
   cat <<'EOF'
 Usage: bash scripts/build-player-android.sh [options]
   --abi ABI          arm64-v8a (default), armeabi-v7a, x86_64, or x86
-  --version VERSION  e.g. 2.0.0-loopwall.100; final numeric build is required
-  --release          Build a release APK (requires all signing variables)
+  --version VERSION  e.g. 2.0.0-loopwall.1084; final numeric build is required
+  --release          Local release with the pinned production certificate
+  --unsigned-release Stage an unsigned Release for the isolated signing job
   --output DIR       Absolute output directory (default: dist/player-android)
   --help             Show this help
 
@@ -24,6 +25,7 @@ android_dir="$repo_dir/player/src/player-ui/android"
 abi=arm64-v8a
 version=
 variant=Debug
+unsigned=false
 output="$repo_dir/dist/player-android"
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -32,17 +34,18 @@ while [[ $# -gt 0 ]]; do
       [[ $# -ge 2 && -n $2 ]] || die "Missing value for $1."
       case "$1" in --abi) abi=$2 ;; --version) version=$2 ;; --output) output=$2 ;; esac
       shift 2 ;;
-    --release) variant=Release; shift ;;
+    --release|--unsigned-release)
+      [[ $variant == Debug ]] || die 'Select a single signing mode.'
+      variant=Release
+      if [[ $1 == --unsigned-release ]]; then unsigned=true; fi
+      shift ;;
     *) die "Unknown argument '$1'." ;;
   esac
 done
 case "$abi" in arm64-v8a|armeabi-v7a|x86_64|x86) ;; *) die "Unsupported ABI '$abi'." ;; esac
 [[ $output == /* || $output =~ ^[A-Za-z]:[/\\] ]] || die '--output must be an absolute directory.'
 if [[ -z $version ]]; then
-  base=$(head -n 1 "$repo_dir/player/src/player-ui/VERSION" | tr -d '\r\n')
-  if [[ $base =~ ^v?([0-9]+\.[0-9]+\.[0-9]+) ]]; then
-    version="${BASH_REMATCH[1]}-loopwall.${GITHUB_RUN_NUMBER:-1}"
-  else die 'Could not read the upstream player version.'; fi
+  version=$(python3 "$repo_dir/scripts/android_versions.py" --local player)
 fi
 version=${version#v}
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+)?\.([0-9]+)$ ]] || die 'Version must end with a numeric build, e.g. 2.0.0-loopwall.100.'
@@ -52,13 +55,15 @@ build_number=${BASH_REMATCH[2]}
 sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
 [[ -n $sdk && -f $sdk/platforms/android-34/android.jar && -d $sdk/build-tools/34.0.0 ]] || die 'Set ANDROID_HOME to an SDK with platforms;android-34 and build-tools;34.0.0.'
 export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
-for tool in java javac unzip sha256sum git tar find; do command -v "$tool" >/dev/null || die "Missing tool: $tool"; done
+for tool in java javac python3 unzip sha256sum git tar find; do command -v "$tool" >/dev/null || die "Missing tool: $tool"; done
 java -version 2>&1 | head -n 1 | grep -Eq 'version "17\.' || die 'JDK 17 is required.'
-if [[ $variant == Release ]]; then
+if [[ $variant == Release && $unsigned == false ]]; then
   for name in ANDROID_KEYSTORE_PATH ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
     [[ -n ${!name:-} ]] || die "--release requires $name."
   done
   [[ -f $ANDROID_KEYSTORE_PATH ]] || die 'ANDROID_KEYSTORE_PATH does not exist.'
+else
+  unset ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PATH ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD
 fi
 
 build_root=${LOOPWALL_BUILD_ROOT:-"$repo_dir/build/player-android"}
@@ -86,18 +91,25 @@ bash "$android_dir/build-native.sh" "$abi" Release
   bash ./gradlew --no-daemon --console=plain "-PplayerAbi=$abi" "assemble$variant"
 )
 lower_variant=$(printf '%s' "$variant" | tr '[:upper:]' '[:lower:]')
-apk="$android_dir/app/build/outputs/apk/$lower_variant/app-$lower_variant.apk"
-[[ -f $apk ]] || die "Expected a signed APK at $apk."
+suffix=
+if [[ $unsigned == true ]]; then suffix=-unsigned; fi
+apk="$android_dir/app/build/outputs/apk/$lower_variant/app-$lower_variant$suffix.apk"
+[[ -f $apk ]] || die "Expected an APK at $apk."
 for lib in libcore.so libgarlic-player.so libc++_shared.so; do
-  unzip -Z1 "$apk" | grep -Fxq "lib/$abi/$lib" || die "APK is missing $abi/$lib."
+  unzip -Z1 "$apk" | grep -Fx "lib/$abi/$lib" >/dev/null || die "APK is missing $abi/$lib."
 done
 unexpected=$(unzip -Z1 "$apk" | sed -n 's@^lib/\([^/]*\)/.*@\1@p' | sort -u | grep -Fxv "$abi" || true)
 [[ -z $unexpected ]] || die "APK unexpectedly includes another ABI: $unexpected."
 apksigner="$sdk/build-tools/34.0.0/apksigner"
 [[ -x $apksigner ]] || apksigner="$sdk/build-tools/34.0.0/apksigner.bat"
-"$apksigner" verify --verbose "$apk"
+if [[ $unsigned == false ]]; then
+  "$apksigner" verify --verbose "$apk"
+  if [[ $variant == Release ]]; then
+    python3 "$repo_dir/scripts/android_sign.py" verify-apk "$apk" player "$version" "$abi"
+  fi
+fi
 stem="LoopWall-Player-$version-$abi-$lower_variant"
-cp -- "$apk" "$output/$stem.apk"
+cp -- "$apk" "$output/$stem$suffix.apk"
 cp -- "$repo_dir/player/LICENSE" "$output/$stem-AGPL-3.0.txt"
 notices_dir=$(mktemp -d "$build_root/third-party-notices.XXXXXX")
 notice_count=0
@@ -135,11 +147,11 @@ commit=$(git -C "$repo_dir" rev-parse HEAD)
   if [[ $variant == Debug ]]; then
     printf 'DEBUG SIGNATURE: CI generates a new debug key unless its keystore is preserved.\n'
     printf 'Different keys cannot update each other or the official APK. No uninstall is performed.\n'
-  else printf 'RELEASE SIGNATURE: signed with the key supplied by the repository owner.\n'; fi
+  else printf 'Use only the final -release.apk after verification against the LoopWall release certificate.\n'; fi
   printf 'Package identity remains com.sagiadinos.garlic.player. Back up data before manual package changes.\n'
 } > "$output/$stem-README.txt"
 (
   cd -- "$output"
-  sha256sum "$stem.apk" "$stem-AGPL-3.0.txt" "$stem-README.txt" "$stem-third-party-notices.tar.gz" > "$stem-SHA256SUMS.txt"
+  sha256sum "$stem$suffix.apk" "$stem-AGPL-3.0.txt" "$stem-README.txt" "$stem-third-party-notices.tar.gz" > "$stem-SHA256SUMS.txt"
 )
-printf 'Android product ready: %s/%s.apk\n' "$output" "$stem"
+printf 'Android product ready: %s/%s%s.apk\n' "$output" "$stem" "$suffix"

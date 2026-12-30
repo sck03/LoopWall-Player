@@ -46,6 +46,8 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 
+import java.util.List;
+
 import com.sagiadinos.garlic.launcher.configuration.SharedPreferencesModel;
 import com.sagiadinos.garlic.launcher.helper.DiscSpace;
 import com.sagiadinos.garlic.launcher.helper.InfoLine;
@@ -84,6 +86,7 @@ public class MainActivity extends Activity
     private boolean             managed;
     private boolean             managedReady;
     private boolean             resumed;
+    private String              maintenanceAction;
     private long                lastLaunch;
     private int                 quickReturns;
     private ConnectivityManager networkMonitor;
@@ -135,6 +138,8 @@ public class MainActivity extends Activity
         // A new HOME session starts playback. Rotation must respect an explicit pause.
         if (savedInstanceState == null || savedInstanceState.getBoolean("autoPlay", true))
             current_player_state = PlayerState.WAITING;
+        if (savedInstanceState == null)
+            readMaintenanceAction(getIntent());
         if (savedInstanceState != null)
         {
             lastLaunch = savedInstanceState.getLong("lastLaunch");
@@ -153,6 +158,30 @@ public class MainActivity extends Activity
     }
 
     @Override
+    protected void onNewIntent(Intent intent)
+    {
+        super.onNewIntent(intent);
+        readMaintenanceAction(intent);
+    }
+
+    private void readMaintenanceAction(Intent intent)
+    {
+        maintenanceAction = null;
+        if (intent == null || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0)
+            return;
+        // Do not accept actions or extras supplied to our unprotected MAIN/HOME.
+        ComponentName entry = new ComponentName(this, getPackageName() + ".Maintenance");
+        if (entry.equals(intent.getComponent()))
+            maintenanceAction = intent.getAction();
+    }
+
+    private boolean allowOrdinaryMaintenance()
+    {
+        return !MyDeviceOwner.isDeviceOwner() && (MyActivityManager == null
+                || MyActivityManager.getLockTaskModeState() == ActivityManager.LOCK_TASK_MODE_NONE);
+    }
+
+    @Override
     protected void onResume()
     {
         super.onResume();
@@ -166,6 +195,28 @@ public class MainActivity extends Activity
         MyMainConfiguration.togglePlayerInstalled(installed);
         refreshMode();
         initButtonViews();
+        String action = maintenanceAction;
+        maintenanceAction = null;
+        if (action != null && allowOrdinaryMaintenance())
+        {
+            if (action.equals(getPackageName() + ".SYSTEM_HOME"))
+            {
+                openTemporaryHome(null);
+                return;
+            }
+            if (action.equals(getPackageName() + ".PAUSE"))
+            {
+                stopPlayerRestart();
+                displayInformationText(getString(installed ? R.string.maintenance_paused : R.string.no_garlic));
+                return;
+            }
+            if (installed && action.equals(getPackageName() + ".RESUME"))
+            {
+                quickReturns = 0;
+                startGarlicPlayerInstantly(null);
+                return;
+            }
+        }
         if (!installed)
         {
             stopPlayer();
@@ -227,7 +278,11 @@ public class MainActivity extends Activity
             mode.setText(managedReady && home ? R.string.managed_home : R.string.managed_limited);
         else
             mode.setText(home ? R.string.ordinary_home : R.string.ordinary_mode);
-        findViewById(R.id.btHomeSettings).setVisibility(managed && !MyKiosk.isTestOnly() ? View.GONE : View.VISIBLE);
+        boolean ordinary = allowOrdinaryMaintenance();
+        findViewById(R.id.btTemporaryHome).setVisibility(ordinary ? View.VISIBLE : View.GONE);
+        findViewById(R.id.tvHomeHelp).setVisibility(ordinary ? View.VISIBLE : View.GONE);
+        boolean testMode = managed && MyKiosk.isTestOnly() && !MyKiosk.isStrictKioskModeActive();
+        findViewById(R.id.btHomeSettings).setVisibility(ordinary || testMode ? View.VISIBLE : View.GONE);
     }
 
     @Override
@@ -286,15 +341,39 @@ public class MainActivity extends Activity
             stopLockTask();
     }
 
+    public void openTemporaryHome(View view)
+    {
+        if (!allowOrdinaryMaintenance()) return;
+        stopPlayerRestart();
+        launchOtherLauncher();
+    }
+
     private void launchOtherLauncher()
     {
-        ResolveInfo resolveInfo = Installer.determineOtherLauncherPackagename(getPackageManager());
-        if (resolveInfo == null)
+        List<ResolveInfo> homes = Installer.systemHomes(getPackageManager());
+        if (homes.isEmpty())
         {
-            Log.e("Launcher", "Other launcher package not found");
+            displayInformationText(getString(R.string.home_unavailable));
             return;
         }
+        if (homes.size() == 1)
+        {
+            launchHome(homes.get(0));
+            return;
+        }
+        String[] labels = new String[homes.size()];
+        for (int i = 0; i < homes.size(); i++)
+        {
+            ResolveInfo home = homes.get(i);
+            labels[i] = home.loadLabel(getPackageManager()) + " · " + home.activityInfo.packageName;
+        }
+        new AlertDialog.Builder(this).setTitle(R.string.choose_system_home)
+                .setItems(labels, (dialog, which) -> launchHome(homes.get(which)))
+                .setNegativeButton(R.string.cancel, null).show();
+    }
 
+    private void launchHome(ResolveInfo resolveInfo)
+    {
         ComponentName name = new ComponentName(resolveInfo.activityInfo.packageName, resolveInfo.activityInfo.name);
         Intent intent = new Intent(Intent.ACTION_MAIN);
         intent.addCategory(Intent.CATEGORY_HOME);
@@ -308,6 +387,7 @@ public class MainActivity extends Activity
         catch (ActivityNotFoundException | SecurityException e)
         {
             Log.e("Launcher", "Launcher activity not found", e);
+            displayInformationText(getString(R.string.home_unavailable));
         }
 
     }
@@ -516,6 +596,7 @@ public class MainActivity extends Activity
             if (PlayerCountDown != null)
             {
                 stopPlayerRestart();
+                displayInformationText(getString(R.string.maintenance_paused));
             }
         }
         else

@@ -108,13 +108,7 @@ android {
         }
         debug {
             enableUnitTestCoverage = true
-            // same key as release: the launcher installs only APKs signed like itself,
-            // so a debug launcher must accept the release player
-            if (environmentKeystore) {
-                signingConfig = signingConfigs.loopwallRelease
-            } else if (legacySigning) {
-                signingConfig = signingConfigs.release
-            }
+            // Always use Android's development key, even on a release workstation.
         }
     }
 

@@ -272,9 +272,16 @@ class InstallerTest
 
         try (MockedConstruction<Intent> intents = mockConstruction(Intent.class))
         {
-            when(PackageManagerMocked.queryIntentActivities(any(Intent.class), eq(0))).thenReturn(Arrays.asList(garlic, other));
+            ResolveInfo thirdParty = createResolveInfo("example.thirdparty");
+            thirdParty.activityInfo.applicationInfo.flags = 0;
+            ResolveInfo hidden = createResolveInfo("example.hidden");
+            hidden.activityInfo.exported = false;
+            ResolveInfo fallback = createResolveInfo("com.android.settings");
+            fallback.activityInfo.name = "com.android.settings.FallbackHome";
+            when(PackageManagerMocked.queryIntentActivities(any(Intent.class), eq(PackageManager.MATCH_DEFAULT_ONLY)))
+                    .thenReturn(Arrays.asList(garlic, thirdParty, hidden, null, fallback, other));
 
-            assertSame(other, Installer.determineOtherLauncherPackagename(PackageManagerMocked));
+            assertEquals(Collections.singletonList(other), Installer.systemHomes(PackageManagerMocked));
             verify(intents.constructed().get(0), times(1)).addCategory(Intent.CATEGORY_HOME);
         }
     }
@@ -286,10 +293,10 @@ class InstallerTest
 
         try (MockedConstruction<Intent> ignored = mockConstruction(Intent.class))
         {
-            when(PackageManagerMocked.queryIntentActivities(any(Intent.class), eq(0)))
+            when(PackageManagerMocked.queryIntentActivities(any(Intent.class), eq(PackageManager.MATCH_DEFAULT_ONLY)))
                     .thenReturn(Collections.singletonList(createResolveInfo(DeviceOwner.LAUNCHER_PACKAGE_NAME)));
 
-            assertNull(Installer.determineOtherLauncherPackagename(PackageManagerMocked));
+            assertTrue(Installer.systemHomes(PackageManagerMocked).isEmpty());
         }
     }
 
@@ -322,6 +329,12 @@ class InstallerTest
         ResolveInfo info                = mock(ResolveInfo.class);
         info.activityInfo               = mock(ActivityInfo.class);
         info.activityInfo.packageName   = package_name;
+        info.activityInfo.name = package_name + ".Launcher";
+        info.activityInfo.exported = true;
+        info.activityInfo.enabled = true;
+        info.activityInfo.applicationInfo = mock(android.content.pm.ApplicationInfo.class);
+        info.activityInfo.applicationInfo.enabled = true;
+        info.activityInfo.applicationInfo.flags = android.content.pm.ApplicationInfo.FLAG_SYSTEM;
         return info;
     }
 
