@@ -20,9 +20,11 @@ $env:RUSTUP_TOOLCHAIN = 'stable-x86_64-pc-windows-gnu'
 
 入口先校验 npm、Cargo、Tauri 与锁文件中的应用版本，再执行 `npm ci`、前端测试/构建、Cargo locked 测试/release 构建、DLL 依赖收集、便携目录和 ZIP 校验。测试使用独立 test profile，关闭调试信息和 LTO，减少测试链接时间及中间产物；成品继续使用 release 的 LTO、strip 与 abort 配置。两者都显式启用 `custom-protocol`，避免发布 EXE 尝试连接开发服务器；test 与 release 会分别保留各自需要的构建缓存，各阶段记录实际耗时。输出在 `windows-manager/release/`，不包含个人 `data/`。Full 的 Fixed Runtime 不裁剪内部文件；Lite 需要目标电脑已有系统 WebView2。未提供代码签名证书的 Windows EXE 没有 Authenticode 签名。
 
-发布：确认 `package.json`、Cargo 与 Tauri 版本一致后，推送 `manager-v<版本>` 标签，例如 `manager-v0.1.3`。标签必须与管理器版本匹配；工作流构建 Both，全部校验通过后发布该标签的 GitHub Release。日常提交 main 不自动发布。历史本地 v0.1.1 包的大小/摘要见 [交付记录](WINDOWS-MANAGER-0.1.1.md)。新构建工具链或随包文档变化会产生新的摘要，不应沿用旧摘要。
+发布：确认 `package.json`、Cargo 与 Tauri 版本一致后，推送 `manager-v<版本>` 标签，例如 `manager-v0.1.4`。标签必须与管理器版本匹配；工作流构建 Both，全部校验通过后发布该标签的 GitHub Release。日常提交 main 不自动发布。历史本地 v0.1.1 包的大小/摘要见 [交付记录](WINDOWS-MANAGER-0.1.1.md)。新构建工具链或随包文档变化会产生新的摘要，不应沿用旧摘要。
 
 0.1.3 起，构建先运行许可证校验回归测试，再对源码 `licenses/DEPENDENCIES.json` 的每项实际字节核对 SHA-256；两种便携包复制完成后由包校验再次核对。许可文本按 `.gitattributes` 保留原始字节，不能只更新 ZIP 的外层摘要来掩盖内部许可证清单过期；换行转换同样视为需要修复的摘要不一致。
+
+0.1.4 起，管理器可从发布页下载和校验 Android APK，支持本地包检查、保留数据安装及可选 Device Owner 尝试；操作说明见 [应用维护](APP-MAINTENANCE.md)。下载与临时文件均使用运行目录下的便携数据目录。
 
 ## Android 播放器
 

@@ -2,7 +2,7 @@
 
 查询与修改日期：**2026-12-30**。先通过 GitHub API、官方原始文件及官网下载页核查，随后按用户要求将下述固定提交通过 Git subtree 引入本仓库 `player/`，开始以 LoopWall 品牌维护中文修改版。没有向官方仓库写入内容。
 
-**可以修改 Garlic Player 2.x、改为自己的产品名称并自行维护和收费分发，但基于其代码的衍生播放器须继续遵守 AGPLv3。** 本仓库现包含独立的 Rust + Tauri 管理器与 AGPL 衍生播放器两部分；管理器通过 SMIL 和 ADB 与播放器互通。中文化范围、修改与构建边界见 [LoopWall 修改说明](../player/LOOPWALL.md)。
+**可以修改 Garlic Player 2.x、改为自己的产品名称并自行维护和收费分发，但基于其代码的衍生播放器须继续遵守 AGPLv3。** 本仓库现包含独立 Rust + Tauri 管理器、AGPL 衍生播放器及独立 Android Launcher 三个模块；管理器通过 SMIL 和 ADB 与 Android 应用互通。中文化与构建边界见 [Player 修改说明](../player/LOOPWALL.md) 和 [Launcher 说明](LAUNCHER.md)。
 
 ## 2.x 源码在哪里
 

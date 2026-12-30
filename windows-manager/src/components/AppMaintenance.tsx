@@ -1,0 +1,679 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Download,
+  FileArchive,
+  FolderOpen,
+  Monitor,
+  RefreshCw,
+  ShieldCheck,
+  Smartphone,
+  Upload,
+} from "lucide-react";
+import { call, chooseFiles, desktop } from "../api";
+import { type DeviceConfig, formatBytes } from "../types";
+import {
+  androidAppLabels,
+  apkInstallBlock,
+  assetDownloadBlock,
+  assetMatchesDevice,
+  shouldAttemptDeviceOwner,
+  type AndroidAppKind,
+  type ApkInspection,
+  type CatalogAsset,
+  type CatalogRelease,
+  type DeviceAppStatus,
+  type DeviceOwnerAttempt,
+  type DownloadedApk,
+  type InstallResult,
+} from "../appMaintenance";
+import { Button, FieldRow } from "./ui";
+import "./AppMaintenance.css";
+
+interface Props {
+  config: DeviceConfig;
+  busy: boolean;
+  run: <T>(label: string, fn: () => Promise<T>) => Promise<T | undefined>;
+  log: (message: string, error?: boolean) => void;
+  confirm: (
+    title: string,
+    description: string,
+    danger?: boolean,
+    submit?: string,
+  ) => Promise<boolean>;
+  onDeviceSettings: () => void;
+}
+
+export function AppMaintenance({
+  config,
+  busy,
+  run,
+  log,
+  confirm,
+  onDeviceSettings,
+}: Props) {
+  const [status, setStatus] = useState<DeviceAppStatus | null>(null);
+  const [releases, setReleases] = useState<CatalogRelease[]>([]);
+  const [catalogLoaded, setCatalogLoaded] = useState(false);
+  const [includePrerelease, setIncludePrerelease] = useState(false);
+  const [releaseId, setReleaseId] = useState("");
+  const [product, setProduct] = useState<AndroidAppKind>("player");
+  const [abi, setAbi] = useState("all");
+  const [apk, setApk] = useState<ApkInspection | null>(null);
+  const [downloaded, setDownloaded] = useState<DownloadedApk | null>(null);
+  const [attemptOwner, setAttemptOwner] = useState(true);
+  const [result, setResult] = useState<InstallResult | null>(null);
+  const [ownerResult, setOwnerResult] = useState<DeviceOwnerAttempt | null>(
+    null,
+  );
+  const [error, setError] = useState("");
+  const active = useRef(false);
+  const deviceKey = `${config.adbPath}\n${config.address}`;
+  const deviceKeyRef = useRef(deviceKey);
+  deviceKeyRef.current = deviceKey;
+
+  useEffect(() => {
+    setStatus(null);
+    setResult(null);
+    setOwnerResult(null);
+    setAbi("all");
+  }, [deviceKey]);
+
+  async function perform(label: string, fn: () => Promise<void>) {
+    if (busy || active.current) return;
+    active.current = true;
+    setError("");
+    try {
+      await run(label, async () => {
+        try {
+          await fn();
+        } catch (cause) {
+          setError(cause instanceof Error ? cause.message : String(cause));
+          throw cause;
+        }
+      });
+    } finally {
+      active.current = false;
+    }
+  }
+
+  async function readStatus() {
+    const key = deviceKey;
+    setStatus(null);
+    const response = await call<DeviceAppStatus>("get_app_status", { config });
+    if (deviceKeyRef.current === key) setStatus(response);
+    return response;
+  }
+
+  async function refreshAfterInstall() {
+    try {
+      await readStatus();
+    } catch (cause) {
+      log(
+        `安装后版本检测失败，请重新检测：${cause instanceof Error ? cause.message : String(cause)}`,
+        true,
+      );
+    }
+  }
+
+  async function inspect(path: string, appKind: AndroidAppKind) {
+    setApk(null);
+    setResult(null);
+    const response = await call<ApkInspection>("inspect_apk", {
+      path,
+      appKind,
+    });
+    setApk(response);
+    log(
+      `APK 已检查：${androidAppLabels[response.appKind]} ${response.versionName} (${response.versionCode})`,
+    );
+  }
+
+  function loadReleases() {
+    void perform("检查 Android 应用更新", async () => {
+      const response = await call<CatalogRelease[]>("list_android_releases", {
+        includePrerelease,
+      });
+      setReleases(response);
+      setCatalogLoaded(true);
+      setReleaseId(
+        response.some((entry) => String(entry.id) === releaseId)
+          ? releaseId
+          : String(response[0]?.id || ""),
+      );
+      log(`已读取 ${response.length} 个 Android 发布版本`);
+    });
+  }
+
+  function download(release: CatalogRelease, asset: CatalogAsset) {
+    if (assetDownloadBlock(asset)) return;
+    void perform("下载并校验 APK", async () => {
+      setDownloaded(null);
+      setApk(null);
+      const response = await call<DownloadedApk>("download_android_asset", {
+        releaseId: release.id,
+        assetId: asset.id,
+      });
+      setDownloaded(response);
+      log(`下载和 SHA-256 校验完成：${response.name}`);
+      await inspect(response.path, response.product);
+    });
+  }
+
+  async function install() {
+    if (!apk || apkInstallBlock(apk, status) || busy) return;
+    const selected = apk;
+    const target = { ...config };
+    const key = deviceKey;
+    const provision = shouldAttemptDeviceOwner(selected.appKind, attemptOwner);
+    const approved = await confirm(
+      "安装或更新 Android 应用",
+      `目标设备：${target.address || "当前 ADB 设备"}\n应用：${androidAppLabels[selected.appKind]}\n版本：${selected.versionName} (${selected.versionCode})\n文件：${selected.path}\n\n将通过 Android 包管理器保留数据安装更新。签名不一致时会停止并显示原因。${provision ? "\nLauncher 安装成功后将尝试设置 Device Owner；若设备不符合条件，会保留已安装应用并显示原因。" : ""}`,
+      false,
+      "开始安装",
+    );
+    if (!approved || deviceKeyRef.current !== key) return;
+    void perform("安装 Android 应用", async () => {
+      setResult(null);
+      setOwnerResult(null);
+      const response = await call<InstallResult>("install_apk", {
+        config: target,
+        path: selected.path,
+        appKind: selected.appKind,
+        expectedSha256: selected.sha256,
+        attemptDeviceOwner: provision,
+      });
+      if (deviceKeyRef.current === key) setResult(response);
+      for (const line of response.log) log(line);
+      log(
+        response.installed
+          ? `${androidAppLabels[selected.appKind]}安装完成：${response.versionName}`
+          : "应用安装未完成",
+        !response.installed,
+      );
+      if (response.deviceOwnerAttempted)
+        log(response.deviceOwnerMessage, !response.deviceOwnerSuccess);
+      await refreshAfterInstall();
+    });
+  }
+
+  async function provisionOwner() {
+    if (!status?.launcher.installed || busy) return;
+    const key = deviceKey;
+    const target = { ...config };
+    if (
+      !(await confirm(
+        "尝试配置 Device Owner",
+        `目标设备：${target.address || "当前 ADB 设备"}\n将为已安装的 LoopWall Launcher 尝试设置设备所有者。\n\nAndroid 可能因已有账号、其他设备所有者或设备状态拒绝；程序会显示实际结果。`,
+        false,
+        "尝试配置",
+      ))
+    )
+      return;
+    if (deviceKeyRef.current !== key) return;
+    void perform("配置 Device Owner", async () => {
+      setOwnerResult(null);
+      const response = await call<DeviceOwnerAttempt>("attempt_device_owner", {
+        config: target,
+      });
+      if (deviceKeyRef.current === key) setOwnerResult(response);
+      for (const line of response.log) log(line);
+      log(response.message, !response.success);
+      await refreshAfterInstall();
+    });
+  }
+
+  const visibleReleases = releases.filter(
+    (entry) => includePrerelease || !entry.prerelease,
+  );
+  const release =
+    visibleReleases.find((entry) => String(entry.id) === releaseId) ||
+    visibleReleases[0];
+  const productAssets = (release?.assets || []).filter(
+    (asset) => asset.product === product,
+  );
+  const availableAbis = [...new Set(productAssets.map((asset) => asset.abi))];
+  const assets = productAssets.filter(
+    (asset) =>
+      abi === "all" ||
+      (abi === "device"
+        ? !!status && assetMatchesDevice(asset, status.abis)
+        : asset.abi === abi),
+  );
+  const installBlock = apkInstallBlock(apk, status);
+
+  return (
+    <div className="maintenance-grid">
+      {!desktop && (
+        <div className="maintenance-message maintenance-wide" role="status">
+          <Monitor size={20} />
+          <div>
+            <strong>请使用 Windows 桌面程序操作设备</strong>
+            <p>
+              此页面可查看操作流程；下载、APK 检查与安装均通过桌面程序执行。
+            </p>
+          </div>
+        </div>
+      )}
+      {error && (
+        <div
+          className="maintenance-message maintenance-error maintenance-wide"
+          role="alert"
+        >
+          <AlertTriangle size={20} />
+          <div>
+            <strong>操作未完成</strong>
+            <p>{error}</p>
+          </div>
+        </div>
+      )}
+      <section className="panel maintenance-wide">
+        <div className="panel-heading">
+          <div>
+            <Smartphone size={18} />
+            <b>广告机应用状态</b>
+          </div>
+          <div className="maintenance-actions">
+            <Button disabled={busy} onClick={onDeviceSettings}>
+              连接设置
+            </Button>
+            <Button
+              disabled={busy || !desktop}
+              onClick={() =>
+                void perform("检测广告机应用", async () => {
+                  const value = await readStatus();
+                  log(
+                    `应用状态已读取：Android ${value.androidVersion} / API ${value.androidApi}`,
+                  );
+                })
+              }
+            >
+              <RefreshCw size={16} />
+              检测设备
+            </Button>
+          </div>
+        </div>
+        <div className="maintenance-body">
+          <p className="maintenance-target">
+            目标：
+            <code>{config.address || "当前 ADB 设备（在连接设置中指定）"}</code>
+            {status && (
+              <span>
+                Android {status.androidVersion} · API {status.androidApi} ·{" "}
+                {status.abis.join(" / ") || "未知架构"}
+              </span>
+            )}
+          </p>
+          <div className="maintenance-apps">
+            {(["player", "launcher"] as const).map((kind) => (
+              <div className="maintenance-app" key={kind}>
+                <span className="maintenance-icon">
+                  {kind === "player" ? (
+                    <Monitor size={22} />
+                  ) : (
+                    <ShieldCheck size={22} />
+                  )}
+                </span>
+                <div>
+                  <strong>{androidAppLabels[kind]}</strong>
+                  <p>
+                    {!status
+                      ? "等待设备检测"
+                      : status[kind].installed
+                        ? `${status[kind].versionName || "未知版本"} (${status[kind].versionCode ?? "—"})`
+                        : "尚未安装"}
+                  </p>
+                  <code>
+                    {kind === "player"
+                      ? "com.sagiadinos.garlic.player"
+                      : "com.sagiadinos.garlic.launcher"}
+                  </code>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="maintenance-owner">
+            <div>
+              <strong>Device Owner（设备所有者）</strong>
+              <p>
+                {status
+                  ? status.deviceOwner.message
+                  : "检测设备后显示当前管理状态。"}
+              </p>
+              {status?.deviceOwner.component && (
+                <code>{status.deviceOwner.component}</code>
+              )}
+            </div>
+            <Button
+              disabled={
+                busy ||
+                !desktop ||
+                !status?.launcher.installed ||
+                status.deviceOwner.isLauncher
+              }
+              onClick={() => void provisionOwner()}
+            >
+              <ShieldCheck size={16} />
+              单独尝试配置
+            </Button>
+          </div>
+        </div>
+      </section>
+      <section className="panel">
+        <div className="panel-heading">
+          <div>
+            <Download size={18} />
+            <b>获取 Android 应用</b>
+          </div>
+          <Button disabled={busy || !desktop} onClick={loadReleases}>
+            <RefreshCw size={16} />
+            检查更新
+          </Button>
+        </div>
+        <div className="maintenance-body">
+          <p className="maintenance-note">
+            从 LoopWall-Player 的 GitHub Releases
+            获取发布文件，下载时核对发布摘要。
+          </p>
+          <p className="maintenance-note">
+            Player 与 Launcher 请使用同一次配套发布或同一长期签名的 APK。
+          </p>
+          <label className="maintenance-checkbox">
+            <input
+              type="checkbox"
+              checked={includePrerelease}
+              disabled={busy}
+              onChange={(event) => {
+                setIncludePrerelease(event.target.checked);
+                setCatalogLoaded(false);
+              }}
+            />
+            包含预发布版本
+          </label>
+          <div className="maintenance-filters">
+            <FieldRow label="应用">
+              <select
+                aria-label="获取应用"
+                disabled={busy}
+                value={product}
+                onChange={(event) => {
+                  setProduct(event.target.value as AndroidAppKind);
+                  setAbi("all");
+                }}
+              >
+                {Object.entries(androidAppLabels).map(([kind, label]) => (
+                  <option key={kind} value={kind}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </FieldRow>
+            <FieldRow label="CPU 架构">
+              <select
+                aria-label="CPU 架构"
+                disabled={busy}
+                value={abi}
+                onChange={(event) => setAbi(event.target.value)}
+              >
+                <option value="all">全部架构</option>
+                {status && <option value="device">匹配当前设备</option>}
+                {availableAbis.map((entry) => (
+                  <option value={entry} key={entry}>
+                    {entry}
+                  </option>
+                ))}
+              </select>
+            </FieldRow>
+          </div>
+          <FieldRow label="发布版本">
+            <select
+              aria-label="发布版本"
+              value={release ? String(release.id) : ""}
+              disabled={busy || !visibleReleases.length}
+              onChange={(event) => {
+                setReleaseId(event.target.value);
+                setAbi("all");
+              }}
+            >
+              {!visibleReleases.length && (
+                <option value="">尚未获取发布列表</option>
+              )}
+              {visibleReleases.map((entry) => (
+                <option key={entry.id} value={String(entry.id)}>
+                  {entry.tag}
+                  {entry.prerelease ? " · 预发布" : ""} · {entry.name}
+                </option>
+              ))}
+            </select>
+          </FieldRow>
+          {release && (
+            <p className="maintenance-note">
+              发布于{" "}
+              {release.publishedAt.replace("T", " ").replace(/Z$/, " UTC")} ·{" "}
+              {release.tag}
+            </p>
+          )}
+          <div className="maintenance-downloads">
+            {assets.map((asset) => {
+              const blocked = assetDownloadBlock(asset);
+              return (
+                <div className="maintenance-download" key={asset.id}>
+                  <div>
+                    <strong>{asset.name}</strong>
+                    <p>
+                      {asset.abi} · {formatBytes(asset.size)} ·{" "}
+                      {asset.buildType === "debug" ? "调试构建" : "正式构建"}
+                    </p>
+                    {blocked && (
+                      <p className="maintenance-warning">{blocked}</p>
+                    )}
+                    {status && !assetMatchesDevice(asset, status.abis) && (
+                      <p className="maintenance-warning">
+                        与当前设备架构不匹配，请选择适用版本。
+                      </p>
+                    )}
+                  </div>
+                  <Button
+                    disabled={busy || !desktop || !!blocked}
+                    onClick={() => download(release!, asset)}
+                  >
+                    <Download size={16} />
+                    下载
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+          {!assets.length && (
+            <div className="maintenance-empty">
+              {!catalogLoaded
+                ? "点击“检查更新”读取可用版本。网络不可用时，可在右侧选择已下载的本地 APK。"
+                : !visibleReleases.length
+                  ? "暂无可用 Android 发布版本，可选择本地 APK。"
+                  : "当前版本下没有符合应用与架构条件的 APK，请更换筛选条件。"}
+            </div>
+          )}
+          {downloaded && (
+            <div className="maintenance-success" role="status">
+              <CheckCircle2 size={18} />
+              <div>
+                <strong>下载及摘要校验完成</strong>
+                <code>{downloaded.path}</code>
+                <small>SHA-256：{downloaded.sha256}</small>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+      <section className="panel">
+        <div className="panel-heading">
+          <div>
+            <Upload size={18} />
+            <b>安装与更新</b>
+          </div>
+          <FileArchive size={17} />
+        </div>
+        <div className="maintenance-body">
+          <p className="maintenance-note">
+            跨 CI 临时签名无法保证两应用联动；安装成功不代表配套已验证。保留数据更新须沿用已安装应用的签名。
+          </p>
+          <FieldRow label="本地 APK 对应应用">
+            <select
+              aria-label="本地 APK 对应应用"
+              disabled={busy}
+              value={product}
+              onChange={(event) => {
+                setProduct(event.target.value as AndroidAppKind);
+                setAbi("all");
+              }}
+            >
+              {Object.entries(androidAppLabels).map(([kind, label]) => (
+                <option key={kind} value={kind}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </FieldRow>
+          <Button
+            disabled={busy || !desktop}
+            onClick={() =>
+              void perform("选择并检查本地 APK", async () => {
+                const paths = await chooseFiles(
+                  [{ name: "Android 安装包", extensions: ["apk"] }],
+                  false,
+                );
+                if (paths[0]) {
+                  setDownloaded(null);
+                  await inspect(paths[0], product);
+                }
+              })
+            }
+          >
+            <FolderOpen size={17} />
+            选择本地 APK
+          </Button>
+          {apk ? (
+            <div className="maintenance-inspection">
+              <h3>
+                {androidAppLabels[apk.appKind]} {apk.versionName}
+              </h3>
+              <dl>
+                <dt>包名</dt>
+                <dd>{apk.packageName}</dd>
+                <dt>版本号</dt>
+                <dd>{apk.versionCode}</dd>
+                <dt>系统要求</dt>
+                <dd>Android API ≥ {apk.minSdk}</dd>
+                <dt>CPU 架构</dt>
+                <dd>{apk.abis.join(" / ") || "不限制原生架构"}</dd>
+                <dt>文件大小</dt>
+                <dd>{formatBytes(apk.size)}</dd>
+                <dt>本地文件</dt>
+                <dd>{apk.path}</dd>
+                <dt>SHA-256</dt>
+                <dd>{apk.sha256}</dd>
+              </dl>
+              {apk.warnings.map((warning, index) => (
+                <p key={index} className="maintenance-warning">
+                  <AlertTriangle size={15} />
+                  {warning}
+                </p>
+              ))}
+            </div>
+          ) : (
+            <div className="maintenance-empty">
+              下载或选择 APK 后，显示包名、版本、Android 要求和 CPU
+              架构。检查通过后可安装。
+            </div>
+          )}
+          {apk?.appKind === "launcher" && (
+            <label className="maintenance-checkbox maintenance-provision">
+              <input
+                type="checkbox"
+                disabled={busy}
+                checked={attemptOwner}
+                onChange={(event) => setAttemptOwner(event.target.checked)}
+              />
+              <span>
+                Launcher 安装成功后，自动尝试配置 Device Owner
+                <small>
+                  若条件不满足会保留安装结果，并显示 Android 返回的具体原因。
+                </small>
+              </span>
+            </label>
+          )}
+          {installBlock && (
+            <p className="maintenance-note" role="status">
+              {installBlock}
+            </p>
+          )}
+          <Button
+            kind="primary"
+            disabled={busy || !desktop || !!installBlock}
+            onClick={() => void install()}
+          >
+            <Upload size={17} />
+            安装 / 更新到广告机
+          </Button>
+          <p className="maintenance-note">
+            安装更新由 Android
+            校验签名。更新可能重新启动应用，请在合适的维护时间执行。
+          </p>
+        </div>
+      </section>
+      {(result || ownerResult) && (
+        <section className="panel maintenance-wide" aria-live="polite">
+          <div className="panel-heading">
+            <div>
+              {result?.installed || ownerResult?.success ? (
+                <CheckCircle2 size={18} />
+              ) : (
+                <AlertTriangle size={18} />
+              )}
+              <b>最近执行结果</b>
+            </div>
+          </div>
+          <div className="maintenance-body">
+            {result && (
+              <>
+                <h3>
+                  {result.installed
+                    ? `${androidAppLabels[result.appKind]}已安装：${result.versionName} (${result.versionCode})`
+                    : "应用未完成安装"}
+                </h3>
+                {result.deviceOwnerAttempted && (
+                  <p
+                    className={
+                      result.deviceOwnerSuccess ? "" : "maintenance-warning"
+                    }
+                  >
+                    Device Owner：{result.deviceOwnerMessage}
+                  </p>
+                )}
+                <details>
+                  <summary>安装日志</summary>
+                  <pre className="maintenance-log">{result.log.join("\n")}</pre>
+                </details>
+              </>
+            )}
+            {ownerResult && (
+              <>
+                <h3>
+                  Device Owner：{ownerResult.success ? "配置完成" : "暂未完成"}
+                </h3>
+                <p>{ownerResult.message}</p>
+                <details>
+                  <summary>配置日志</summary>
+                  <pre className="maintenance-log">
+                    {ownerResult.log.join("\n")}
+                  </pre>
+                </details>
+              </>
+            )}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

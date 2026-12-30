@@ -1,3 +1,5 @@
+mod app_catalog;
+mod app_maintenance;
 mod device;
 mod local;
 mod model;
@@ -139,6 +141,84 @@ blocking_command!(delete_remote(config: DeviceConfig, path: String) -> ());
 blocking_command!(upload_path(config: DeviceConfig, local: String, remote: String) -> ());
 blocking_command!(download_path(config: DeviceConfig, remote: String, local: String) -> ());
 blocking_command!(apply_player(config: DeviceConfig, smil_path: String) -> ());
+
+#[tauri::command]
+async fn list_android_releases(
+    include_prerelease: bool,
+) -> Result<Vec<app_catalog::CatalogRelease>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app_catalog::list_android_releases(include_prerelease)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn download_android_asset(
+    state: tauri::State<'_, storage::StoragePaths>,
+    release_id: u64,
+    asset_id: u64,
+) -> Result<app_catalog::DownloadedApk, String> {
+    let data_dir = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        app_catalog::download_android_asset(&data_dir, release_id, asset_id)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn inspect_apk(
+    path: String,
+    app_kind: String,
+) -> Result<app_maintenance::ApkInspection, String> {
+    tauri::async_runtime::spawn_blocking(move || app_maintenance::inspect_apk(&path, &app_kind))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn get_app_status(config: DeviceConfig) -> Result<app_maintenance::DeviceAppStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        device::with_task(|| app_maintenance::get_app_status(&config))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn install_apk(
+    config: DeviceConfig,
+    path: String,
+    app_kind: String,
+    attempt_device_owner: bool,
+    expected_sha256: String,
+) -> Result<app_maintenance::InstallResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        device::with_task(|| {
+            app_maintenance::install_apk(
+                &config,
+                &path,
+                &app_kind,
+                attempt_device_owner,
+                &expected_sha256,
+            )
+        })
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn attempt_device_owner(
+    config: DeviceConfig,
+) -> Result<app_maintenance::DeviceOwnerAttempt, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        device::with_task(|| app_maintenance::attempt_device_owner(&config))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
 #[tauri::command]
 fn cancel_task() -> Result<(), String> {
     device::cancel_current()
@@ -237,6 +317,12 @@ pub fn run() {
             get_settings,
             save_settings,
             get_storage_info,
+            list_android_releases,
+            download_android_asset,
+            inspect_apk,
+            get_app_status,
+            install_apk,
+            attempt_device_owner,
             connect_device,
             list_directory,
             directory_usage,

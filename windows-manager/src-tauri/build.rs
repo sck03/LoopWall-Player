@@ -1,8 +1,39 @@
 fn main() {
     // Register custom commands in the ACL so remote preview frames cannot invoke
     // native commands merely because they live in the main editor window.
-    let attributes = tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
-        "compile_smil","import_smil","validate_smil","read_text","write_text","save_project","load_project","inspect_asset","extract_zip","preview_url","open_external","get_settings","save_settings","get_storage_info","connect_device","list_directory","directory_usage","create_directory","move_remote","delete_remote","upload_path","download_path","deploy_project","apply_player","cancel_task"
-    ]));
+    let attributes =
+        tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
+            "compile_smil",
+            "import_smil",
+            "validate_smil",
+            "read_text",
+            "write_text",
+            "save_project",
+            "load_project",
+            "inspect_asset",
+            "extract_zip",
+            "preview_url",
+            "open_external",
+            "get_settings",
+            "save_settings",
+            "get_storage_info",
+            "connect_device",
+            "list_directory",
+            "directory_usage",
+            "create_directory",
+            "move_remote",
+            "delete_remote",
+            "upload_path",
+            "download_path",
+            "deploy_project",
+            "apply_player",
+            "cancel_task",
+            "list_android_releases",
+            "download_android_asset",
+            "inspect_apk",
+            "get_app_status",
+            "install_apk",
+            "attempt_device_owner",
+        ]));
     tauri_build::try_build(attributes).expect("Tauri build failed");
 }

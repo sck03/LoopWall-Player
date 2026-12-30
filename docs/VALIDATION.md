@@ -2,6 +2,14 @@
 
 记录日期：2026-12-30。下载包以标签对应的源码、工作流和发布页摘要为准；本页区分本轮 CI 与此前独立管理器的本地验证，不把不同构建的 SHA-256 混用。
 
+## 管理器应用维护与 Launcher 配套构建
+
+管理器 0.1.4 增加独立“应用维护”模块：读取 Android/API/ABI、已安装应用和 Device Owner 状态，查询本仓库发布、下载并核对 SHA-256、检查本地 APK，再通过保留数据的 `adb install -r` 安装更新。Launcher 安装后可自动尝试设置 Device Owner，也有独立尝试入口；安装结果与授权结果分别显示。现场广告机未执行安装或授权操作。
+
+本地前端 23 项单元测试、生产构建及未使用代码检查通过，9 组浏览器检查覆盖取消安装、断网、缺摘要、ABI/API 不兼容、播放器不触发授权、Launcher 授权选项及结果分离；测试使用夹具，不计为真实设备验收。完整 Rust 库测试 68 项通过、0 失败、1 项真实 ADB 测试默认忽略，其中 APK/模拟 ADB 19 项、发布目录 8 项通过；AXML 检查包含字符串复制预算、深度和属性数量限制。真实 GitHub APK 下载和缓存重新校验通过，两种 ABI 的历史 1082 APK 只读解析成功。579 项依赖的 894 份许可文本与原始字节摘要一致，6 项许可证回归测试通过。管理器发布构建结果完成后另行记录。
+
+[Launcher 配套构建 52747439403](https://github.com/sck03/LoopWall-Player/actions/runs/52747439403) 对应源码 `16c4ea7ce926c6de82d8b9ff5e062387e2a89dae`，构建 Launcher 1.0.0-loopwall.1001 与双 ABI Player 2.0.0-loopwall.1083。此前 52744484167 因主线程对话框等待及中文版本断言导致 7 项测试失败；修复测试后重新运行，没有跳过失败测试。
+
 ## Android 中文播放器预发布
 
 [player-v2.0.0-loopwall.1082 下载页](https://github.com/sck03/LoopWall-Player/releases/tag/player-v2.0.0-loopwall.1082) 已公开，标记为 prerelease。[标签构建 52724718708](https://github.com/sck03/LoopWall-Player/actions/runs/52724718708) 的双 ABI 与发布 job 全部成功，源码提交为 `bccc1a4877a2978720d434e51f49a635de305f9b`。

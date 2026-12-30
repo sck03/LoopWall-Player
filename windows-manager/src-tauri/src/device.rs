@@ -186,7 +186,7 @@ fn adb_path(config: &DeviceConfig) -> Result<PathBuf, String> {
     }
     Err("未找到随包 tools/adb.exe，请在设备设置中选择 ADB 程序".into())
 }
-fn run(
+pub(crate) fn run(
     config: &DeviceConfig,
     args: &[&str],
     timeout: Duration,

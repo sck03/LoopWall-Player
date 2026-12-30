@@ -29,3 +29,5 @@ pwsh -File scripts/clean-workspace.ps1 -LegacyManagerRoot 'D:\projects\garlic-wi
 清理入口要求 PowerShell 7，使用 .NET 长路径 API 逐项移除文件和目录，按需清除普通项的只读属性；遇缓存内部的 junction 或其他 reparse 项时只删除入口，不遍历目标或修改目标属性。候选及祖先目录的 reparse 检查、旧归档中任意层级 `data/` 的拒绝规则继续生效。独立 fixture 已实际验证祖先 junction 拒绝、500 字符长路径、只读文件、内部 junction 目标保留、当前 release 保留，以及嵌套大小写混合 `DATA/` 拒绝；测试临时目录已清除。
 
 额外下载的 Android 校验临时工具 `commandlinetools-linux-13114758_latest.zip` 和 `cli19/` 未删除：自动审批在创建清理进程前返回 `blocked by policy`，没有提供更具体原因；实际删除量为 0，未换工具重试，也未计入上述清理总量。它们位于工程外的本地校验目录，不进入 Git 或成品。
+
+本轮另尝试清理工程外 Windows 0.1.2 历史验证的 Lite ZIP、验证 EXE 与原始日志，自动审批同样在执行前返回 `blocked by policy`。三项均未删除，未换工具重试，不计入清理量；保留当前成品、有效 `data/` 与小型验证报告。

@@ -64,6 +64,7 @@ import { Button, Empty, FieldRow, IconButton, Num } from "./components/ui";
 import { FormDialog, type DialogSpec, type Field } from "./components/FormDialog";
 import { PreviewMedia, SimulatedRegion } from "./components/PreviewMedia";
 import { ScheduleFields, weekdayLabels } from "./components/ScheduleFields";
+import { AppMaintenance } from "./components/AppMaintenance";
 import { requestRuntimeNotice } from "./runtimeConsent";
 import { createCloseGuard } from "./closeGuard";
 import { fitCanvasScale, stepCanvasScale } from "./canvas";
@@ -87,7 +88,7 @@ import {
   joinRemote,
 } from "./types";
 
-type Page = "editor" | "assets" | "calendar" | "files" | "publish";
+type Page = "editor" | "assets" | "calendar" | "files" | "publish" | "maintenance";
 type Log = { time: string; message: string; error?: boolean };
 const colors = [
   "#24a98d",
@@ -1124,6 +1125,12 @@ export default function App() {
       sub: "PUBLISH",
       icon: <Send size={19} />,
     },
+    {
+      id: "maintenance",
+      label: "应用维护",
+      sub: "ANDROID APPS",
+      icon: <Settings2 size={19} />,
+    },
   ];
 
   return (
@@ -1290,6 +1297,8 @@ export default function App() {
                       ? "按日期、星期与每日时段自动播放，由广告机独立执行。"
                       : page === "files"
                         ? "直接管理广告机存储目录中的文件与资源包。"
+                        : page === "maintenance"
+                          ? "下载、安装和更新广告机播放器与启动器，查看设备管理状态。"
                         : "检查播放器文档，将完整资源与 SMIL 安全投放到设备。"}
               </p>
             </div>
@@ -1337,6 +1346,11 @@ export default function App() {
                 >
                   <Wifi size={16} />
                   {deviceInfo ? "重新检测" : "连接设备"}
+                </Button>
+              ) : page === "maintenance" ? (
+                <Button onClick={() => setPage("files")} disabled={!!busy}>
+                  <Wifi size={16} />
+                  广告机连接设置
                 </Button>
               ) : page === "calendar" ? (
                 <Button
@@ -2746,6 +2760,17 @@ export default function App() {
                 {usage && <pre className="usage-output">{usage}</pre>}
               </section>
             </>
+          )}
+
+          {page === "maintenance" && (
+            <AppMaintenance
+              config={project.device}
+              busy={!!busy}
+              run={run}
+              log={log}
+              confirm={confirm}
+              onDeviceSettings={() => setPage("files")}
+            />
           )}
 
           {page === "publish" && (

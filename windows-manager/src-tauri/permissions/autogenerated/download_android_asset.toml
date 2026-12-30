@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-download-android-asset"
+description = "Enables the download_android_asset command without any pre-configured scope."
+commands.allow = ["download_android_asset"]
+
+[[permission]]
+identifier = "deny-download-android-asset"
+description = "Denies the download_android_asset command without any pre-configured scope."
+commands.deny = ["download_android_asset"]

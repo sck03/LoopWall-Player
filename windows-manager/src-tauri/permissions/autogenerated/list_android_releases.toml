@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-android-releases"
+description = "Enables the list_android_releases command without any pre-configured scope."
+commands.allow = ["list_android_releases"]
+
+[[permission]]
+identifier = "deny-list-android-releases"
+description = "Denies the list_android_releases command without any pre-configured scope."
+commands.deny = ["list_android_releases"]

@@ -4,11 +4,13 @@ LoopWall 数字标牌项目，包含 **Windows 独立管理器**、**基于 Garl
 
 | 模块 | 源码与技术 | 用途 |
 | --- | --- | --- |
-| Windows 管理器 | [`windows-manager/`](windows-manager/)，Rust + Tauri 2 / React / TypeScript | 可视化 SMIL、素材与排期、ADB 文件管理；数据默认放在 EXE 旁 `data/` |
+| Windows 管理器 | [`windows-manager/`](windows-manager/)，Rust + Tauri 2 / React / TypeScript | 可视化 SMIL、素材与排期、ADB 文件管理及应用维护；数据默认放在 EXE 旁 `data/` |
 | LoopWall Player | [`player/`](player/)，C++23 核心 / Android Java / SDL3 桌面前端 | Android 优先，已有 Android 与桌面菜单、设置、信息、加载和提示默认中文 |
 | LoopWall Launcher | [`launcher/`](launcher/)，Java 17 原生 Android | 独立 HOME/Kiosk、开机拉起、异常恢复和权限允许的设备控制；中文横竖屏界面 |
 
 支持横屏、竖屏与自定义画布，图片、视频、网页和网页 ZIP，分区播放列表、日期时段编排及 SMIL 导入导出。默认工程为 **1080 × 1920 竖屏**；编排尺寸不修改广告机的系统旋转。
+
+管理器“应用维护”支持 Player / Launcher 发布查询、校验下载、本地 APK 检查、保留数据安装与更新；Launcher 安装后可自动尝试 Device Owner，失败显示系统原因。使用方式及签名配套见 [应用维护](docs/APP-MAINTENANCE.md)。
 
 ## 成品下载
 
@@ -29,7 +31,7 @@ npm run tauri dev
 
 完整构建、便携版与精简版打包步骤见 [管理器说明](windows-manager/README.md)。构建需要 Node.js、Rust 和 Windows C/C++ 工具链；精简便携版使用系统已安装的 WebView2，完整版随附完整运行时。
 
-播放器基线为官方 `master` 的 `755856e2a203fecab9d7a3f4f25f019facd63c98`（`v2.0.0-dev`），以 Git subtree 纳入 `player/`，保留上游历史和声明。Android 和 SDL 信息页提供品牌、原作者、AGPLv3 与源码入口。包名、JNI、Launcher 接口及缓存标识保留兼容；它们仍出现 `garlic` 是技术兼容需要。
+播放器基线为官方 `master` 的 `755856e2a203fecab9d7a3f4f25f019facd63c98`（`v2.0.0-dev`），以 Git subtree 纳入 `player/`，保留上游历史和声明。Android 和 SDL 信息页提供品牌、原作者、AGPLv3 与源码入口。包名、JNI 和缓存标识保留兼容，Launcher 通过同证书验证的 Provider 联动；技术标识中仍使用 `garlic`。
 
 GitHub Actions 中分别运行 [Build Windows manager](https://github.com/sck03/LoopWall-Player/actions/workflows/build-manager.yml)、[Build Android player](https://github.com/sck03/LoopWall-Player/actions/workflows/build-player.yml) 和 [Build Android launcher](https://github.com/sck03/LoopWall-Player/actions/workflows/build-launcher.yml)，从该次运行的 Artifacts 下载。`manager-v*`、`player-v*`、`launcher-v*` 标签独立发布。Launcher 工作流可同次构建同签名的 Player 双 ABI 配套包；临时开发签名不保证跨运行覆盖升级。命令、架构、签名和环境要求见 [构建与发布](docs/BUILD-RELEASE.md)。此前独立管理器本地 v0.1.1 的摘要与原生验证见 [历史交付记录](docs/WINDOWS-MANAGER-0.1.1.md)。
 

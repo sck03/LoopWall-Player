@@ -6,7 +6,7 @@ LoopWall Launcher 是独立 Android 原生应用，源码位于 [`launcher/`](..
 
 | 模块 | 职责 |
 | --- | --- |
-| Windows 管理器 | SMIL 编排、素材、排期、设备目录与投放 |
+| Windows 管理器 | SMIL 编排、素材、排期、设备目录、投放，以及 APK 下载更新和可选 Device Owner 配置 |
 | Android 播放器 | SMIL 时序、缓存、图片、视频与网页 |
 | Android Launcher | HOME/Kiosk、开机拉起、倒计时、维护模式、异常恢复及权限允许的设备控制与升级 |
 
@@ -39,13 +39,13 @@ Provider 继续使用 Binder UID 和 Android `checkSignatures` 验证调用方�
 
 编译 SDK 为 36，最低 API 25 / Android 7.1.1，target SDK 29 与当前播放器兼容基线一致。Device Owner、默认 HOME、锁定任务、静默安装、重启和开关屏分别受系统版本、受管设备配置与厂商固件限制。安装 APK 本身不会授予这些能力，也不能保证深度待机和断电恢复在全部固件可用。
 
-仅在已规划的测试设备上由管理员手工配置，例如在确认设备满足 Android Device Owner 前提后执行：
+管理器“应用维护”支持安装后尝试或独立尝试 Device Owner，先读取现有所有者，不覆盖其他所有者。也可在已规划的测试设备上手工配置，例如确认满足 Android 前提后执行：
 
 ```sh
-adb shell dpm set-device-owner com.sagiadinos.garlic.launcher/.receiver.AdminReceiver
+adb shell dpm set-device-owner --user 0 com.sagiadinos.garlic.launcher/.receiver.AdminReceiver
 ```
 
-这不是安装脚本的一部分。设备若已有账号、管理应用或其他所有者，命令可能被系统拒绝；不要为了试用在现场自动删除账号或恢复出厂。现有 RK3288 的 `local.bridge.boot` 与播放入口不由本轮代码变更替换。
+管理器会将安装与授权结果分开显示，详见 [应用维护](APP-MAINTENANCE.md)。设备若已有账号、管理应用或其他所有者，命令可能被系统拒绝；程序不会自动删除账号、root 或恢复出厂。Launcher 自身首次启动和构建脚本均不执行设备配置。现有 RK3288 的 `local.bridge.boot` 与播放入口不由本轮代码变更替换。
 
 ## 独立构建与维护
 

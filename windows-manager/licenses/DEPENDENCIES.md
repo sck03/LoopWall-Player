@@ -272,6 +272,7 @@ Complete locked Cargo and npm inventory, including build/development and non-Win
 | cargo | serialize-to-javascript | 0.1.2 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo/serialize-to-javascript-0.1.2/LICENSE-APACHE), [LICENSE-MIT](cargo/serialize-to-javascript-0.1.2/LICENSE-MIT) |
 | cargo | servo_arc | 0.5.0 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo/servo_arc-0.5.0/LICENSE-APACHE), [LICENSE-MIT](cargo/servo_arc-0.5.0/LICENSE-MIT) |
 | cargo | sha1 | 0.10.7 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo/sha1-0.10.7/LICENSE-APACHE), [LICENSE-MIT](cargo/sha1-0.10.7/LICENSE-MIT) |
+| cargo | sha2 | 0.10.9 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo/sha2-0.10.9/LICENSE-APACHE), [LICENSE-MIT](cargo/sha2-0.10.9/LICENSE-MIT) |
 | cargo | sha2 | 0.11.3 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo/sha2-0.11.3/LICENSE-APACHE), [LICENSE-MIT](cargo/sha2-0.11.3/LICENSE-MIT) |
 | cargo | shlex | 2.0.1 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo/shlex-2.0.1/LICENSE-APACHE), [LICENSE-MIT](cargo/shlex-2.0.1/LICENSE-MIT) |
 | cargo | simd-adler32 | 0.3.10 | MIT | [LICENSE.md](cargo/simd-adler32-0.3.10/LICENSE.md) |

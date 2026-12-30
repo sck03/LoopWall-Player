@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T06:49:47.536Z",
+  "generatedAt": "2026-12-30T12:04:42.561Z",
   "scope": "Complete locked Cargo and npm inventory, including build/development and non-Windows dependencies; inclusion is not a claim that every component is linked into the release executable.",
   "dependencies": [
     {
@@ -5753,6 +5753,28 @@
         },
         {
           "path": "cargo/sha1-0.10.7/LICENSE-MIT",
+          "sha256": "b4eb00df6e2a4d22518fcaa6a2b4646f249b3a3c9814509b22bd2091f1392ff1"
+        }
+      ],
+      "familyLicense": null,
+      "canonicalFallback": null,
+      "upstreamLicenseSources": []
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "sha2",
+      "version": "0.10.9",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/RustCrypto/hashes",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "development": false,
+      "licenseFiles": [
+        {
+          "path": "cargo/sha2-0.10.9/LICENSE-APACHE",
+          "sha256": "a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5"
+        },
+        {
+          "path": "cargo/sha2-0.10.9/LICENSE-MIT",
           "sha256": "b4eb00df6e2a4d22518fcaa6a2b4646f249b3a3c9814509b22bd2091f1392ff1"
         }
       ],
