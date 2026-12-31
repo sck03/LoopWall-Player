@@ -16,10 +16,10 @@ if (-not $Objdump) {
 . (Join-Path $PSScriptRoot 'package-data.ps1')
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $releaseRoot = [IO.Path]::GetFullPath((Join-Path $projectRoot 'release'))
-$bundleName = if ($WithoutWebViewRuntime) { 'Garlic-Manager-Windows-x64-Lite' } else { 'Garlic-Manager-Windows-x64' }
+$bundleName = if ($WithoutWebViewRuntime) { 'LoopWall-Manager-Windows-x64-Lite' } else { 'LoopWall-Manager-Windows-x64' }
 $runtimeMode = if ($WithoutWebViewRuntime) { 'lite' } else { 'full' }
 $destination = Join-Path $releaseRoot $bundleName
-if (-not $Executable) { $Executable = Join-Path $projectRoot 'src-tauri\target\release\garlic-manager.exe' }
+if (-not $Executable) { $Executable = Join-Path $projectRoot 'src-tauri\target\release\loopwall-manager.exe' }
 if (-not $WebViewRuntime) { $WebViewRuntime = Join-Path $projectRoot 'build-cache\webview2-expanded\Microsoft.WebView2.FixedVersionRuntime.159.0.4402.78.x64' }
 $Executable = [IO.Path]::GetFullPath($Executable)
 $WebViewRuntime = [IO.Path]::GetFullPath($WebViewRuntime)
@@ -67,10 +67,10 @@ function Copy-Tree([string]$source, [string]$target) {
 function Assert-PortableClosed([string]$Package) {
     $absolutePackage = Assert-ReleaseChild $Package
     $running = Get-Process -ErrorAction SilentlyContinue | Where-Object {
-        try { $_.ProcessName -match '^(Garlic-Manager|msedgewebview2)$' -and $_.Path -and $_.Path.StartsWith($absolutePackage + '\', [StringComparison]::OrdinalIgnoreCase) }
+        try { $_.ProcessName -match '^(LoopWall-Manager|msedgewebview2)$' -and $_.Path -and $_.Path.StartsWith($absolutePackage + '\', [StringComparison]::OrdinalIgnoreCase) }
         catch { $false }
     }
-    if ($running) { throw 'Close the existing portable Garlic Manager and its bundled WebView2 processes before packaging. Shared ADB servers are never stopped by this script.' }
+    if ($running) { throw 'Close the existing portable LoopWall Manager and its bundled WebView2 processes before packaging. Shared ADB servers are never stopped by this script.' }
 }
 New-Item -ItemType Directory -Path $releaseRoot -Force | Out-Null
 $stage = Assert-ReleaseChild (Join-Path $releaseRoot ('.package-' + [Guid]::NewGuid().ToString('N')))
@@ -79,7 +79,7 @@ $committed = $false
 $preservedData = $null
 try {
     if (Test-Path -LiteralPath $destination) { Assert-PortableClosed $destination }
-    Copy-Item -LiteralPath $Executable -Destination (Join-Path $stage 'Garlic-Manager.exe')
+    Copy-Item -LiteralPath $Executable -Destination (Join-Path $stage 'LoopWall-Manager.exe')
     foreach ($dir in @('tools', 'examples', 'licenses')) { Copy-Tree (Join-Path $projectRoot $dir) (Join-Path $stage $dir) }
     if (-not $WithoutWebViewRuntime) { Copy-Tree $WebViewRuntime (Join-Path $stage 'webview2') }
     $packageMetadata = [ordered]@{
@@ -108,7 +108,7 @@ try {
     $records = New-Object System.Collections.Generic.List[object]
     $queue = New-Object 'System.Collections.Generic.Queue[string]'
     $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-    $queue.Enqueue((Join-Path $stage 'Garlic-Manager.exe'))
+    $queue.Enqueue((Join-Path $stage 'LoopWall-Manager.exe'))
     Get-ChildItem -LiteralPath (Join-Path $stage 'tools') -File | Where-Object { $_.Extension -in @('.dll', '.exe') } | ForEach-Object { $queue.Enqueue($_.FullName) }
     $windowsDlls = @('advapi32.dll','avrt.dll','bcrypt.dll','bcryptprimitives.dll','cabinet.dll','cfgmgr32.dll','clbcatq.dll','combase.dll','comctl32.dll','comdlg32.dll','crypt32.dll','cryptbase.dll','cryptsp.dll','d2d1.dll','d3d11.dll','d3d12.dll','d3dcompiler_47.dll','dbghelp.dll','devobj.dll','dinput8.dll','dnsapi.dll','dwmapi.dll','dwrite.dll','dxgi.dll','gdi32.dll','gdi32full.dll','hid.dll','imm32.dll','iphlpapi.dll','kernel32.dll','kernelbase.dll','mmdevapi.dll','mpr.dll','msimg32.dll','msvcrt.dll','mswsock.dll','ncrypt.dll','netapi32.dll','normaliz.dll','ntdll.dll','ole32.dll','oleacc.dll','oleaut32.dll','opengl32.dll','powrprof.dll','profapi.dll','propsys.dll','psapi.dll','rpcrt4.dll','rsaenh.dll','secur32.dll','setupapi.dll','shcore.dll','shell32.dll','shlwapi.dll','sspicli.dll','ucrtbase.dll','urlmon.dll','user32.dll','userenv.dll','usp10.dll','uxtheme.dll','version.dll','win32u.dll','windowscodecs.dll','winhttp.dll','wininet.dll','winmm.dll','winspool.drv','wintrust.dll','wlanapi.dll','ws2_32.dll','wtsapi32.dll')
     while ($queue.Count -gt 0) {

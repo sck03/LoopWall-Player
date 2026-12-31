@@ -299,7 +299,7 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
   useEffect(() => {
-    document.title = `${dirty ? "● " : ""}${project.name} — Garlic Manager`;
+    document.title = `${dirty ? "● " : ""}${project.name} — LoopWall Manager`;
   }, [project.name, dirty]);
   useEffect(() => {
     if (!desktop) return;
@@ -450,7 +450,7 @@ export default function App() {
       const paths = await chooseFiles(
         [
           {
-            name: "Garlic 工程 / SMIL",
+            name: "LoopWall 工程 / SMIL",
             extensions: ["json", "smil", "smi", "xml"],
           },
         ],
@@ -822,7 +822,7 @@ export default function App() {
       await call("save_settings", { config: project.device });
       setRemotePath(project.device.root);
       log(
-        `已连接 ${info.model || info.serial} · Garlic ${info.playerVersion || "版本未知"}`,
+        `已连接 ${info.model || info.serial} · Player ${info.playerVersion || "版本未知"}`,
       );
       try {
         const list = await call<RemoteEntry[]>("list_directory", {
@@ -1145,14 +1145,10 @@ export default function App() {
     <div className={`app-shell ${canvasFocused && page === "editor" ? "canvas-focused" : ""}`}>
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark">
-            <span />
-            <span />
-            <span />
-          </div>
+          <img className="brand-mark" src="/loopwall-mark.svg" alt="" />
           <div>
             <b>
-              Garlic<span> Manager</span>
+              LoopWall<span> Manager</span>
             </b>
             <small>PLAYER 2.x · WINDOWS</small>
           </div>
@@ -2459,7 +2455,7 @@ export default function App() {
                   <h3>检查广告机时钟</h3>
                   <p>
                     以设备本地日期及时区为准。部署前请在设备页核对时钟，并通过目标
-                    Garlic Player 确认实际播放效果。
+                    LoopWall Player 确认实际播放效果。
                   </p>
                 </div>
               </div>
@@ -2554,7 +2550,7 @@ export default function App() {
                       {deviceInfo.model || "Android 广告机"} · Android{" "}
                       {deviceInfo.androidVersion}
                     </span>
-                    <span>Garlic {deviceInfo.playerVersion || "未知版本"}</span>
+                    <span>Player {deviceInfo.playerVersion || "未知版本"}</span>
                     <span>设备时间：{deviceInfo.clock}</span>
                     <details>
                       <summary>存储空间</summary>
@@ -3024,7 +3020,7 @@ export default function App() {
                     <p>
                       Windows
                       预览用于检查内容与布局。实际解码、网页及排期效果，以
-                      Android Garlic Player 为准。
+                      Android 端的 LoopWall Player 为准。
                     </p>
                   </div>
                 )}

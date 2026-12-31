@@ -31,6 +31,7 @@ public class ManagementServerTest
     ManagementServer server;
     SSLContext tls;
     ProgramLibrary library;
+    PlaybackPreview preview;
     private final Map<String, String> values = new ConcurrentHashMap<>();
 
     @Before public void start() throws Exception
@@ -61,7 +62,7 @@ public class ManagementServerTest
             @Override public String current() { return current; }
             @Override public void select(String uri) { current = uri; }
         });
-        server = new ManagementServer(tls, new InetSocketAddress("127.0.0.1", 0), library, state);
+        server = new ManagementServer(tls, new InetSocketAddress("127.0.0.1", 0), library, state, preview);
     }
 
     @After public void stop() { if (server != null) server.close(); }
@@ -136,6 +137,8 @@ public class ManagementServerTest
         assertFalse(request("pair", pin, null).getBoolean("ok"));
         assertFalse(request("auth", "invalid", "list").getBoolean("ok"));
         assertEquals(1, request("auth", token, "list").getJSONObject("library").getJSONArray("programs").length());
+        assertFalse(request("auth", token, "list").getJSONObject("library").getBoolean("previewSupported"));
+        assertFalse(request("auth", token, "preview").getBoolean("ok"));
         assertFalse(request("auth", token, "unknown").getBoolean("ok"));
         String replacement = request("pair", server.beginPairing(), null).getString("token");
         assertFalse(request("auth", token, "list").getBoolean("ok"));

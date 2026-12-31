@@ -69,19 +69,19 @@ try {
         Expect-Failure { Assert-PortableChild $target (Join-Path $target '..\outside') } 'outside its package'
     }
     Write-TestText (Join-Path $target 'README.md') 'static release file'
-    Write-TestText (Join-Path $target 'PACKAGE.json') '{"schemaVersion":1,"bundleName":"Garlic-Manager-Windows-x64-Lite","runtimeMode":"lite","mutableDirectory":"data/"}'
-    foreach ($required in @('Garlic-Manager.exe', 'WebView2Loader.dll', 'tools/adb.exe', 'tools/AdbWinApi.dll', 'tools/AdbWinUsbApi.dll', 'licenses/DEPENDENCIES.json', 'licenses/runtime/Microsoft-WebView2-Fixed-Runtime-License.html', 'licenses/runtime/Microsoft-WebView2-SDK-1.0.3800.47-LICENSE.txt', 'examples/portrait.garlic.json', 'examples/landscape.garlic.json', 'examples/portrait.smil', 'examples/landscape.smil', 'examples/assets/welcome.png', 'examples/assets/test-h264.mp4', 'examples/assets/clock/index.html', 'examples/assets/clock/clock.js', 'examples/assets/clock/style.css')) { Write-TestText (Join-Path $target $required) 'test fixture only' }
+    Write-TestText (Join-Path $target 'PACKAGE.json') '{"schemaVersion":1,"bundleName":"LoopWall-Manager-Windows-x64-Lite","runtimeMode":"lite","mutableDirectory":"data/"}'
+    foreach ($required in @('LoopWall-Manager.exe', 'WebView2Loader.dll', 'tools/adb.exe', 'tools/AdbWinApi.dll', 'tools/AdbWinUsbApi.dll', 'licenses/DEPENDENCIES.json', 'licenses/runtime/Microsoft-WebView2-Fixed-Runtime-License.html', 'licenses/runtime/Microsoft-WebView2-SDK-1.0.3800.47-LICENSE.txt', 'examples/portrait.garlic.json', 'examples/landscape.garlic.json', 'examples/portrait.smil', 'examples/landscape.smil', 'examples/assets/welcome.png', 'examples/assets/test-h264.mp4', 'examples/assets/clock/index.html', 'examples/assets/clock/clock.js', 'examples/assets/clock/style.css')) { Write-TestText (Join-Path $target $required) 'test fixture only' }
     Write-TestText (Join-Path $target 'examples\data\published.txt') 'nested public data is a static resource'
     $sums = @(Get-StaticPackageFiles $target | ForEach-Object { '{0}  {1}' -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.FullName.Substring($target.Length + 1).Replace('\', '/') })
     Write-TestText (Join-Path $target 'SHA256SUMS') (($sums -join "`n") + "`n")
     $zip = Join-Path $fixture 'clean.zip'
     Check 'Static inventory and ZIP exclude root data while retaining nested example data' {
         if ($sums -match '  (?i:data)/') { throw 'Static inventory leaked runtime data' }
-        Write-StaticPortableZip $target $zip 'Garlic-Manager-Windows-x64-Lite'
+        Write-StaticPortableZip $target $zip 'LoopWall-Manager-Windows-x64-Lite'
         $archive = [IO.Compression.ZipFile]::OpenRead($zip)
         try {
             $names = @($archive.Entries | ForEach-Object FullName)
-            if ($names -match '^Garlic-Manager-Windows-x64-Lite/(?i:data)/' -or $names -notcontains 'Garlic-Manager-Windows-x64-Lite/examples/data/published.txt') { throw 'ZIP runtime data filter is incorrect' }
+            if ($names -match '^LoopWall-Manager-Windows-x64-Lite/(?i:data)/' -or $names -notcontains 'LoopWall-Manager-Windows-x64-Lite/examples/data/published.txt') { throw 'ZIP runtime data filter is incorrect' }
         } finally { $archive.Dispose() }
     }
     Check 'ZIP verifier accepts the clean static archive' {
@@ -93,7 +93,7 @@ try {
         Copy-Item -LiteralPath $zip -Destination $leaking
         $archive = [IO.Compression.ZipFile]::Open($leaking, [IO.Compression.ZipArchiveMode]::Update)
         try {
-            $entry = $archive.CreateEntry('Garlic-Manager-Windows-x64-Lite/DATA/private.txt')
+            $entry = $archive.CreateEntry('LoopWall-Manager-Windows-x64-Lite/DATA/private.txt')
             $writer = New-Object IO.StreamWriter($entry.Open())
             try { $writer.Write('must not be published') } finally { $writer.Dispose() }
         } finally { $archive.Dispose() }
@@ -101,19 +101,19 @@ try {
         Expect-Failure { & (Join-Path $PSScriptRoot 'verify-zip.ps1') -ZipPath $leaking } 'Runtime data must not be included'
     }
     Check 'ZIP verifier recognizes full metadata and requires its runtime' {
-        $full = New-TestArchive 'full' 'full' $true 'Garlic-Manager-Windows-x64'
+        $full = New-TestArchive 'full' 'full' $true 'LoopWall-Manager-Windows-x64'
         & (Join-Path $PSScriptRoot 'verify-zip.ps1') -ZipPath $full | Out-Null
     }
     Check 'Full metadata without a bundled runtime is rejected' {
-        $missing = New-TestArchive 'missing-runtime' 'full' $false 'Garlic-Manager-Windows-x64'
+        $missing = New-TestArchive 'missing-runtime' 'full' $false 'LoopWall-Manager-Windows-x64'
         Expect-Failure { & (Join-Path $PSScriptRoot 'verify-zip.ps1') -ZipPath $missing } 'Full package is missing'
     }
     Check 'Lite metadata cannot silently include a bundled runtime' {
-        $unexpected = New-TestArchive 'unexpected-runtime' 'lite' $true 'Garlic-Manager-Windows-x64-Lite'
+        $unexpected = New-TestArchive 'unexpected-runtime' 'lite' $true 'LoopWall-Manager-Windows-x64-Lite'
         Expect-Failure { & (Join-Path $PSScriptRoot 'verify-zip.ps1') -ZipPath $unexpected } 'Lite archive unexpectedly'
     }
     Check 'Unrecognized mode or archive root is rejected' {
-        $unknownMode = New-TestArchive 'unknown-mode' 'custom' $false 'Garlic-Manager-Windows-x64-Lite'
+        $unknownMode = New-TestArchive 'unknown-mode' 'custom' $false 'LoopWall-Manager-Windows-x64-Lite'
         Expect-Failure { & (Join-Path $PSScriptRoot 'verify-zip.ps1') -ZipPath $unknownMode } 'Unrecognized package'
         $unknownRoot = New-TestArchive 'unknown-root' 'lite' $false 'Other-Package'
         Expect-Failure { & (Join-Path $PSScriptRoot 'verify-zip.ps1') -ZipPath $unknownRoot } 'recognized PACKAGE.json'

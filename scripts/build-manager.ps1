@@ -38,7 +38,7 @@ try {
     $cargoPlatform = 'x86_64-pc-windows-gnu'
     Invoke-Checked cargo @('test', '--locked', '--target-dir', $cargoTarget, '--target', $cargoPlatform, '--features', 'custom-protocol', '--manifest-path', 'src-tauri/Cargo.toml', '--lib', '--test', 'command_permissions')
     Invoke-Checked cargo @('build', '--locked', '--target-dir', $cargoTarget, '--target', $cargoPlatform, '--release', '--features', 'custom-protocol', '--manifest-path', 'src-tauri/Cargo.toml')
-    $executable = Join-Path $cargoTarget "$cargoPlatform/release/garlic-manager.exe"
+    $executable = Join-Path $cargoTarget "$cargoPlatform/release/loopwall-manager.exe"
     if ($Package -in @('Full', 'Both') -and -not $WebViewRuntime) {
         $runtime = Get-Content -LiteralPath (Join-Path $repositoryRoot 'config/manager-runtime.json') -Raw | ConvertFrom-Json
         $cab = Join-Path $cacheRoot "WebView2-$($runtime.version)-x64.cab"
@@ -57,7 +57,7 @@ try {
         if ($mode -eq 'Lite') { $options.WithoutWebViewRuntime = $true }
         else { $options.WebViewRuntime = $WebViewRuntime }
         & (Join-Path $managerRoot 'scripts/package.ps1') @options
-        $bundleName = if ($mode -eq 'Lite') { 'Garlic-Manager-Windows-x64-Lite' } else { 'Garlic-Manager-Windows-x64' }
+        $bundleName = if ($mode -eq 'Lite') { 'LoopWall-Manager-Windows-x64-Lite' } else { 'LoopWall-Manager-Windows-x64' }
         Invoke-Checked node @('scripts/verify-package.mjs', "release/$bundleName", $executable)
         & (Join-Path $managerRoot 'scripts/verify-zip.ps1') -ZipPath (Join-Path $managerRoot "release/$bundleName.zip")
     }

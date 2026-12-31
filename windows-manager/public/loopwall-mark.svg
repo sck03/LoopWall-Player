@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <linearGradient id="loop" x1="32" y1="128" x2="224" y2="128" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#31cda5"/>
+      <stop offset="1" stop-color="#69b8ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="#142131"/>
+  <path d="M128 128C104 88 82 80 64 96C38 118 46 158 72 160C94 164 112 146 128 128C146 106 164 90 184 96C210 104 218 144 192 160C170 174 148 158 128 128Z" stroke="url(#loop)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

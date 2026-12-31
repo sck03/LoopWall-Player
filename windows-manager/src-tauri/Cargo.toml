@@ -1,11 +1,11 @@
 [package]
-name = "garlic-manager"
-version = "0.2.0"
-description = "Garlic Player Windows SMIL manager"
+name = "loopwall-manager"
+version = "0.3.0"
+description = "LoopWall Manager · 播放编排与设备管理"
 edition = "2021"
 
 [lib]
-name = "garlic_manager_lib"
+name = "loopwall_manager_lib"
 # Desktop executable only: avoid building unused mobile/static/dynamic libraries.
 crate-type = ["rlib"]
 
@@ -21,6 +21,7 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+base64 = "0.23"
 roxmltree = "0.21"
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1", features = ["v4"] }

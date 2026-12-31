@@ -145,6 +145,15 @@ fn kotlin_library_roundtrip() {
         .unwrap()
         .to_owned();
     assert!(initial["library"]["primary"] == true);
+    assert_eq!(initial["library"]["previewSupported"], true);
+    let primary_preview = session(Action::Preview).unwrap();
+    assert_eq!(primary_preview["preview"]["width"], 6);
+    assert_eq!(primary_preview["preview"]["height"], 4);
+    assert_eq!(primary_preview["preview"]["video"]["positionMs"], 2500);
+    assert!(primary_preview["preview"]["dataUrl"]
+        .as_str()
+        .unwrap()
+        .starts_with("data:image/jpeg;base64,/9j/"));
     let password = Uuid::new_v4().to_string();
     session(Action::SetPassword {
         password: password.clone(),
@@ -157,6 +166,10 @@ fn kotlin_library_roundtrip() {
     })
     .unwrap();
     assert!(operator["library"]["primary"] == false);
+    std::thread::sleep(Duration::from_millis(1100));
+    let operator_preview = session(Action::Preview).unwrap();
+    assert_eq!(operator_preview["preview"]["state"], "showing");
+    assert_eq!(operator_preview["preview"]["missingLayers"], 0);
     assert!(session(Action::Invite).is_err());
     assert!(session(Action::DisablePassword).is_err());
     session(Action::Forget { permanent: false }).unwrap();

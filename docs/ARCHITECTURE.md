@@ -34,11 +34,14 @@ Player 和 Launcher 统一使用 `compileSdk 36` 编译。`minSdk 25` 保留 And
 | `launcher/.../SettingsProvider.kt`、receiver、helper | 同签名配置与命令、内部通知、设备控制 | 先验证调用身份；内部广播不对普通第三方开放；不自动清理 Player 缓存 |
 | `player/.../LauncherProviderClient.kt` | Android Launcher 写操作适配 | 注入 transport/queue/observer，命令与退出有序执行，失败可观察，无不安全广播回退 |
 | `src/components/ProgramLibrary.tsx`、`components/programs/` | 页面装配、会话、连接、授权状态与节目列表 | 统一经 `api.ts` 发送类型化请求，筛选、保护条件、设备时钟和文件投送模型集中在 `programs.ts` |
+| `components/programs/PlayerPreview.tsx`、`usePlayerPreview.ts`、`playerPreview.ts` | 播放器画面、采集会话与纯状态判定 | 单项请求串行刷新；用接收时间判定新鲜度；变更设备或节目时丢弃旧画面，隐藏页面停止自动采集 |
 | `src-tauri/src/programs/mod.rs`、`package.rs` | 分派允许的操作、打包和下载校验 | UI 不能提交任意网络请求，下载与节目目录按清单校验 |
+| `programs/preview.rs` | 有界预览响应解析、图像与状态校验 | 复用固定证书和现有授权；不接收路径或 URL；独立预览锁，不占用文件投送任务与进度 |
 | `programs/enrollment.rs`、`transport.rs`、`vault.rs` | 已授权 ADB 开通与指纹复核、TLS 传输、Windows DPAPI | 普通 LAN 连接不得更新固定指纹，临时密码登录保留主管理记录 |
 | Android `ManagementController.kt`、`ManagementDialog.kt` | 端口生命周期、设备身份和 UI 线程交接 | 显示文字放在资源中，关闭端口不停止本地切回计划 |
 | `ManagementServer.kt`、`ManagerAccess.kt`、`ManagementProvisioning.kt` | TLS 操作、角色校验、已授权 shell 开通 | 主管理授权与操作员密码分开。证书复核只能读取公开指纹 |
 | `ProgramLibrary.kt`、`ProgramFiles.kt` | 独立节目目录、清单、定时和文件操作 | 保护当前入口和返回目标，旧共享目录只能隐藏及恢复，不能连带清理素材 |
+| Android `PlaybackPreview.kt`、`PlayerPreviewSource.kt`、`PlaybackCompositor.kt` | 采集限速、UI 线程交接、播放器与视频图层合成 | 只采集 Player 自身；权限通过后采集；缩小和编码有界，明确报告不可用状态与缺失图层 |
 | 根 `scripts/`、`config/`、`.github/` | 构建入口、依赖基线、CI/发布/同步 | 仅同步播放器 C++ 源码，三个产品分别构建 |
 
 表中管理器 `src/` 与 `src-tauri/` 相对 `windows-manager/`。`App.tsx` 保留工作区状态、工程编辑和用户操作协调，通用 UI、字段对话框、预览与排期表单已提取到 `src/components/`。组件通过 props 与回调交互，不能反向导入 `App.tsx`；纯工程、画布和许可逻辑保留在各自模块。后续新增大型面板应提取为组件与独立状态逻辑，不继续把业务或设备命令堆入视图。
@@ -49,6 +52,8 @@ Player 和 Launcher 统一使用 `compileSdk 36` 编译。`minSdk 25` 保留 And
 
 错误提示说明操作、影响与可执行的修复方式；未知底层错误可附原始技术详情。删除、覆盖、播放入口切换保留明确反馈，长任务显示进度。素材预览不等于完整 SMIL 引擎，预览与真实投放状态要在界面上区分。不能仅靠颜色表示状态；按钮保持文字或可访问名称，键盘焦点可见。
 
+设备节目库先显示当前播放、播放器画面及常用节目操作，授权与维护操作按需展开。设备画面默认每 5 秒采集，支持手动刷新、暂停和放大；超过 15 秒或采集失败时明确标注旧图。采集时间与电脑接收新鲜度分别显示，视频报告状态不当作运动或声音正常的结论。编排模拟和设备采集使用不同名称与来源说明，未知能力的旧 Player 提示升级并保留节目管理。
+
 Android 和 SDL 的中文化放在各自显示层；不翻译配置键、协议事件名、JNI 符号、包名、路径和第三方版权声明。用户网页与媒体内容不做翻译。新增语言时可扩展资源/显示适配，不修改核心协议。
 
 Launcher 主界面和配置页使用原生系统中文字体、18sp 基本文字、48dp 以上触摸控件与可滚动布局，不锁定方向；密码、数值选择和许可说明分别封装。首次运行不执行 root、设备所有者配置、官方下载或跨包缓存删除。设备控制能力由 Android 权限及固件决定，界面应清楚显示前提与失败原因。
@@ -58,6 +63,8 @@ Launcher 主界面和配置页使用原生系统中文字体、18sp 基本文字
 ## 扩展与兼容
 
 新增节目库动作时一起更新 TypeScript 的 `LibraryAction`、Rust 的 `Action`、Android 服务分派、权限及跨端回归用例。UI 只负责交互与确认，播放器再次校验角色、目录和节目保护条件。每次投送生成独立目录，只有完整校验后才可见。Windows 按设备时间估算刷新时机，断开管理器后仍由 Player 负责切回。详见[设备节目库](PROGRAM-LIBRARY.md)。
+
+管理器对外名称和分发文件为 LoopWall Manager；`local.garlic.manager`、`GARLIC_MANAGER_DATA_DIR`、浏览器许可确认键、DPAPI 用途标识与 `.garlic.json` 扩展名保留兼容。更名不自动迁移其他便携目录的个人数据，迁移流程见[便携数据](../windows-manager/docs/PORTABLE-DATA.md)。
 
 新增素材格式先扩展模型、校验与 SMIL 映射，再增加 UI 和目标播放器能力检查。新增设备传输可在后端引入适配接口，但没有第二种实现前不添加空抽象层。数据模型变更需明确版本与迁移；未知高级 SMIL 继续原文保留。管理器无需外部数据库，`data/`、用户工程与播放缓存都不能作为构建垃圾处理。
 

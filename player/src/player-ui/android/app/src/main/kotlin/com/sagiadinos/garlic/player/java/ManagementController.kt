@@ -20,6 +20,7 @@ class ManagementController(
     private val activity: Activity,
     private val ui: Handler,
     private val player: ProgramLibrary.Player,
+    private val preview: PlaybackPreview,
 ) : AutoCloseable {
     private val prefs = activity.getSharedPreferences("loopwall-management", Context.MODE_PRIVATE)
     private val control = Executors.newSingleThreadScheduledExecutor()
@@ -117,7 +118,7 @@ class ManagementController(
             val programs = initialize()
             val device = identity ?: ManagementIdentity().also { identity = it }
             if (stopped) return
-            val next = ManagementServer(device.context, InetSocketAddress(number), programs, state)
+            val next = ManagementServer(device.context, InetSocketAddress(number), programs, state, preview)
             if (stopped || !prefs.edit().putInt("port", number).putBoolean("enabled", true).commit()) {
                 next.close()
                 throw IOException("无法保存端口")

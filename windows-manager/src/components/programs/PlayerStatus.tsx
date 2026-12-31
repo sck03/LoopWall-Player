@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarClock, CheckCircle2, KeyRound, Monitor, RefreshCw } from "lucide-react";
+import { CalendarClock, ListVideo, KeyRound, Monitor, RefreshCw } from "lucide-react";
 import { deviceClock, displayTime, prettyPin, programTitle, type Library } from "../../programs";
 import { formatBytes } from "../../types";
 import { Button } from "../ui";
@@ -58,7 +58,7 @@ export function PlayerStatus({ library, session, ask, confirm, log }: Props) {
         </div>
       </div>}
       <div className="pl-status" aria-live="polite">
-        <div><CheckCircle2 size={17}/><strong>{current ? programTitle(current) : library.currentIndex || "尚未选择播放入口"}</strong></div>
+        <div><ListVideo size={17}/><span>当前播放入口</span><strong>{current ? programTitle(current) : library.currentIndex || "尚未选择播放入口"}</strong></div>
         {library.returnAt > 0 && <div><CalendarClock size={17}/>{displayTime(library.returnAt)} 切回 {target?.name || "原节目"}
           <Button kind="small" onClick={async () => {
             if (await confirm("取消定时切回","取消后将继续播放当前节目。",false,"取消定时"))

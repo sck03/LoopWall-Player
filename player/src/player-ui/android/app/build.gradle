@@ -84,3 +84,13 @@ dependencies {
     testImplementation "junit:junit:4.13.2"
     testImplementation "org.json:json:20250517"
 }
+
+// The Rust opt-in TLS test launches the same JVM-only server fixture as the unit tests.
+tasks.register('printLoopbackClasspath') {
+    group = 'verification'
+    description = 'Print the classpath for the loopback-only Windows/Kotlin integration fixture.'
+    dependsOn 'testDebugUnitTest'
+    doLast {
+        println tasks.named('testDebugUnitTest').get().classpath.asPath
+    }
+}

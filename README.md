@@ -4,17 +4,19 @@ LoopWall 数字标牌项目，包含 **Windows 独立管理器**、**基于 Garl
 
 | 模块 | 源码与技术 | 用途 |
 | --- | --- | --- |
-| Windows 管理器 | [`windows-manager/`](windows-manager/)，Rust + Tauri 2 / React / TypeScript | 可视化 SMIL 编排、节目库、TLS 远程投放与回读、ADB 文件和应用维护 |
+| LoopWall Manager | [`windows-manager/`](windows-manager/)，Rust + Tauri 2 / React / TypeScript | 可视化 SMIL 编排、节目库、播放器画面、TLS 远程投放与回读、ADB 文件和应用维护 |
 | LoopWall Player | [`player/`](player/)，C++23 核心 / Android Kotlin / SDL3 桌面前端 | C++ 调度 SMIL，Android 系统播放器解码音视频，WebView 显示网页 |
 | LoopWall Launcher | [`launcher/`](launcher/)，Kotlin 原生 Android | 独立 HOME/Kiosk、开机拉起、异常恢复和权限允许的设备控制；中文横竖屏界面 |
 
 支持横屏、竖屏与自定义画布，图片、视频、网页和网页 ZIP，分区播放列表、日期时段编排及 SMIL 导入导出。默认工程为 **1080 × 1920 竖屏**；编排尺寸不修改广告机的系统旋转。
 
-管理器 0.2.0 的[节目库](docs/PROGRAM-LIBRARY.md)可以保存、切换、回读或临时试播多份独立节目。到期由播放器自行切回，电脑可以关机。首次授权可用现场一次性配对码或已授权的 ADB，之后通过专用 TLS 端口管理。没有 ADB 的设备也可在播放器菜单开通。
+管理器的[节目库](docs/PROGRAM-LIBRARY.md)可以保存、切换、回读或临时试播多份独立节目。到期由播放器自行切回，电脑可以关机。首次授权可用现场一次性配对码或已授权的 ADB，之后通过专用 TLS 端口管理。没有 ADB 的设备也可在播放器菜单开通。
+
+当前源码为 **LoopWall Manager 0.3.0**，在「设备节目库」增加「播放器画面」：连接支持预览的新版 Player 后，默认每 5 秒获取当前画面，包含视频当前帧和播放器报告的进度，可手动刷新、暂停刷新或放大。它与电脑上的编排模拟预览分开；过期、缺失图层和采集失败会明确提示。Player 1089 及更早版本仍可管理节目，但需同签名升级后才能预览。新便携包解压后运行 `LoopWall-Manager.exe`，旧目录升级与授权保留见[迁移说明](windows-manager/docs/PORTABLE-DATA.md)。实际构建和设备验证范围以[验证记录](docs/VALIDATION.md)为准。
 
 “应用维护”可以下载或选择 APK、保留数据更新，并回读安装版本。**日常开机播放只需将普通版 Launcher 设为默认桌面**，请保留原厂桌面。管理器 0.1.6 搭配 Launcher 1004 起，可以暂停自动播放、临时进入系统桌面和恢复播放。需要永久切换时，打开默认桌面设置，在设备上选择原厂桌面，随后重新检测。详见 [应用维护](docs/APP-MAINTENANCE.md)。
 
-## 2026-12-31 交付版本
+## 2026-12-31 节目库交付基线
 
 | 程序 | 对应构建 | 安装与使用 |
 | --- | --- | --- |
@@ -22,7 +24,7 @@ LoopWall 数字标牌项目，包含 **Windows 独立管理器**、**基于 Garl
 | Android Player 1089 | [配套签名构建](https://github.com/sck03/LoopWall-Player/actions/runs/52907915491) | 按系统 ABI 只选一个 APK。现场 RK3288 已安装 ARMv7 版，ARM64 版已构建并验签 |
 | Android Launcher 1009 | [同一配套构建](https://github.com/sck03/LoopWall-Player/actions/runs/52907915491) | 通用 APK。现场已设为普通默认桌面，播放和节目库无需设备所有者权限 |
 
-本次通过 Actions 交付，未发布新的公开 Release。构建归档有保留期限，源码和实测范围见[验证记录](docs/VALIDATION.md)。**历史发布 `launcher-build-2` 和 Player 1082 使用临时证书，无法覆盖现场安装。**
+表中为新增画面预览前的节目库交付，通过 Actions 提供，未发布对应公开 Release。构建归档有保留期限，后续版本与实测范围见[验证记录](docs/VALIDATION.md)。**历史发布 `launcher-build-2` 和 Player 1082 使用临时证书，无法覆盖现场安装。**
 
 ## 获取新构建
 

@@ -921,7 +921,7 @@ pub fn deploy_project(
         log.push("取消请求发生在提交阶段；文件已安全提交，已跳过播放器入口切换".into());
     } else if apply {
         match apply_player(config, &smil_path) {
-            Ok(()) => log.push("已向 Garlic Player 发送持久化播放入口切换请求".into()),
+            Ok(()) => log.push("已向 LoopWall Player 发送持久化播放入口切换请求".into()),
             Err(e) => {
                 return Err(format!(
                     "文件已发布到 {smil_path}，应用入口失败，可再次点击应用：{e}"

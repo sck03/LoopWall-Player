@@ -92,7 +92,7 @@ test('the CLI exits unsuccessfully with a clear error for malformed JSON', async
 async function checkPortableFixture(t, customize = () => {}) {
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'manager-license-package-test-'));
   t.after(() => fs.rm(temporary, { recursive: true, force: true }));
-  const bundleName = 'Garlic-Manager-Windows-x64-Lite';
+  const bundleName = 'LoopWall-Manager-Windows-x64-Lite';
   const bundle = path.join(temporary, bundleName);
   const inventory = {
     dependencies: [{ name: 'example', licenseFiles: [{ path: 'cargo/example/LICENSE', sha256: hash(licenseText) }] }],
@@ -101,7 +101,7 @@ async function checkPortableFixture(t, customize = () => {}) {
   const files = {
     'PACKAGE.json': JSON.stringify({ schemaVersion: 1, runtimeMode: 'lite', bundleName, mutableDirectory: 'data/' }),
     'DEPENDENCY-CHECK.json': '[]',
-    'Garlic-Manager.exe': 'package verification fixture',
+    'LoopWall-Manager.exe': 'package verification fixture',
     'WebView2Loader.dll': 'fixture',
     'tools/adb.exe': 'fixture',
     'tools/AdbWinApi.dll': 'fixture',
@@ -130,7 +130,7 @@ async function checkPortableFixture(t, customize = () => {}) {
     await fs.writeFile(destination, contents);
   }
   await fs.writeFile(path.join(bundle, 'SHA256SUMS'), Object.entries(files).map(([relative, contents]) => `${hash(contents)}  ${relative}`).join('\n') + '\n');
-  return spawnSync(process.execPath, [fileURLToPath(new URL('./verify-package.mjs', import.meta.url)), bundle, path.join(bundle, 'Garlic-Manager.exe')], { encoding: 'utf8' });
+  return spawnSync(process.execPath, [fileURLToPath(new URL('./verify-package.mjs', import.meta.url)), bundle, path.join(bundle, 'LoopWall-Manager.exe')], { encoding: 'utf8' });
 }
 
 test('a complete portable package passes the static checks', async t => {

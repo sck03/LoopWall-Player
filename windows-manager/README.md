@@ -1,21 +1,21 @@
-# Garlic Manager
+# LoopWall Manager
 
-Rust + Tauri 2 编写的独立 Windows SMIL 编排与设备文件管理工具。界面使用 React + TypeScript；通过播放器专用 TLS 端口管理节目，也可使用 ADB 进行设备维护。无需 PHP、数据库、云端服务或部署 Web 服务器。
+LoopWall 项目的独立 Windows SMIL 编排与设备管理工具，使用 Rust + Tauri 2、React + TypeScript。通过播放器专用 TLS 端口管理节目和查看实际播放画面，也可使用 ADB 进行设备维护。无需 PHP、数据库、云端服务或部署 Web 服务器。
 
 ## 运行
 
-支持 Windows 10/11 x64。按电脑环境选择便携包，解压后运行目录中的 `Garlic-Manager.exe`，保留整个目录，在本地磁盘运行：
+支持 Windows 10/11 x64。按电脑环境选择便携包，解压后运行目录中的 `LoopWall-Manager.exe`，保留整个目录，在本地磁盘运行：
 
 | 版本 | 目录 | 运行条件 |
 | --- | --- | --- |
-| 完整版 | `release/Garlic-Manager-Windows-x64/` | 随附完整 Microsoft WebView2 Fixed Version，无需另外安装浏览器运行时 |
-| 精简版 | `release/Garlic-Manager-Windows-x64-Lite/` | 目标电脑需要已有 Microsoft WebView2 Runtime；省略随包浏览器引擎，其余功能相同 |
+| 完整版 | `release/LoopWall-Manager-Windows-x64/` | 随附完整 Microsoft WebView2 Fixed Version，无需另外安装浏览器运行时 |
+| 精简版 | `release/LoopWall-Manager-Windows-x64-Lite/` | 目标电脑需要已有 Microsoft WebView2 Runtime；省略随包浏览器引擎，其余功能相同 |
 
 两版均附带所需 ADB 与原生 DLL，不需要安装 Rust 或 Node.js。请勿从 UNC 网络共享运行。没有 WebView2 或需要随包固定版本时使用完整版。
 
 首次运行需阅读并确认 WebView2 许可与隐私说明，之后可在侧栏“关于与运行组件许可”中重看。完整版解压后约 1 GB，主要来自完整 Chromium 浏览器引擎；精简版省去该组件，实际交付大小见校验结果。请勿自行删除完整版 `webview2` 内部文件。
 
-从 v0.1.1 起，应用数据默认保存在 `Garlic-Manager.exe` 旁的 `data/`：设备设置为 `data/device.json`，ZIP 解压资源位于 `data/packages/`，浏览器数据和许可确认位于 `data/webview/`，应用临时文件位于 `data/temp/`，新启动 ADB 服务的日志定向到 `data/adb/`。将完整便携目录移到其他磁盘时，请一起保留 `data`；工程 JSON 仍保存在用户选择的位置。设备设置页会显示实际使用的本机数据目录。
+从 v0.1.1 起，应用数据默认保存在 `LoopWall-Manager.exe` 旁的 `data/`：设备设置为 `data/device.json`，ZIP 解压资源位于 `data/packages/`，浏览器数据和许可确认位于 `data/webview/`，应用临时文件位于 `data/temp/`，新启动 ADB 服务的日志定向到 `data/adb/`。将完整便携目录移到其他磁盘时，请一起保留 `data`；工程 JSON 仍保存在用户选择的位置。设备设置页会显示实际使用的本机数据目录。
 
 需要独立目录时，可在启动前将 `GARLIC_MANAGER_DATA_DIR` 设置为绝对、可写的目录；不可写时程序会提示并停止，不会回退到 AppData。旧版有效设备设置会复制到首次使用的新数据目录；旧 ZIP 资源与浏览器数据不自动移动或删除，新浏览器目录需重新确认许可。旧工程若引用旧 ZIP 解压路径，请重新导入 ZIP 或调整素材路径后再清理旧目录。详见 [便携数据与升级](docs/PORTABLE-DATA.md)。ADB 的 Windows 主密钥仍可能使用系统用户目录，已有共享 ADB 服务与 Windows 自身也可能写入系统磁盘。
 
@@ -23,7 +23,11 @@ Rust + Tauri 2 编写的独立 Windows SMIL 编排与设备文件管理工具。
 
 ## 远程节目库
 
-管理器 0.2.0 支持播放器局域网管理，默认端口 `19876`。首次开通可使用播放器显示的一次性配对码，或使用已经获得授权的 ADB。选择「仅入库」可先保存多份节目。活动期间用「临时播放」，到期由 Player 自动切回原节目，管理电脑可以关机。日常操作无需保持 ADB 连接。Windows 当前用户的长期凭据保存在 `data/players/`，请勿分发或上传该目录。授权、固定管理密码和删除规则见[节目库操作说明](docs/PROGRAM-LIBRARY.md)。
+管理器支持播放器局域网管理，默认端口 `19876`。首次开通可使用播放器显示的一次性配对码，或使用已经获得授权的 ADB。选择「仅入库」可先保存多份节目。活动期间用「临时播放」，到期由 Player 自动切回原节目，管理电脑可以关机。日常操作无需保持 ADB 连接。Windows 当前用户的长期凭据保存在 `data/players/`，请勿分发或上传该目录。授权、固定管理密码和删除规则见[节目库操作说明](docs/PROGRAM-LIBRARY.md)。
+
+0.3.0 在「设备节目库」增加「播放器画面」。连接支持预览的 Player 后，每 5 秒获取一次播放器当前可见内容；可手动刷新、暂停自动刷新或放大查看。画面显示采集时间、接收后的新鲜程度和播放器报告状态。获取失败或超过 15 秒未更新时会明确提示，旧图不能代表此刻播放。视频进度和播放标记来自播放器报告，截图不能证明声音正常或实体屏幕输出正常。旧 Player 可继续管理节目，升级同签名新版后才支持画面预览。
+
+本版应用名、窗口标题、图标及新分发文件统一为 **LoopWall Manager**。从旧 Garlic 名称的便携目录升级时，关闭程序并备份后将完整 `data` 复制到新目录；不会自动读取另一个便携目录。已有工程扩展名 `.garlic.json`、应用身份和 `GARLIC_MANAGER_DATA_DIR` 保持兼容。详见[升级说明](docs/PORTABLE-DATA.md)。
 
 ## 使用
 
@@ -46,7 +50,7 @@ Rust + Tauri 2 编写的独立 Windows SMIL 编排与设备文件管理工具。
 
 主编排区支持自适应画布、10%–200% 缩放和滚动浏览；100% 对应设计像素与屏幕 CSS 像素 1:1。“专注画布”会收起两侧栏及页头，按 Escape 返回。主文字和表单为 15px，属性栏独立滚动；窄窗口会将属性移到画布下方。
 
-本机视频预览使用 WebView2，推荐 H.264/AAC MP4；容器扩展名不保证编码可播放。桌面模拟预览用于检查内容和布局，不等同于 Garlic 的完整 SMIL 引擎。在线页面可能禁止 iframe 嵌入，可使用外部浏览器检查。预览页面不授予文件和 ADB 后端权限。
+本机视频预览使用 WebView2，推荐 H.264/AAC MP4；容器扩展名不保证编码可播放。桌面模拟预览用于检查内容和布局，不等同于 LoopWall Player 的完整 SMIL 引擎；「播放器画面」才来自连接的 Player。在线页面可能禁止 iframe 嵌入，可使用外部浏览器检查。预览页面不授予文件和 ADB 后端权限。
 
 单文件预览只授权读取该文件；需要相邻 CSS/JS/图片的 HTML 应通过“网页目录”导入。工程保存时，同目录下的素材使用相对路径，复制整个工程目录后仍可重新打开；其他位置的素材保留绝对路径，移动后需在素材属性中更新。
 
@@ -95,8 +99,8 @@ node .\scripts\verify-package.mjs
 
 ```powershell
 .\scripts\package.ps1 -WithoutWebViewRuntime -KeepPrevious -Zip
-node .\scripts\verify-package.mjs .\release\Garlic-Manager-Windows-x64-Lite
-.\scripts\verify-zip.ps1 -ZipPath .\release\Garlic-Manager-Windows-x64-Lite.zip
+node .\scripts\verify-package.mjs .\release\LoopWall-Manager-Windows-x64-Lite
+.\scripts\verify-zip.ps1 -ZipPath .\release\LoopWall-Manager-Windows-x64-Lite.zip
 ```
 
 打包脚本使用已构建的 release EXE，不会代替 Cargo 构建。请先关闭目的便携目录中的程序和 WebView2 进程；脚本不停止共享 ADB 服务。两版各自的 `data` 独立，打包仅继承同模式目的目录中的数据，不自动跨模式迁移。切换版本时如需沿用数据，请关闭程序、备份后复制完整 `data`，或设置同一个 `GARLIC_MANAGER_DATA_DIR`；不要同时共用数据目录运行。已有 `data` 会复制到新目录并逐文件校验，原始数据随旧目录保留；`-KeepPrevious` 保留 `.previous-*`，如含 `data`，请在验证升级和独立备份完成前保留原目录。`-Zip` 只将静态发布文件写入 ZIP，排除个人 `data`。`SHA256SUMS` 与目录检查也将根 `data` 视为运行时可变目录。`PACKAGE.json` 记录包名与完整/精简模式并受摘要保护，两项验证脚本会按模式核对组件，拒绝未知包名、模式不符或 ZIP 内的个人数据。数据复制或校验失败时，不替换现有目录。

@@ -1,6 +1,7 @@
 //! The device API is deliberately typed. It never exposes arbitrary requests or player paths to the UI.
 mod enrollment;
 mod package;
+mod preview;
 #[cfg(test)]
 mod tests;
 mod transport;
@@ -34,6 +35,7 @@ pub enum Action {
         permanent: bool,
     },
     List,
+    Preview,
     Invite,
     SetPassword {
         password: String,
@@ -114,6 +116,7 @@ pub fn manage(
             let access = vault::get(root, address)?;
             let request = match operation {
                 Action::List => list,
+                Action::Preview => return preview::fetch(address, &access),
                 Action::Invite => json!({"op":"invite"}),
                 Action::SetPassword { password } => {
                     let digest =

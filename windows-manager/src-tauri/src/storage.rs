@@ -104,7 +104,7 @@ pub fn resolve_data_dir(
 
 fn write_error(directory: &Path, error: io::Error) -> String {
     format!(
-        "数据目录无法写入：{}\n\n请将整个 Garlic Manager 程序文件夹移至可写目录（例如 D:\\Garlic-Manager），或将 GARLIC_MANAGER_DATA_DIR 设置为可写的绝对路径。程序不会回退到系统盘。\n\n详细信息：{error}",
+        "数据目录无法写入：{}\n\n请将整个 LoopWall Manager 程序文件夹移至可写目录（例如 D:\\LoopWall-Manager），或将 GARLIC_MANAGER_DATA_DIR 设置为可写的绝对路径。程序不会回退到系统盘。\n\n详细信息：{error}",
         directory.display()
     )
 }
@@ -117,7 +117,7 @@ fn ensure_writable(directory: &Path) -> Result<(), String> {
             .write(true)
             .create_new(true)
             .open(&probe)?;
-        file.write_all(b"Garlic Manager portable data check")?;
+        file.write_all(b"LoopWall Manager portable data check")?;
         file.sync_all()?;
         drop(file);
         fs::remove_file(&probe)
@@ -240,7 +240,7 @@ pub fn show_startup_error(message: &str) {
             ) -> i32;
         }
         let text: Vec<u16> = OsStr::new(message).encode_wide().chain(Some(0)).collect();
-        let caption: Vec<u16> = OsStr::new("Garlic Manager 无法启动")
+        let caption: Vec<u16> = OsStr::new("LoopWall Manager 无法启动")
             .encode_wide()
             .chain(Some(0))
             .collect();
@@ -249,7 +249,7 @@ pub fn show_startup_error(message: &str) {
         }
     }
     #[cfg(not(windows))]
-    eprintln!("Garlic Manager 无法启动：{message}");
+    eprintln!("LoopWall Manager 无法启动：{message}");
 }
 
 #[cfg(test)]
@@ -265,7 +265,8 @@ mod tests {
             Self(directory)
         }
         fn initialize(&self, legacy: Option<&Path>) -> StoragePaths {
-            StoragePaths::initialize(&self.0.join("app/garlic-manager.exe"), None, legacy).unwrap()
+            StoragePaths::initialize(&self.0.join("app/loopwall-manager.exe"), None, legacy)
+                .unwrap()
         }
     }
     impl Drop for TestDirectory {
@@ -319,7 +320,7 @@ mod tests {
         let error =
             StoragePaths::initialize(&test.0.join("app.exe"), Some(blocked.as_os_str()), None)
                 .unwrap_err();
-        assert!(error.contains("请将整个 Garlic Manager"));
+        assert!(error.contains("请将整个 LoopWall Manager"));
         assert!(error.contains("不会回退到系统盘"));
         assert!(!test.0.join("data").exists());
         assert_eq!(

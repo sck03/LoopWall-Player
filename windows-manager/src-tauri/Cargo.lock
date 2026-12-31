@@ -959,9 +959,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "garlic-manager"
-version = "0.2.0"
+name = "loopwall-manager"
+version = "0.3.0"
 dependencies = [
+ "base64 0.23.1",
  "chrono",
  "mime_guess",
  "percent-encoding",

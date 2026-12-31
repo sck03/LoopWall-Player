@@ -15,13 +15,15 @@ import javax.net.ssl.SSLSocket
 import kotlin.concurrent.thread
 
 /** One authenticated operation per connection, with bounded messages and streaming binary transfers. */
-class ManagementServer(
+class ManagementServer @JvmOverloads constructor(
     tls: SSLContext,
     address: InetSocketAddress,
     private val library: ProgramLibrary,
     state: ProgramLibrary.State,
+    preview: PlaybackPreview? = null,
 ) : Closeable {
     val access = ManagerAccess(state)
+    private val frames = preview?.let { PreviewGate(it) }
     private val listener = tls.serverSocketFactory.createServerSocket() as SSLServerSocket
     private val workers = Executors.newFixedThreadPool(3)
     private val clients = mutableSetOf<Socket>()
@@ -138,6 +140,14 @@ class ManagementServer(
         val id = request.optString("id")
         when (request.getString("op")) {
             "list" -> Unit
+            "preview" -> {
+                val source = frames ?: throw IOException("此播放器不支持画面预览，请升级播放器")
+                val frame = source.capture()
+                output.send(frame.header())
+                output.write(frame.jpeg)
+                output.flush()
+                return
+            }
             "invite" -> {
                 ensure(!password, "只有主管理器可以转移长期授权")
                 return output.send(ok().put("code", beginPairing()))
@@ -177,7 +187,9 @@ class ManagementServer(
             }
             else -> throw IOException("未知的管理操作")
         }
-        output.send(ok().put("library", library.snapshot().put("passwordEnabled", access.passwordEnabled).put("primary", !password)))
+        val snapshot = library.snapshot().put("passwordEnabled", access.passwordEnabled)
+            .put("primary", !password).put("previewSupported", frames != null)
+        output.send(ok().put("library", snapshot))
     }
 
     private fun disconnect(except: Socket?) {

@@ -258,11 +258,20 @@ async fn manage_programs(
     action: programs::Action,
 ) -> Result<serde_json::Value, String> {
     use tauri::Emitter;
-    let root = app.state::<storage::StoragePaths>().data_dir.join("players");
+    let root = app
+        .state::<storage::StoragePaths>()
+        .data_dir
+        .join("players");
     tauri::async_runtime::spawn_blocking(move || {
-        device::with_task(|| programs::manage(&root, &address, action, |message| {
-            let _ = app.emit("task-progress", serde_json::json!({"message":message}));
-        }))
+        // The read-only preview has its own bound and never consumes a device task's cancel flag.
+        if matches!(action, programs::Action::Preview) {
+            return programs::manage(&root, &address, action, |_| {});
+        }
+        device::with_task(|| {
+            programs::manage(&root, &address, action, |message| {
+                let _ = app.emit("task-progress", serde_json::json!({"message":message}));
+            })
+        })
     })
     .await
     .map_err(|e| e.to_string())?

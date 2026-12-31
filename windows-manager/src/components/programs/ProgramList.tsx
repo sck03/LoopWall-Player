@@ -98,10 +98,11 @@ export function ProgramList({project, library, session, ask, confirm, log, run}:
     </section>;
 
   return <section className="panel pl-box pl-list">
-      <div className="pl-head"><h2><ListVideo size={19}/>本机节目 <span className="pl-pill">{library.programs.length}</span></h2>
+      <div className="pl-head"><h2><ListVideo size={19}/>广告机上的节目 <span className="pl-pill">{library.programs.length}</span></h2>
         <Button kind="primary" onClick={() => void upload()} disabled={project.smilMode!=="generated"}>
           <Upload size={16}/>投送当前工程</Button>
       </div>
+      <p>当前电脑工程“{project.name}”尚未投送的修改不会影响广告机。先投送入库，再选择“立即播放”或“临时播放”。</p>
       {project.smilMode!=="generated" && <p>原文保留模式请使用 ADB 投放，或先创建可视化副本并补齐本机素材。</p>}
       <div className="pl-head pl-filters">
         <div className="pl-tabs" role="group" aria-label="节目筛选"><button aria-pressed={!hidden} onClick={() => setHidden(false)}>播放列表</button>

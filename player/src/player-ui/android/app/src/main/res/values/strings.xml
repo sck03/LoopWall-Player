@@ -4,7 +4,9 @@
     <string name="app_name">LoopWall 播放器</string>
     <string name="menu_settings">播放设置</string>
     <string name="menu_management">局域网管理</string>
-    <string name="management_intro">供同一可信网络里的独立管理器连接。开启后随播放器启动，无需 ADB。请勿将端口映射到公网。</string>
+    <string name="management_intro">供同一可信网络里的独立管理器连接。已授权用户可查看本播放器的画面和管理节目。开启后随播放器启动，无需 ADB。请勿将端口映射到公网。</string>
+    <string name="preview_unavailable">暂时无法获取画面，请确认播放器在前台、没有打开菜单或设置，再刷新。</string>
+    <string name="preview_timeout">获取画面超时，请稍后刷新并检查播放器是否有响应。</string>
     <string name="management_address">本机地址　%1$s</string>
     <string name="management_port">TLS 管理端口（1024–65535）</string>
     <string name="management_off">开启管理端口</string>

@@ -6,8 +6,8 @@ import { createHash } from 'node:crypto';
 import { verifyLicenses } from './verify-licenses.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const bundle = path.resolve(process.argv[2] || path.join(root, 'release', 'Garlic-Manager-Windows-x64'));
-const allowedBundles = { full: 'Garlic-Manager-Windows-x64', lite: 'Garlic-Manager-Windows-x64-Lite' };
+const bundle = path.resolve(process.argv[2] || path.join(root, 'release', 'LoopWall-Manager-Windows-x64'));
+const allowedBundles = { full: 'LoopWall-Manager-Windows-x64', lite: 'LoopWall-Manager-Windows-x64-Lite' };
 const metadata = JSON.parse(await fs.readFile(path.join(bundle, 'PACKAGE.json'), 'utf8'));
 if (metadata.schemaVersion !== 1 || !Object.hasOwn(allowedBundles, metadata.runtimeMode) || metadata.bundleName !== allowedBundles[metadata.runtimeMode] || path.basename(bundle) !== metadata.bundleName || metadata.mutableDirectory !== 'data/') throw new Error('Unrecognized package name, runtime mode or metadata');
 async function hash(file) {
@@ -55,8 +55,8 @@ for (const file of files) {
   const relative = path.relative(bundle, file).split(path.sep).join('/');
   if (!expected.has(relative)) errors.push(`File missing from checksum inventory: ${relative}`);
 }
-const executableHash = await hash(path.join(bundle, 'Garlic-Manager.exe'));
-const sourceExecutable = process.argv[3] ? path.resolve(process.argv[3]) : path.join(root, 'src-tauri', 'target', 'release', 'garlic-manager.exe');
+const executableHash = await hash(path.join(bundle, 'LoopWall-Manager.exe'));
+const sourceExecutable = process.argv[3] ? path.resolve(process.argv[3]) : path.join(root, 'src-tauri', 'target', 'release', 'loopwall-manager.exe');
 const sourceHash = await hash(sourceExecutable);
 if (executableHash !== sourceHash) errors.push('Portable executable differs from release build');
 const requiredFiles = ['PACKAGE.json', 'WebView2Loader.dll', 'tools/adb.exe', 'tools/AdbWinApi.dll', 'tools/AdbWinUsbApi.dll', 'README.md', 'licenses/DEPENDENCIES.json', 'licenses/runtime/Microsoft-WebView2-Fixed-Runtime-License.html', 'licenses/runtime/Microsoft-WebView2-SDK-1.0.3800.47-LICENSE.txt', 'examples/portrait.garlic.json', 'examples/landscape.garlic.json', 'examples/portrait.smil', 'examples/landscape.smil', 'examples/assets/welcome.png', 'examples/assets/test-h264.mp4', 'examples/assets/clock/index.html', 'examples/assets/clock/clock.js', 'examples/assets/clock/style.css'];

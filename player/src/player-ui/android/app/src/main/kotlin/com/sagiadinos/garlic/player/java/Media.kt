@@ -239,6 +239,15 @@ abstract class Media(
 
         override fun view() = frame
 
+        fun progress(): VideoProgress? {
+            val mp = player?.takeIf { prepared && !frozen && surface?.isShown == true } ?: return null
+            return try {
+                VideoProgress(mp.currentPosition.coerceAtLeast(0), mp.duration.coerceAtLeast(0), mp.isPlaying)
+            } catch (_: IllegalStateException) {
+                null // Decoder stopped while transitioning to the next item.
+            }
+        }
+
         override fun start() {
             val mp = MediaPlayer()
             player = mp

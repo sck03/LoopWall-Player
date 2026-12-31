@@ -23,6 +23,8 @@ export function useProgramSession({visible, adb, run, log, confirm}: SessionOpti
   const [receivedAt, setReceivedAt] = useState(0);
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
+  const [operationBusy, setOperationBusy] = useState(false);
+  const [mutation, setMutation] = useState(0);
   const busy = useRef(false);
   const initialized = useRef(false);
   const saved = profiles.includes(address.trim());
@@ -64,6 +66,7 @@ export function useProgramSession({visible, adb, run, log, confirm}: SessionOpti
       return;
     }
     busy.current = true;
+    setOperationBusy(true);
     setError("");
     try {
       const reply = await run(label, async () => {
@@ -75,6 +78,7 @@ export function useProgramSession({visible, adb, run, log, confirm}: SessionOpti
         }
       });
       if (!reply) return;
+      if (!["profiles","probe","list","files","download","preview"].includes(action.op)) setMutation(value => value + 1);
       if (reply.addresses) setProfiles(reply.addresses);
       if (reply.library) {
         setReceivedAt(Date.now());
@@ -87,6 +91,7 @@ export function useProgramSession({visible, adb, run, log, confirm}: SessionOpti
       return reply;
     } finally {
       busy.current = false;
+      setOperationBusy(false);
     }
   }
 
@@ -99,7 +104,7 @@ export function useProgramSession({visible, adb, run, log, confirm}: SessionOpti
     }
   }
 
-  return { address, setAddress, profiles, saved, library, receivedAt, pin, perform,
+  return { address, setAddress, profiles, saved, library, receivedAt, pin, perform, operationBusy, mutation,
     disconnect, error, clearError: () => setError("") };
 }
 

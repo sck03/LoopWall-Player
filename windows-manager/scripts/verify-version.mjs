@@ -9,7 +9,7 @@ const cargo = read('../src-tauri/Cargo.toml');
 const cargoLock = read('../src-tauri/Cargo.lock');
 const packageSection = cargo.split(/^\[package\]\s*$/m)[1]?.split(/^\[/m)[0];
 const lockedPackage = cargoLock.split(/^\[\[package\]\]\s*$/m)
-  .find((section) => /^name = "garlic-manager"$/m.test(section));
+  .find((section) => /^name = "loopwall-manager"$/m.test(section));
 const tomlVersion = (section) => section?.match(/^version = "([^"]+)"$/m)?.[1];
 
 for (const [source, version] of [
@@ -17,7 +17,7 @@ for (const [source, version] of [
   ['package-lock.json packages[""]', lock.packages?.['']?.version],
   ['tauri.conf.json', tauri.version],
   ['Cargo.toml', tomlVersion(packageSection)],
-  ['Cargo.lock garlic-manager', tomlVersion(lockedPackage)],
+  ['Cargo.lock loopwall-manager', tomlVersion(lockedPackage)],
 ]) {
   assert.equal(version, manifest.version, `${source} must match package.json`);
 }

@@ -6,6 +6,7 @@ import kotlin.concurrent.thread
 object LibraryIntegration {
     @JvmStatic fun main(args: Array<String>) {
         val fixture = ManagementServerTest()
+        fixture.preview = PlaybackPreview(::previewTestFrame)
         fixture.temp.create()
         try {
             fixture.start()

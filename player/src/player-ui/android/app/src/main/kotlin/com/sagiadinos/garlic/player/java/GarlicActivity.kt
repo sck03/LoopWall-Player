@@ -26,7 +26,6 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
 import android.media.AudioManager
@@ -40,8 +39,6 @@ import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
-import android.view.PixelCopy
-import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -76,6 +73,7 @@ class GarlicActivity : Activity(), Media.Reports {
     private var debugDialog: AlertDialog? = null
     private var menuDialog: AlertDialog? = null
     private lateinit var stage: Stage
+    private lateinit var compositor: PlaybackCompositor
     private lateinit var loading: LinearLayout
     private lateinit var loadingText: TextView
     private lateinit var loadingBar: ProgressBar
@@ -108,6 +106,7 @@ class GarlicActivity : Activity(), Media.Reports {
             visibility = View.GONE
         }
         root.addView(black, FrameLayout.LayoutParams(match, match))
+        compositor = PlaybackCompositor(root, ui)
         setContentView(root)
 
         launcher = when {
@@ -249,7 +248,7 @@ class GarlicActivity : Activity(), Media.Reports {
                 if (player.changeSettings(next.toString()) != null) throw IOException("播放器拒绝了节目入口")
                 settingsDialog?.dismiss()
             }
-        })
+        }, PlayerPreviewSource(ui, stage, loading, black, compositor) { stopped || isFinishing })
         if (settings(player).optString("indexUri").isEmpty()) {
             settingsDialog = Dialogs.settings(this, player, true, ::finish, ::openManagement)
         }
@@ -487,56 +486,17 @@ class GarlicActivity : Activity(), Media.Reports {
     }
 
     private fun screenshot(path: String) {
-        val root = stage.rootView
-        val width = maxOf(1, root.width)
-        val height = maxOf(1, root.height)
-        val overlay = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        root.draw(Canvas(overlay))
-        val screen = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(screen).apply { drawColor(Color.BLACK) }
-        val videos = mutableListOf<SurfaceView>()
-        collectVideos(stage, videos)
-        copyVideos(videos, 0, canvas) {
+        compositor.render(Int.MAX_VALUE, { !stopped }) { screen, _ ->
             try {
-                if (!stopped) {
-                    canvas.drawBitmap(overlay, 0f, 0f, null)
+                if (!stopped && screen != null) {
                     FileOutputStream(path).use { screen.compress(Bitmap.CompressFormat.JPEG, 60, it) }
                 }
             } catch (error: IOException) {
                 Log.w(TAG, "screenshot: ${error.message}")
             } finally {
-                overlay.recycle()
-                screen.recycle()
+                screen?.recycle()
                 core?.screenshotTaken(path)
             }
-        }
-    }
-
-    private fun collectVideos(view: View, videos: MutableList<SurfaceView>) {
-        if (view is SurfaceView && view.isShown && view.width > 0 && view.height > 0) videos.add(view)
-        else if (view is ViewGroup) for (i in 0 until view.childCount) collectVideos(view.getChildAt(i), videos)
-    }
-
-    private fun copyVideos(videos: List<SurfaceView>, index: Int, canvas: Canvas, done: () -> Unit) {
-        if (stopped || index >= videos.size) return done()
-        val video = videos[index]
-        if (video.width <= 0 || video.height <= 0) return copyVideos(videos, index + 1, canvas, done)
-        val frame = Bitmap.createBitmap(video.width, video.height, Bitmap.Config.ARGB_8888)
-        fun next() {
-            frame.recycle()
-            copyVideos(videos, index + 1, canvas, done)
-        }
-        try {
-            PixelCopy.request(video, frame, { result ->
-                if (!stopped && result == PixelCopy.SUCCESS) {
-                    val at = IntArray(2)
-                    video.getLocationInWindow(at)
-                    canvas.drawBitmap(frame, at[0].toFloat(), at[1].toFloat(), null)
-                }
-                next()
-            }, ui)
-        } catch (_: IllegalArgumentException) {
-            next() // The surface may disappear as playback ends.
         }
     }
 

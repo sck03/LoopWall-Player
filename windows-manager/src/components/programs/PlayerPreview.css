@@ -1,0 +1,21 @@
+.pl-preview-stage { display: grid; place-items: center; margin-top: 16px; min-height: 180px; height: clamp(200px, 35vw, 390px); background: #132a30; border: 1px solid #c6d5da; border-radius: 8px; overflow: hidden; }
+.pl-preview-stage > img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.pl-preview-stale { border: 2px solid #b9762c; }
+.pl-preview-empty { display: grid; justify-items: center; align-content: center; gap: 10px; padding: 28px 16px; color: #617780; text-align: center; line-height: 1.65; font-size: 15px; }
+.pl-preview-stage .pl-preview-empty { color: #d0dfe1; }
+.pl-preview-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; color: #506974; font-size: 14px; line-height: 1.65; }
+.pl-preview-meta strong { color: #285c55; }
+.pl-preview-details { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 8px; font-size: 14px; line-height: 1.65; color: #536d79; }
+.pl-preview-warning { color: #875315; }
+.pl-preview-error { margin-top: 12px; padding: 10px 12px; background: #fff3e6; color: #83511d; font-size: 15px; border-radius: 6px; overflow-wrap: anywhere; line-height: 1.65; }
+.pl-preview .btn:focus-visible, .pl-preview-dialog .btn:focus-visible { outline: 3px solid #168777; outline-offset: 3px; }
+.pl-preview-dialog { width: min(1200px, calc(100vw - 36px)); max-width: none; max-height: calc(100vh - 36px); padding: 18px; border: 1px solid #b8cecb; border-radius: 10px; color: #253f49; background: #f8fbfa; }
+.pl-preview-dialog::backdrop { background: #0b2027b8; }
+.pl-preview-dialog-content { display: grid; gap: 12px; min-width: 0; }
+.pl-preview-full { display: grid; place-items: center; background: #132a30; min-height: 0; height: min(70vh, 800px); border-radius: 6px; overflow: hidden; }
+.pl-preview-full img { width: 100%; height: 100%; object-fit: contain; min-height: 0; }
+.pl-preview-dialog p { margin: 0; color: #506974; line-height: 1.6; font-size: 15px; }
+.pl-preview-spin { animation: pl-preview-spin 1s linear infinite; }
+@keyframes pl-preview-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pl-preview-spin { animation: none; } }
+@media (max-width: 800px) { .pl-preview .pl-actions { width: 100%; } .pl-preview .pl-actions .btn { flex: 1 1 auto; justify-content: center; } .pl-preview-stage { height: 250px; } }

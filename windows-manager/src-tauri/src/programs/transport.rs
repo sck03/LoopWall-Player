@@ -111,8 +111,27 @@ pub fn endpoint(address: &str) -> Result<SocketAddr, String> {
     Ok(target)
 }
 
-fn open(address: SocketAddr, fingerprint: Option<&str>) -> Result<Channel, String> {
-    device::check_cancel()?;
+#[derive(Clone, Copy)]
+enum Operation {
+    Task,
+    Preview,
+}
+
+impl Operation {
+    fn check(self) -> Result<(), String> {
+        match self {
+            Self::Task => device::check_cancel(),
+            Self::Preview => Ok(()),
+        }
+    }
+}
+
+fn open(
+    address: SocketAddr,
+    fingerprint: Option<&str>,
+    operation: Operation,
+) -> Result<Channel, String> {
+    operation.check()?;
     if fingerprint.is_some_and(|value| !valid_hex(value)) {
         return Err("设备指纹无效，请重新核对".into());
     }
@@ -125,10 +144,15 @@ fn open(address: SocketAddr, fingerprint: Option<&str>) -> Result<Channel, Strin
     let server_name = ServerName::IpAddress(address.ip().into());
     let mut connection =
         ClientConnection::new(Arc::new(config), server_name).map_err(|e| e.to_string())?;
-    let mut socket = TcpStream::connect_timeout(&address, Duration::from_secs(6)).map_err(|e| {
-        format!("无法连接 {address}，请确认播放器正在运行、管理端口已开启并且网络可达。{e}")
-    })?;
-    let timeout = Some(Duration::from_secs(12));
+    let (connect, handshake, read) = match operation {
+        Operation::Task => (6, 12, 60),
+        Operation::Preview => (3, 5, 6),
+    };
+    let mut socket =
+        TcpStream::connect_timeout(&address, Duration::from_secs(connect)).map_err(|e| {
+            format!("无法连接 {address}，请确认播放器正在运行、管理端口已开启并且网络可达。{e}")
+        })?;
+    let timeout = Some(Duration::from_secs(handshake));
     socket.set_read_timeout(timeout).map_err(io_error)?;
     socket.set_write_timeout(timeout).map_err(io_error)?;
     socket.set_nodelay(true).map_err(io_error)?;
@@ -136,7 +160,7 @@ fn open(address: SocketAddr, fingerprint: Option<&str>) -> Result<Channel, Strin
         .complete_io(&mut socket)
         .map_err(|e| format!("无法建立 TLS 管理连接。{e}"))?;
     socket
-        .set_read_timeout(Some(Duration::from_secs(60)))
+        .set_read_timeout(Some(Duration::from_secs(read)))
         .map_err(io_error)?;
     Ok(StreamOwned::new(connection, socket))
 }
@@ -179,7 +203,7 @@ pub fn receive(stream: &mut impl Read) -> Result<Value, String> {
 }
 
 pub fn probe(address: SocketAddr) -> Result<String, String> {
-    let mut channel = open(address, None)?;
+    let mut channel = open(address, None, Operation::Task)?;
     send(&mut channel, &json!({"op":"probe","version":1}))?;
     let info = receive(&mut channel)?;
     if info["service"] != "LoopWall" || info["version"] != 1 {
@@ -197,7 +221,7 @@ pub fn pair(address: SocketAddr, fingerprint: String, code: &str) -> Result<Acce
     if code.len() != 8 || !code.bytes().all(|b| b.is_ascii_digit()) {
         return Err("请输入 8 位配对码".into());
     }
-    let mut channel = open(address, Some(&fingerprint))?;
+    let mut channel = open(address, Some(&fingerprint), Operation::Task)?;
     send(&mut channel, &json!({"op":"pair","version":1,"code":code}))?;
     let reply = receive(&mut channel)?;
     let token = reply["token"]
@@ -207,23 +231,52 @@ pub fn pair(address: SocketAddr, fingerprint: String, code: &str) -> Result<Acce
     Ok(Access::new(fingerprint, token.to_owned(), false))
 }
 
-pub fn begin(
+fn authenticated(
     address: SocketAddr,
     access: &Access,
     request: Value,
+    operation: Operation,
 ) -> Result<(Channel, Value), String> {
-    let mut channel = open(address, Some(&access.fingerprint))?;
+    let mut channel = open(address, Some(&access.fingerprint), operation)?;
     send(
         &mut channel,
         &json!({"op":"auth","version":1,"password":access.password,"token":access.token.as_str()}),
     )?;
     receive(&mut channel)?;
-    device::check_cancel()?;
+    operation.check()?;
     send(&mut channel, &request)?;
     let reply = receive(&mut channel)?;
     Ok((channel, reply))
 }
 
+pub fn begin(
+    address: SocketAddr,
+    access: &Access,
+    request: Value,
+) -> Result<(Channel, Value), String> {
+    authenticated(address, access, request, Operation::Task)
+}
+
+pub fn preview(address: SocketAddr, access: &Access) -> Result<(Channel, Value), String> {
+    authenticated(address, access, json!({"op":"preview"}), Operation::Preview)
+}
+
 pub fn request(address: SocketAddr, access: &Access, message: Value) -> Result<Value, String> {
     Ok(begin(address, access, message)?.1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preview_keeps_the_active_device_tasks_cancellation() {
+        device::with_task(|| {
+            device::cancel_current()?;
+            Operation::Preview.check()?;
+            assert!(Operation::Task.check().is_err());
+            Ok(())
+        })
+        .unwrap();
+    }
 }

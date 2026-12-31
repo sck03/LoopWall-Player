@@ -10,8 +10,8 @@ if ($LegacyManagerRoot) {
     $legacyRoot = [IO.Path]::GetFullPath($LegacyManagerRoot).TrimEnd('\', '/')
     $manifest = Join-Path $legacyRoot 'package.json'
     if (-not (Test-Path -LiteralPath $manifest -PathType Leaf) -or
-        (Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json).name -ne 'garlic-windows-manager') {
-        throw 'LegacyManagerRoot must identify a Garlic Windows manager source directory.'
+        (Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json).name -notin @('garlic-windows-manager', 'loopwall-windows-manager')) {
+        throw 'LegacyManagerRoot must identify a LoopWall Windows manager source directory (including the former Garlic name).'
     }
     if ($legacyRoot -eq [IO.Path]::GetPathRoot($legacyRoot)) { throw 'A drive root is not allowed.' }
     if ($legacyRoot -notin $managerRoots) { $managerRoots += $legacyRoot }

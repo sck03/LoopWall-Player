@@ -21,8 +21,8 @@ v0.1.1 起，应用默认在可执行文件同目录创建 `data`，不再将应
 在启动前设置 `GARLIC_MANAGER_DATA_DIR` 可覆盖默认位置；值必须是绝对、可写的目录。例如在 PowerShell 中：
 
 ```powershell
-$env:GARLIC_MANAGER_DATA_DIR = 'E:\GarlicManagerData'
-.\Garlic-Manager.exe
+$env:GARLIC_MANAGER_DATA_DIR = 'E:\LoopWallManagerData'
+.\LoopWall-Manager.exe
 ```
 
 同一目录中的设置、网页包和浏览器数据作为一个整体保留。设备设置页显示本次实际使用的数据目录，避免仅凭环境变量推测位置。数据根目录或任一必需子目录不可写时，程序会显示 Windows 原生中文错误提示并停止，不会回退到 AppData；可将完整程序移到可写目录，或指定其他可写位置。日常运行通常无需设置覆盖变量。
@@ -37,6 +37,10 @@ $env:GARLIC_MANAGER_DATA_DIR = 'E:\GarlicManagerData'
 
 ## 从旧版迁移
 
+0.3.0 起名称和分发目录改为 LoopWall Manager，执行文件为 `LoopWall-Manager.exe`。旧版 `Garlic-Manager-Windows-x64` 或 `Garlic-Manager-Windows-x64-Lite` 的 `data` 不会因改名自动迁入新目录。请在同一 Windows 用户下关闭两版管理器，备份旧目录，将完整 `data` 复制到新目录，再用「已保存授权」连接并核对原节目。不要只复制 `device.json`，否则无法带上节目库授权、网页资源和许可状态；工程和素材仍需另行保留。确认新版本可用后再清理旧程序。也可继续指定原来的 `GARLIC_MANAGER_DATA_DIR`，同一时间仅运行一个使用该目录的管理器。
+
+为兼容已有数据，应用标识 `local.garlic.manager`、`GARLIC_MANAGER_DATA_DIR`、原浏览器许可确认键和 `.garlic.json` 工程扩展名保留。它们不决定窗口和文件的显示名称。
+
 当新数据目录尚无设备设置时，仅从旧版 `%LOCALAPPDATA%/local.garlic.manager/device.json` 复制能够通过解析的设置；不覆盖新目录已有设置，不删除旧设置。
 
 旧版 `packages` 与浏览器配置不自动搬移或删除。旧工程可能仍以绝对路径引用旧解压目录，重新导入原 ZIP 或更新素材来源、验证预览与投放后，再自行决定是否清理旧资源。新的浏览器数据目录不会沿用旧许可确认，首次运行需重新阅读并确认。临时发布 SMIL 在正常完成、失败或取消后清理；异常退出可能在 `data/temp` 留下小文件。
@@ -47,7 +51,7 @@ $env:GARLIC_MANAGER_DATA_DIR = 'E:\GarlicManagerData'
 
 提交时，原始便携目录及其原始 `data` 保留在 `.previous-*`，新便携目录包含校验后的数据副本，因此同路径更新后仍可访问原数据。使用 `-KeepPrevious` 保留回退副本。清理脚本只删除不含 `data` 的旧包。正式打包仅继承当前便携目录下的 `data`，不会读取 `validation` 中的测试数据。
 
-完整版目录为 `Garlic-Manager-Windows-x64`，精简版目录为 `Garlic-Manager-Windows-x64-Lite`，两者的默认 `data` 各自独立；打包只继承同模式目的目录中的数据，不自动从另一模式目录迁移。精简版只省略随包 `webview2` 引擎，需要电脑已有 Microsoft WebView2 Runtime；它仍将浏览器配置、缓存和许可确认保存在自己的 `data/webview`。若要在两版之间沿用数据，请先关闭程序，备份后复制完整 `data`，或为两版设置同一个明确的数据目录；不要同时用同一数据目录运行。
+完整版目录为 `LoopWall-Manager-Windows-x64`，精简版目录为 `LoopWall-Manager-Windows-x64-Lite`，两者的默认 `data` 各自独立；打包只继承同模式目的目录中的数据，不自动从另一模式目录迁移。精简版只省略随包 `webview2` 引擎，需要电脑已有 Microsoft WebView2 Runtime；它仍将浏览器配置、缓存和许可确认保存在自己的 `data/webview`。若要在两版之间沿用数据，请先关闭程序，备份后复制完整 `data`，或为两版设置同一个明确的数据目录；不要同时用同一数据目录运行。
 
 精简版启动时会清除继承的 Fixed Runtime 路径，自动寻找本机 Evergreen Runtime；没有可用引擎时显示原生中文提示，用户可安装微软 WebView2 Runtime 或改用完整版。完整版优先使用自身 `webview2`，不对引擎内部文件做体积裁剪。
 

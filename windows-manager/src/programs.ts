@@ -1,4 +1,5 @@
 import type { DeviceConfig, Project } from "./types";
+import type { PlayerPreview } from "./playerPreview";
 
 export type Program = {
   id: string;
@@ -23,12 +24,13 @@ export type Library = {
   freeBytes: number;
   primary: boolean;
   passwordEnabled: boolean;
+  previewSupported?: boolean;
 };
 
 export type ProgramFile = { path: string; size: number; sha256: string };
 
 export type LibraryAction =
-  | { op: "profiles" | "probe" | "list" | "invite" | "cancelReturn" }
+  | { op: "profiles" | "probe" | "list" | "invite" | "cancelReturn" | "preview" }
   | { op: "login"; password: string; fingerprint: string; remember: boolean }
   | { op: "pair"; fingerprint: string; code: string }
   | { op: "setPassword"; password: string }
@@ -49,6 +51,7 @@ export type LibraryReply = {
   files?: ProgramFile[];
   uploaded?: string;
   code?: string;
+  preview?: PlayerPreview;
 };
 
 export function defaultAddress(adb: string) {
