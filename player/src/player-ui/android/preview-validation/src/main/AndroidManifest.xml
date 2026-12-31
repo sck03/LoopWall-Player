@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="LoopWall Preview Validation"
+        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:allowBackup="false" android:usesCleartextTraffic="false">
+        <activity android:name="com.sagiadinos.garlic.player.java.PreviewFixtureActivity"
+            android:exported="false" />
+    </application>
+    <instrumentation android:name="com.sagiadinos.garlic.player.java.PreviewInstrumentation"
+        android:targetPackage="com.loopwall.previewvalidation"
+        android:label="Real SurfaceView preview checks" />
+</manifest>
+

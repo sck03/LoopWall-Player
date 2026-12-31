@@ -1,0 +1,48 @@
+plugins {
+    id 'com.android.application' version '8.12.3'
+    id 'org.jetbrains.kotlin.android' version '2.1.20'
+}
+
+// This independent APK cannot update Player and is never a production dependency.
+android {
+    namespace 'com.sagiadinos.garlic.player'
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+    defaultConfig {
+        applicationId 'com.loopwall.previewvalidation'
+        minSdk 25
+        targetSdk 29
+        versionCode 1
+        versionName '1.0-test-only'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+    sourceSets {
+        main {
+            java.srcDir layout.buildDirectory.dir('generated/production')
+            assets.srcDir layout.buildDirectory.dir('generated/assets')
+        }
+    }
+}
+
+// Compile the real capture, surface playback and layout classes without JNI/SMIL startup.
+// NativeCore is needed only to resolve Wipe's unused lazy JNI map; no wipe is started here.
+def production = tasks.register('copyProductionSources', Sync) {
+    from('../app/src/main/kotlin') {
+        include '**/NativeCore.kt', '**/Media.kt', '**/Stage.kt', '**/FitFrame.kt', '**/Wipe.kt'
+        include '**/PlaybackCompositor.kt', '**/PlaybackPreview.kt', '**/PlayerPreviewSource.kt', '**/ProgramFiles.kt'
+    }
+    into layout.buildDirectory.dir('generated/production')
+}
+def media = tasks.register('copyTestMedia', Sync) {
+    from('../../../../../windows-manager/examples/assets') { include 'test-h264.mp4' }
+    into layout.buildDirectory.dir('generated/assets')
+}
+tasks.named('preBuild') { dependsOn production, media }
+tasks.configureEach {
+    if (name.startsWith('compile') && name.endsWith('Kotlin')) dependsOn production
+}
+
