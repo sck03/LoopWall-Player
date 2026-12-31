@@ -1,5 +1,4 @@
-# garlic-player: the core and the frontends in one project (e.g. for CLion). The old Qt 5 code in legacy/ is not
-# part of it.
+# Build the C++ core and optional SDL frontend. Android has its own Gradle/NDK entry point.
 cmake_minimum_required(VERSION 3.31)
 
 # macOS: the oldest version std::format of the core runs on (to_chars); the same for the core, SDL and the player

@@ -11,7 +11,6 @@ libios
 *.pro.user*
 ./*.sh
 ./*.bat
-!legacy/build_scripts/
 .idea
 /.qtcreator/CMakeLists.txt.user
 /garlic-player.cdx.json

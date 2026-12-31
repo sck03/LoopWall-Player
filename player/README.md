@@ -1,6 +1,8 @@
 # LoopWall Player（基于 Garlic Player 2.x）
 
-本目录由 LoopWall 项目独立维护，来源为 [garlic-signage/garlic-player](https://github.com/garlic-signage/garlic-player) 的 `755856e2a203fecab9d7a3f4f25f019facd63c98`。**修改日期：2026-12-30**，增加 Android 与 SDL 桌面界面的默认中文、LoopWall 品牌、源码说明，以及独立构建和上游同步入口。保留原作者 Nikolaos Sagiadinos / SmilControl 的版权与 [AGPLv3](LICENSE) 声明。
+2026-12-31 更新。LoopWall 独立维护本目录，原始导入来自 [Garlic Player](https://github.com/garlic-signage/garlic-player/tree/755856e2a203fecab9d7a3f4f25f019facd63c98)。保留原作者 Nikolaos Sagiadinos / SmilControl 的版权与 [AGPLv3](LICENSE) 声明。自动更新只审查 [C++ 核心](src/core) 的源码变更。
+
+Android 版使用 Kotlin、JNI、系统 MediaPlayer 和 WebView，编译平台 API 36，最低 API 25，目标 API 29。正式交付覆盖 armeabi-v7a 和 arm64-v8a。播放器内置可选 [TLS 节目库](../docs/PROGRAM-LIBRARY.md)，Launcher 与 Windows 管理器分别构建。旧 Qt 版本仅在历史中保留。
 
 本项目源码：[sck03/LoopWall-Player](https://github.com/sck03/LoopWall-Player)。详见 [LoopWall 修改说明](LOOPWALL.md)、[构建与发布](../docs/BUILD-RELEASE.md)及[上游同步](../docs/UPSTREAM-SYNC.md)。下方保留上游说明，其中测试结果与官方二进制链接属于上游，不代表本修改版已完成相同验收。
 
@@ -10,8 +12,7 @@
 ![coverage](https://raw.githubusercontent.com/garlic-signage/garlic-player/badges/coverage.svg)
 [![mutation score](https://raw.githubusercontent.com/garlic-signage/garlic-player/badges/mutation.svg)](https://github.com/garlic-signage/garlic-player/actions/workflows/mutation.yml)
 
-> This README describes version 2.0 (beta). For version 1.x, the Qt 5 player with garlic-lib and the old launcher,
-> see [README-v1.md](README-v1.md).
+> Upstream version 2.0 (beta). The [historical Qt 1.x sources](https://github.com/garlic-signage/garlic-player/tree/755856e2a203fecab9d7a3f4f25f019facd63c98/legacy) are archived upstream.
 
 The garlic-player is a SMIL 3.0 compatible media player that was developed specifically for the requirements of the digital signage industry. 
 
@@ -35,8 +36,8 @@ reports, tasks, REST API, configuration and logs. It runs in a thread of its own
 interface, the `PlayerRuntimeApi`. The frontends only show: regions, images, videos, web pages.
 
 Why:
- - **One core for every platform.** The old garlic-lib was bound to Qt. The new core also fits frontends in Java
-   (Android), JavaScript/WASM (browsers, Tizen, webOS) and on an ESP32.
+ - **One core for every platform.** The C++ core supports Kotlin on Android, JavaScript/WASM in the browser
+   and other platform-specific frontends.
  - **Robust and testable.** The timing engine follows the SMIL standard and is tested with scenario tests; the
    core has unit tests for every module, run in Debian Trixie with every push (see the badges above).
  - **Compatible.** Same settings file, cache, logs, reports, REST API and SMIL features as before, so existing
@@ -47,13 +48,12 @@ The frontends are in [src/player-ui](src/player-ui) and are operated the same wa
  - **sdl** ([src/player-ui/sdl](src/player-ui/sdl/README.md)), the desktop player with SDL3 for Linux, Windows and
    macOS. Video and audio with libmpv, web pages with CEF (Chromium) off-screen, so images, videos and web pages
    stack by z-index.
- - **android** ([src/player-ui/android](src/player-ui/android/README.md)), Java with the core through JNI, video with
+ - **android** ([src/player-ui/android](src/player-ui/android/README.md)), Kotlin with the core through JNI, video with
    Media3 (ExoPlayer) and web pages in the WebView of the system; Android 7.1.1 and newer.
  - **js** ([src/player-ui/js](src/player-ui/js/README.md)), the core as WebAssembly with a player in JavaScript for
    browsers, Tizen and webOS.
 
-The beta runs on Linux, Windows, macOS and Android; iOS follows later. The code of version 1.x
-(Qt 5, garlic-lib and the old frontends) is kept in [legacy](legacy) for reference; it is not built anymore.
+The beta runs on Linux, Windows, macOS and Android. iOS support is planned upstream.
 
 ## Transitions without black flashes
 
@@ -153,8 +153,6 @@ CMake configures again by itself when the file changes.
 
 Raspberry Pi 4 with **1 GB**: 1080p videos and web pages. For **4K** (H.265, at most 30 fps) together with web pages
 use a Pi 4 with **2 GB or more**. Details in the [README of the sdl player](src/player-ui/sdl/README.md).
-
-The operating systems and devices of version 1.x are listed in [README-v1.md](README-v1.md).
 
 ## Command Line Options
 

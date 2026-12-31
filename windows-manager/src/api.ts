@@ -1,6 +1,12 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import type { LibraryAction, LibraryReply } from "./programs";
 export const desktop = isTauri();
+
+export function requestLibrary(address: string, action: LibraryAction) {
+  return call<LibraryReply>("manage_programs", { address, action });
+}
+
 export async function call<T = void>(
   command: string,
   args?: Record<string, unknown>,

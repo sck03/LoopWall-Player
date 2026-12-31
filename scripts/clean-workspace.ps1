@@ -81,8 +81,9 @@ function Remove-CleanupTree([string]$Directory) {
 $plan = [Collections.Generic.List[string]]::new()
 # These are rebuildable Android outputs, never device/shared-storage directories.
 # Keep the current dist products and test source/fixtures.
-foreach ($relative in @('launcher/build', 'launcher/.gradle',
-        'player/src/player-ui/android/.gradle', 'player/src/player-ui/android/build',
+foreach ($relative in @('launcher/build', 'launcher/.gradle', 'launcher/.kotlin',
+        'player/src/player-ui/android/.gradle', 'player/src/player-ui/android/.kotlin',
+        'player/src/player-ui/android/build',
         'player/src/player-ui/android/app/build')) {
     $candidate = Assert-Child $repositoryRoot (Join-Path $repositoryRoot $relative)
     Assert-NoReparseAncestors $candidate

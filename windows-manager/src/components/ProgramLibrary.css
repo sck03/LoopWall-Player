@@ -9,7 +9,9 @@
 .pl h2 svg, .pl-status svg { color: var(--teal); flex: none; }
 .pl h3 { margin-top: 20px; font-size: 15px; }
 .pl p, .pl small { display: block; line-height: 1.65; color: #536d79; font-size: 14px; overflow-wrap: anywhere; }
-.pl p { margin: 8px 0 15px; }
+.pl p { margin: 8px 0 15px; font-size: 15px; }
+.pl .pl-settings code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pl-head > div, .pl-status > div, .pl-saved button { min-width: 0; overflow-wrap: anywhere; }
 .pl .pl-note, .pl-settings, .pl-error { border-radius: 7px; padding: 12px 16px; margin: 15px 0 0; }
 .pl .pl-note, .pl-settings { background: #f3f6f8; }
 .pl .pl-error { color: #903635; background: #fff0ed; margin: 0 0 12px; overflow-wrap: anywhere; line-height: 1.6; }
@@ -33,6 +35,7 @@
 .pl-row { border-top: 1px solid var(--line); padding: 15px 2px; }
 .pl-row > div:first-child { flex: 1 1 250px; min-width: 0; }
 .pl-row small { margin-top: 6px; font-size: 13px; }
+.pl-row strong { overflow-wrap: anywhere; }
 .pl-row .pl-actions { gap: 6px; }
 .pl-list > small { padding-top: 14px; border-top: 1px solid var(--line); }
 .pl-active { background: #f6fbfa; }
@@ -41,4 +44,10 @@
   .pl .pl-box { padding: 16px; }
   .pl-connect { grid-template-columns: 1fr; }
   .pl-row .btn.small { padding-inline: 8px; }
+}
+@media (max-width: 800px) {
+  .pl .pl-box { padding: 14px; }
+  .pl-filters > *, .pl-filters input { flex: 1 1 100%; min-width: 0; }
+  .pl-connect .pl-tabs button { flex: 1 1 45%; }
+  .pl-row .pl-actions { row-gap: 10px; }
 }

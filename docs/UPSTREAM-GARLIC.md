@@ -57,7 +57,7 @@ AGPL 是版权许可，不能把代码许可当作对 Garlic 名称、Logo 或�
 
 ## Qt 与第三方组件分别核查
 
-**当前 2.0 新架构不以 Qt 为基础，Qt5 在 `legacy/` 中。** 不能因为旧版曾使用 Qt，就宣称当前 2.0 fork 必须购买 Qt 商业许可。若选择旧版代码、重新启用 Qt 模块或另行捆绑 Qt，则要按实际 Qt 版本、模块和构建方式检查其 LGPL/GPL/商业许可；Qt 官方说明有些模块只以 GPL 提供，其 LGPL 路径还包含库源码、替换/重新链接与安装信息等义务。参考 [Qt 5.15 Licensing](https://doc.qt.io/qt-5/licensing.html) 与 [Qt 官方 LGPL/GPL 义务说明](https://www.qt.io/development/open-source-lgpl-obligations)。
+**当前 2.0 新架构不以 Qt 为基础，旧 Qt5 代码仅供上游历史查阅。** 不能因为旧版曾使用 Qt，就宣称当前 2.0 fork 必须购买 Qt 商业许可。若选择旧版代码、重新启用 Qt 模块或另行捆绑 Qt，则要按实际 Qt 版本、模块和构建方式检查其 LGPL/GPL/商业许可；Qt 官方说明有些模块只以 GPL 提供，其 LGPL 路径还包含库源码、替换/重新链接与安装信息等义务。参考 [Qt 5.15 Licensing](https://doc.qt.io/qt-5/licensing.html) 与 [Qt 官方 LGPL/GPL 义务说明](https://www.qt.io/development/open-source-lgpl-obligations)。
 
 上游 AGPL 不能替代第三方组件自己的许可。本次已确认需要关注：
 

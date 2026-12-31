@@ -11,9 +11,10 @@ const fixture = path.join(root, "validation/program-library-fixture");
 await fs.mkdir(fixture, {recursive:true});
 const mockApi = path.join(fixture, "api.ts").replaceAll("\\", "/");
 await fs.writeFile(mockApi, `
-export const desktop = true;
-export const call = (command, args) => window.fixture.invoke(command, args);
-export const savePath = async name => "E:/fixture/" + name;
+export const isTauri = () => true;
+export const invoke = (command, args) => window.fixture.invoke(command, args);
+export const save = async ({defaultPath}) => "E:/fixture/" + defaultPath;
+export const open = async () => { throw Error("Unexpected file chooser"); };
 `);
 await fs.writeFile(path.join(fixture, "index.html"), `
 <!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8">
@@ -99,9 +100,9 @@ createRoot(document.getElementById("root")).render(<Harness/>);
 `);
 await build({
   configFile:false, root:fixture, logLevel:"error",
-  plugins:[{name:"fixture-api",enforce:"pre",resolveId(source,importer){
-    if (source==="../api" && importer?.replaceAll("\\","/").endsWith("/components/ProgramLibrary.tsx")) return mockApi;
-  }},react()],
+  // Keep the real type-safe IPC adapter in this test. Only the native host is simulated.
+  resolve:{alias:{"@tauri-apps/api/core":mockApi,"@tauri-apps/plugin-dialog":mockApi}},
+  plugins:[react()],
 });
 const server = await preview({configFile:false, root:fixture, logLevel:"error",preview:{host:"127.0.0.1",port:0}});
 let browser;
@@ -133,6 +134,9 @@ try {
     await page.waitForFunction(n=>document.querySelectorAll(".pl-row").length===n,count+1);
   };
   await click("通过 ADB 开通");
+  await page.setViewportSize({width:600,height:720});
+  assert.ok(await page.locator(".pl").evaluate(node=>node.scrollWidth<=node.clientWidth+1));
+  await page.setViewportSize({width:1280,height:840});
   await click("开通长期管理");
   assert.equal(await dialog.locator("select").inputValue(),"no");
   await submit();
@@ -188,7 +192,13 @@ try {
   await button("取消定时").waitFor({state:"detached"});
   await click("断开");
   await click("已保存授权");
-  await click("连接节目库");
+  await page.getByLabel("广告机 IP 与管理端口").press("Enter");
+  await connected();
+  await click("断开");
+  await click("通过 ADB 开通");
+  await click("开通长期管理");
+  assert.equal(await dialog.locator("select").inputValue(),"no");
+  await click("核对并连接",dialog);
   await connected();
   await click("断开");
   await click("配对码");

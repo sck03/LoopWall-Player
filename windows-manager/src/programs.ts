@@ -62,6 +62,16 @@ export function deviceClock(library: Library, receivedAt: number, now: number) {
   return { estimated: now + offset, skewed: Math.abs(offset) > 120_000 };
 }
 
+// Cap long waits to the browser timer range. After an overdue snapshot wait for a
+// manual refresh, so a device with a failed return cannot trigger a request loop.
+export function returnRefreshDelay(library: Library, receivedAt: number, now: number) {
+  if (!library.returnAt || library.returnAt <= library.deviceTime) return undefined;
+  const remaining = library.returnAt - deviceClock(library, receivedAt, now).estimated;
+  return Math.min(2_000_000_000, Math.max(0, remaining + 3500));
+}
+
+export const prettyPin = (value: string) => value.toUpperCase().match(/.{1,8}/g)?.join("  ") || "—";
+
 export function visiblePrograms(library: Library, hidden: boolean, search: string) {
   const query = search.trim().toLowerCase();
   return library.programs

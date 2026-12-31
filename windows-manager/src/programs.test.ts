@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { newProject } from "./types";
 import {
   dateInput, defaultAddress, deliveryCopy, deviceClock, programTitle, protection, temporaryBlock,
-  visiblePrograms, type Library, type Program,
+  visiblePrograms, prettyPin, returnRefreshDelay, type Library, type Program,
 } from "./programs";
 
 const item = (id: string, options: Partial<Program> = {}): Program => ({
@@ -19,6 +19,20 @@ const library: Library = {
 };
 
 describe("device program library", () => {
+  it("displays every group of the device fingerprint", () => {
+    expect(prettyPin("012345ab".repeat(8))).toEqual(Array(8).fill("012345AB").join("  "));
+    expect(prettyPin("")).toBe("—");
+  });
+
+  it("refreshes by device time without polling expired snapshots or overflowing timers", () => {
+    const received = 8_000_000;
+    expect(returnRefreshDelay(library, received, received)).toBe(103500);
+    expect(returnRefreshDelay(library, received, received + 120000)).toBe(0);
+    expect(returnRefreshDelay({...library,returnAt:0}, received, received)).toBeUndefined();
+    expect(returnRefreshDelay({...library,returnAt:library.deviceTime}, received, received)).toBeUndefined();
+    expect(returnRefreshDelay({...library,returnAt:4_000_000_000}, received, received)).toBe(2_000_000_000);
+  });
+
   it("suggests the management port only for usable LAN addresses", () => {
     expect(defaultAddress(" 192.0.2.7:5555 ")).toBe("192.0.2.7:19876");
     expect(defaultAddress("10.1.0.8")).toBe("10.1.0.8:19876");

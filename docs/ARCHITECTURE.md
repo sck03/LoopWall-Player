@@ -2,7 +2,7 @@
 
 `windows-manager/` 是独立 Rust/Tauri 应用。`player/` 由 C++ 播放核心、Android Kotlin 前端及独立桌面前端组成。`launcher/` 以 Kotlin 实现 Android HOME 和守护。三者分别构建、测试和升级，通过 SMIL、TLS、ADB 或同签名 Provider 互通。
 
-Android Launcher 已采用独立 APK，负责设备运行管理；保留官方子树与技术身份，中文显示层和构建维护位于各自模块。签名配对、通信与设备权限见 [Launcher 说明](LAUNCHER.md)。
+Launcher 是独立 Android APK，负责设备运行管理。包名、同签名通信及已有配置继续兼容，源码、界面、测试与构建由 LoopWall 维护。上游检查只处理 Player 的 C++ 核心源码。见 [Launcher 说明](LAUNCHER.md) 和 [同步边界](UPSTREAM-SYNC.md)。
 
 ## 模块职责
 
@@ -27,8 +27,12 @@ Android Launcher 已采用独立 APK，负责设备运行管理；保留官方�
 | `launcher/src/main/res/`、Activity 与 dialogs | 中文原生 HOME 与配置界面 | 共享样式、滚动表单、横竖屏；显示文字不改协议 |
 | `launcher/.../SettingsProvider.kt`、receiver、helper | 同签名配置与命令、内部通知、设备控制 | 先验证调用身份；内部广播不对普通第三方开放；不自动清理 Player 缓存 |
 | `player/.../LauncherProviderClient.kt` | Android Launcher 写操作适配 | 注入 transport/queue/observer，命令与退出有序执行，失败可观察，无不安全广播回退 |
-| `windows-manager/src-tauri/src/programs/`、`ProgramLibrary.tsx` | TLS 连接、设备授权、投放与回读 | 凭据由 Windows 当前用户 DPAPI 保护 |
-| Android `ManagementServer.kt`、`ProgramLibrary.kt` | 专用管理端口、独立节目目录、定时切回 | 播放器保存返回计划，保护当前和待恢复节目 |
+| `src/components/ProgramLibrary.tsx`、`components/programs/` | 页面装配、会话、连接、授权状态与节目列表 | 统一经 `api.ts` 发送类型化请求，筛选、保护条件、设备时钟和文件投送模型集中在 `programs.ts` |
+| `src-tauri/src/programs/mod.rs`、`package.rs` | 分派允许的操作、打包和下载校验 | UI 不能提交任意网络请求，下载与节目目录按清单校验 |
+| `programs/enrollment.rs`、`transport.rs`、`vault.rs` | 已授权 ADB 开通与指纹复核、TLS 传输、Windows DPAPI | 普通 LAN 连接不得更新固定指纹，临时密码登录保留主管理记录 |
+| Android `ManagementController.kt`、`ManagementDialog.kt` | 端口生命周期、设备身份和 UI 线程交接 | 显示文字放在资源中，关闭端口不停止本地切回计划 |
+| `ManagementServer.kt`、`ManagerAccess.kt`、`ManagementProvisioning.kt` | TLS 操作、角色校验、已授权 shell 开通 | 主管理授权与操作员密码分开。证书复核只能读取公开指纹 |
+| `ProgramLibrary.kt`、`ProgramFiles.kt` | 独立节目目录、清单、定时和文件操作 | 保护当前入口和返回目标，旧共享目录只能隐藏及恢复，不能连带清理素材 |
 | 根 `scripts/`、`config/`、`.github/` | 构建入口、依赖基线、CI/发布/同步 | 仅同步播放器 C++ 源码，三个产品分别构建 |
 
 表中管理器 `src/` 与 `src-tauri/` 相对 `windows-manager/`。`App.tsx` 保留工作区状态、工程编辑和用户操作协调，通用 UI、字段对话框、预览与排期表单已提取到 `src/components/`。组件通过 props 与回调交互，不能反向导入 `App.tsx`；纯工程、画布和许可逻辑保留在各自模块。后续新增大型面板应提取为组件与独立状态逻辑，不继续把业务或设备命令堆入视图。
@@ -46,6 +50,9 @@ Launcher 主界面和配置页使用原生系统中文字体、18sp 基本文字
 [应用维护](APP-MAINTENANCE.md) 的安装、普通桌面与管理关系各自回读结果。测试管理权限须先撤销再换普通版。新增 Tauri 命令时同时维护 `build.rs`、`lib.rs`、生成的命令权限和 `capabilities/main.json`，运行 `tests/command_permissions.rs` 防止命令注册后界面无权调用。APK 临时副本和下载保存在便携数据目录，发布包排除个人数据。
 
 ## 扩展与兼容
+
+新增节目库动作时一起更新 TypeScript 的 `LibraryAction`、Rust 的 `Action`、Android 服务分派、权限及跨端回归用例。UI 只负责交互与确认，播放器再次校验角色、目录和节目保护条件。每次投送生成独立目录，只有完整校验后才可见。Windows 按设备时间估算刷新时机，断开管理器后仍由 Player 负责切回。详见[设备节目库](PROGRAM-LIBRARY.md)。
+
 
 新增素材格式先扩展模型、校验与 SMIL 映射，再增加 UI 和目标播放器能力检查。新增设备传输可在后端引入适配接口，但没有第二种实现前不添加空抽象层。数据模型变更需明确版本与迁移；未知高级 SMIL 继续原文保留。管理器无需外部数据库，`data/`、用户工程与播放缓存都不能作为构建垃圾处理。
 

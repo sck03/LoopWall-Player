@@ -2,7 +2,9 @@
 
 修改日期 2026-12-31。基于 Nikolaos Sagiadinos / SmilControl 的 Garlic Player，由 LoopWall 独立维护。保留 AGPLv3、原作者署名与导入历史。[同步记录](../config/garlic-upstream.json) 仅适用于播放器 C++ 核心。Android 界面、业务逻辑和原生接口声明已迁移到 Kotlin，JNI 适配和系统解码路径由本项目维护。
 
-本轮覆盖 Android 优先、SDL 桌面已有界面：应用可见名称、菜单、设置、信息与统计、加载和错误提示改为默认中文；信息页保留原作者、AGPLv3 和本项目源码入口。SDL 加入中文字体选择，支持系统字体或自行提供字体；Android 使用系统字体。媒体内容和用户自己的网页不会被翻译。JS/WebAssembly 与 `legacy/` 前端不属于本轮中文化范围。
+Android 和 SDL 桌面版的菜单、设置、信息、统计及错误提示默认使用中文。信息页保留原作者、AGPLv3 和本项目源码入口。SDL 支持系统中文字体或自选字体，Android 使用系统字体。用户媒体、网页内容和 JS/WebAssembly 前端保持原样。
+
+已移除旧 Qt 1.x 前端、配套安装包、旧测试数据库和重复字体。历史实现可在 [原始基线](https://github.com/garlic-signage/garlic-player/tree/755856e2a203fecab9d7a3f4f25f019facd63c98/legacy) 查阅。保留当前 C++ 测试夹具、桌面字体和旧配置读取逻辑。
 
 Android 包名、Activity/JNI 类名、缓存和配置位置保持上游兼容。与 Launcher 的配置、命令和正常退出接口改经签名保护的 ContentProvider，要求两个应用使用同一证书；不使用未认证广播回退。后台操作先检查调用 UID/签名，再切换到应用身份执行，完成后恢复调用身份。配套工作流在一次构建内给 Launcher 与两种 ABI 的 Player 使用同一证书，并附配对报告。
 
