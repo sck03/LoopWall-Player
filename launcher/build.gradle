@@ -84,6 +84,9 @@ android {
         unitTests.includeAndroidResources = true
         unitTests.all {
             useJUnitPlatform()
+            // Robolectric fetches Android runtimes outside Gradle. Use the same
+            // Maven Central endpoint as mavenCentral() for these large jars.
+            systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
             // Robolectric's Android 16 runtime requires Java 21. Keep the
             // existing Java 17 build usable with Android 7.1 through 15.
             if (!JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_21)) {
