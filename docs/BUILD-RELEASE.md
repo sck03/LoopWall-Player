@@ -18,7 +18,7 @@ $env:RUSTUP_TOOLCHAIN = 'stable-x86_64-pc-windows-gnu'
 ./scripts/build-manager.ps1 -Package Both
 ```
 
-入口先校验 npm、Cargo、Tauri 与锁文件中的应用版本，再执行 `npm ci`、前端测试/构建、Cargo locked 测试/release 构建、DLL 依赖收集、便携目录和 ZIP 校验。测试使用独立 test profile，关闭调试信息和 LTO，减少测试链接时间及中间产物；成品继续使用 release 的 LTO、strip 与 abort 配置。两者都显式启用 `custom-protocol`，避免发布 EXE 尝试连接开发服务器；test 与 release 会分别保留各自需要的构建缓存，各阶段记录实际耗时。输出在 `windows-manager/release/`，不包含个人 `data/`。Full 的 Fixed Runtime 不裁剪内部文件；Lite 需要目标电脑已有系统 WebView2。未提供代码签名证书的 Windows EXE 没有 Authenticode 签名。
+入口先校验 npm、Cargo、Tauri 与锁文件中的应用版本，再执行 `npm ci`、前端测试/构建、Cargo 锁定依赖的库测试和 `command_permissions` 权限测试、release 构建、DLL 依赖收集、便携目录和 ZIP 校验。测试使用独立 test profile，关闭调试信息和 LTO，减少测试链接时间及中间产物；成品继续使用 release 的 LTO、strip 与 abort 配置。两者都显式启用 `custom-protocol`，避免发布 EXE 尝试连接开发服务器；test 与 release 会分别保留各自需要的构建缓存，各阶段记录实际耗时。便携目录和 ZIP 均需包含离线节目库指南及数据保留说明。输出在 `windows-manager/release/`，不包含个人 `data/`。Full 的 Fixed Runtime 不裁剪内部文件；Lite 需要目标电脑已有系统 WebView2。未提供代码签名证书的 Windows EXE 没有 Authenticode 签名。
 
 发布：确认 `package.json`、Cargo 与 Tauri 版本一致后，推送 `manager-v<版本>` 标签，例如 `manager-v0.1.4`。标签必须与管理器版本匹配；工作流构建 Both，全部校验通过后发布该标签的 GitHub Release。日常提交 main 不自动发布。历史本地 v0.1.1 包的大小/摘要见 [交付记录](WINDOWS-MANAGER-0.1.1.md)。新构建工具链或随包文档变化会产生新的摘要，不应沿用旧摘要。
 
@@ -46,7 +46,7 @@ $env:RUSTUP_TOOLCHAIN = 'stable-x86_64-pc-windows-gnu'
 
 ### 版本和公开发布
 
-Launcher 的 `versionCode` 为版本末尾的构建号，Player 为 20000000 加构建号。两个入口共用正式构建并发组，按全部已发布 Release 的 APK（含配套 Player）、可查询的签名构建归档及 [已交付基线](../scripts/android_versions.py) 分产品取最高号再递增。显式版本也必须更高。当前保留了 Launcher 1004 与 Player 1084，下一对最低为 `1.0.0-loopwall.1005` 和 `2.0.0-loopwall.1085`。
+Launcher 的 `versionCode` 为版本末尾的构建号，Player 为 20000000 加构建号。两个入口共用正式构建并发组，按全部已发布 Release 的 APK（含配套 Player）、可查询的签名构建归档及 [已交付基线](../scripts/android_versions.py) 分产品取最高号再递增。显式版本也必须更高。已交付的基线为 Launcher 1009 与 Player 1089，下一对最低为 `1.0.0-loopwall.1010` 和 `2.0.0-loopwall.1090`。新的签名归档或 Release 可能进一步提高版本号。
 
 Actions 成品保留 90 天。正式对外分发的版本请保留 Release、标签和对应源码。只通过 Actions 或离线发给设备的新版，请在归档过期前同步提高 `scripts/android_versions.py` 中的 `DELIVERED`，保留最初兼容版本 `FIRST` 以便复验旧包。离线更新过设备时先核对设备上最高构建号。
 
@@ -62,14 +62,14 @@ Actions 成品保留 90 天。正式对外分发的版本请保留 Release、标
 # 本地测试，使用独立调试签名
 bash scripts/build-launcher-android.sh
 # 生成仅供签名作业使用的中间包
-bash scripts/build-launcher-android.sh --unsigned-release --version 1.0.0-loopwall.1005
+bash scripts/build-launcher-android.sh --unsigned-release --version 1.0.0-loopwall.1010
 # 按 PAIRING.txt 填入实际源码提交和版本号，未构建的一端设为空字符串
-export GITHUB_SHA=14465bbcfbfed9761048107b911d131f0c7197c9
-export LAUNCHER_VERSION=1.0.0-loopwall.1004 PLAYER_VERSION=2.0.0-loopwall.1084
+export GITHUB_SHA=964373a73e1e63fbc5885c2ade8776a61da5f536
+export LAUNCHER_VERSION=1.0.0-loopwall.1009 PLAYER_VERSION=2.0.0-loopwall.1089
 python3 scripts/android_sign.py verify /path/to/extracted-android-artifact
 ```
 
-复验需 Python 3.11+、JDK 与 `ANDROID_HOME` 下的 Build Tools 36.0.0 或 34.0.0，无需私钥。复验目录应只含原签名归档文件。确需本地正式构建时，`--release` 需要受控的 `ANDROID_KEYSTORE_PATH` 及对应的两个密码和别名环境变量，并校验固定证书。Debug 始终使用独立调试签名，Launcher 的 `--also-test` 输出也不能作为正式升级包。
+正式构建固定使用 Build Tools 36.0.0。离线复验需要 Python 3.11+、JDK 和 `ANDROID_HOME`，无需私钥。复验工具优先选择 Build Tools 36.0.0，可兼容 34.0.0。仅已签名的历史 Player 1084–1086 接受 `compileSdk 34`，新包两个应用都校验 `compileSdk 36`。复验目录应只含原签名归档文件。确需本地正式构建时，`--release` 需要受控的 `ANDROID_KEYSTORE_PATH` 及对应的两个密码和别名环境变量，并校验固定证书。Debug 始终使用独立调试签名，Launcher 的 `--also-test` 输出也不能作为正式升级包。
 
 ## SDL 桌面播放器
 

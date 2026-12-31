@@ -5,7 +5,7 @@ garlic-service on Windows. The supervisor starts the player, watches it and does
 device, install software and firmware, switch the screen and the standby, apply device settings. The player is the
 one truth of its own settings; the supervisor only keeps a copy of name and content URL for a new player. The core reaches restart and installation through
 the interface `Supervisor` ([player_runtime](player_runtime.md#supervisor)), the frontend the screen through its
-`ScreenControl`; the platform part of the player speaks this protocol. The Java frontend later speaks the same.
+`ScreenControl`. LoopWall for Android uses the Kotlin adapter [described below](#without-protocol).
 
 Protocol version **1**. In the player: `SupervisorClient` of the sdl player (`src/player-ui/sdl/supervisor_client.hpp`)
 with `--supervisor`, over a Unix socket (the named pipe of Windows is not done); not yet on Android (intent extra),
@@ -232,18 +232,18 @@ The player tries in this order:
 | 3     | Android, package `com.tpv.app.tpvlauncher` installed        | Philips                                      |
 | 4     | –                                                           | none: `Supervisor` is `nullptr`, the core only logs, the screen stays on |
 
-Launcher 1.x and Philips belong to the Java frontend for Android (`src/player-ui/android`): the activity finds them
-before the player starts.
+The Kotlin frontend in `src/player-ui/android` detects Launcher 1.x and Philips before playback starts.
+The supervisor socket protocol above is separate from the Player's optional TLS program library service.
 
 - **Launcher 1.x**: `reboot`, `install`, `screen`, `deep_standby`, `brightness`, `identity`. uuid, content URL, name
   and version from the ContentProvider `com.sagiadinos.garlic.launcher.SettingsProvider` (`uuid`, `smil_content_url`,
   `player_name`, `launcher_version`);
-  commands as the broadcasts of the tables above, with the package of the launcher set (its receivers are declared in
-  its manifest, Android 8+ delivers no implicit broadcasts to those). No answers, no heartbeat, no `quit`, no lock.
-  `ConfigReceiver` and `SmilIndexReceiver` bring configuration and index; the exit in the menu sends
-  `PlayerClosedReceiver`. uuid, content URL and name (`player_name`) are start values as in protocol 1. Brightness,
-  name and content URL go back with `call("apply_config")` of the provider, each as a configuration.xml with one
-  prop; the launcher keeps name and content URL for a new player.
+  LoopWall checks the caller's signing identity. The Player queues screen, standby and reboot requests through
+  `call("command", ...)` and reports a normal exit through `call("player_lifecycle", "closed", ...)`.
+  The provider returns a status. A failed call does not trigger a fallback broadcast. The separate installation
+  request targets the Launcher package and requires its `CONTROL` permission.
+  `ConfigReceiver` and `SmilIndexReceiver` receive configuration and index updates. Brightness, name and content
+  URL go back through `apply_config`. A replacement Player can read the name and content URL from the Launcher.
 - **Philips**: `reboot` (`php.intent.action.REBOOT`), `install` (`php.intent.action.UPDATE_APK`), `screen` (SICP
   backlight over `127.0.0.1:5000`). uuid is model number and serial over SICP, the version the firmware build;
   `https://indexes.smil-control.com` only as default without an index. No deep standby, nobody watches the player.
@@ -272,15 +272,15 @@ before the player starts.
   content URL it keeps only a copy for a new player (`setIdentity`), because a new installation on Android deletes
   the ini with the app data.
 - **The supervisor decides the lock, the player follows.** The protection needs only the state, not the settings.
-- **Launcher 1.x stays as it is.** It belongs to the legacy player; the new player reaches it with less: no answer, no
-  heartbeat, no lock.
+- **Android uses a platform adapter.** LoopWall keeps its package names and provider keys stable across upgrades.
+  The adapter works without the supervisor socket or a separate daemon.
 
 ## When something goes wrong
 
 - **The player restarts again and again**: no heartbeat within the timeout (core or UI thread blocked), or it ends
   without `closing`. The log of the supervisor says which.
-- **A command is ignored**: the capability is not in the `hello` of the supervisor (`-32601`); with launcher 1.x the
-  broadcast was dropped (no answer: the launcher is not installed or older).
+- If the supervisor rejects a command, check its `hello` capabilities (`-32601`). On LoopWall Android,
+  check the provider result, matching signing certificates, Launcher version and device permissions.
 - **`pending` stays in the task log**: the supervisor took the restart over, but it never happened.
 - **No connection**: the endpoint of `--supervisor` does not exist, or the supervisor does not let the user of the
   player connect; the player keeps playing and tries every 5 s.

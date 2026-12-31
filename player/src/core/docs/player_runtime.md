@@ -1,6 +1,6 @@
 # player_runtime
 
-`PlayerRuntimeApi` is the one interface of the core for the frontends (SDL, Java, JS, ESP32). Namespace
+`PlayerRuntimeApi` is the shared core interface for frontends (SDL, Android via JNI, JS, ESP32). Namespace
 `garlic::core`. garlic-lib: `LibFacade`. It owns all modules, connects them and is driven by `poll()` from one
 thread. The frontend only shows: it gets events and reports what only it knows. It never talks to the downloader,
 the engine or the database directly.
@@ -216,7 +216,7 @@ core thread
 
 ## Decisions
 
-- **One class for the frontend.** Every frontend (SDL, JS, later Java, ESP32) knows only this interface, the
+- **One class for the frontend.** Every frontend (SDL, JS, Android, ESP32) knows only this interface, the
   logic exists once. In garlic-lib the player did part of it itself: it wrote the play log, put the URL of web pages
   and widgets together and read fit and volume from the parser objects.
 - **The name.** It is not only a facade: it owns and builds the modules and mediates between them. `Player` would be
@@ -241,9 +241,9 @@ core thread
   broken file is an event now instead of silence.
 - **`system_info` and `free_space` can be given**, so WASM and ESP32 (no system module) fill them themselves.
 - **A `Supervisor` interface instead of events for restart and installation.** Launcher, daemon and service get the
-  same commands; only the way to them differs (JNI and broadcasts, SICP, a socket, a pipe). So the core decides once
-  what has to be done, and every player has one counterpart per platform that passes it on. The core knows no
-  platform: Java and SICP stay in the player. The name: "host" already means what calls `poll()`.
+  same commands through platform adapters. The Android frontend handles JNI, provider calls, permission-protected
+  broadcasts and SICP. Desktop adapters handle sockets or pipes. The core stays platform independent.
+  The term "host" already refers to the caller of `poll()`.
 - **Only restart and installation are in the interface**, what the core itself decides. The screen of
   `adapi:blankScreen` is a matter of the frontend (`ScreenControl` of the sdl player). uuid, name and content URL of a
   supervisor are only start values (`PlayerRuntimeConfig::uuid`, the index URI); the player stays the one truth of its

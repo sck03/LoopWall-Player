@@ -1,6 +1,6 @@
-# The native part of the Android player: the core and the JNI bridge (jni.cpp) as libgarlic-player.so, loaded by
-# NativeCore.java. Built by ../build-native.sh for one ABI with the NDK and vcpkg, the libraries go to
-# app/src/main/jniLibs/<abi>.
+# NativeCore.kt loads libgarlic-player.so, which combines the C++ core and the JNI bridge.
+# ../build-native.sh builds one ABI at a time with the NDK and vcpkg and writes
+# the libraries to app/src/main/jniLibs/<abi>.
 cmake_minimum_required(VERSION 3.31)
 
 project(garlic_player_android VERSION 2.0.0 LANGUAGES C CXX)

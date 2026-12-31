@@ -137,7 +137,7 @@ In the order of `CMakeLists.txt`, every one a static library `garlic_core_<modul
 Why the core is built the way it is. The decisions of single modules are in their docs.
 
 - **Same functionality as garlic-lib, without Qt.** One core for all players, also the browser based signage devices
-  and the ESP32. The players (SDL, Java, JS/WASM, ESP32) only do GUI, multimedia and WebViews.
+  and the ESP32. Frontends handle platform integration, UI, multimedia and WebViews. LoopWall Android uses Kotlin and JNI.
 - **Keep the behaviour of garlic-lib.** Playback behaviour that looks odd is not changed on assumption; some of it was
   deliberate (e.g. `pickNumber`). Only clear bugs (crashes, overflows, parsing errors) are fixed without asking, and
   every fix is listed under "Differences to garlic-lib" in the module doc. Where garlic-lib and the SMIL standard
@@ -184,7 +184,7 @@ Why the core is built the way it is. The decisions of single modules are in thei
   `include/garlic/core/<module>/` trees. Tests in one directory `tests/<module>` that mirrors the modules. `.hpp` for
   C++ headers, so they are told apart from the C headers of curl, libxml2 and SQLite.
 - **Modules as static libraries, linked into `libcore`.** Every module can be built and tested alone; `libcore` is
-  for the frontends (also Java/Android and JS later). The modules are linked `PRIVATE` with `WHOLE_ARCHIVE`: with
+  for the frontends, including Android via JNI. The modules are linked `PRIVATE` with `WHOLE_ARCHIVE`: with
   `PUBLIC` every frontend linked the whole core a second time (2.2 MB instead of 595 KB, and two copies of the core in
   one process). Release builds are stripped (`-s`).
 - **No plugin architecture.** A fixed set of modules; the only exchangeable part may later be the SMIL parser, for

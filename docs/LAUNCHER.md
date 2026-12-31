@@ -48,7 +48,7 @@ Provider 继续使用 Binder UID 和 Android `checkSignatures` 验证调用方�
 | 受管设备 | 普通版获得 Device Owner 后可设持久 HOME。设备所有者或锁定任务模式下不提供普通维护切换，应按管理策略操作。 |
 | 测试包 | 新版 Debug 标有 `testOnly`，跳过持久 HOME 和锁定任务。仅在隔离测试设备上使用，测试后先撤销并回读权限。 |
 
-管理器 0.1.6 的“应用维护”页可通过已授权 ADB 请求同样的暂停、恢复和临时切换。Launcher 1004 的 `.Maintenance` 入口要求 Android 的 `DUMP` 权限，普通 MAIN/HOME 入口不处理维护指令。打开默认桌面设置后，需在设备上完成选择。无可用系统桌面或固件不支持时请检查系统默认应用设置，不会自动启用、卸载其他桌面。
+管理器 0.1.6 起的“应用维护”页可通过已授权 ADB 请求同样的暂停、恢复和临时切换。Launcher 1004 起的 `.Maintenance` 入口要求 Android 的 `DUMP` 权限，普通 MAIN/HOME 入口不处理维护指令。打开默认桌面设置后，需在设备上完成选择。无可用系统桌面或固件不支持时请检查系统默认应用设置，不会自动启用、卸载其他桌面。
 
 部分固件在卸载其他开机助手或更新应用后会重置默认桌面。重新检测 HOME，开机播放时应指向 `com.sagiadinos.garlic.launcher/.MainActivity`。若返回系统选择器，重新设定并核对。
 
@@ -56,14 +56,14 @@ Provider 继续使用 Binder UID 和 Android `checkSignatures` 验证调用方�
 
 源码基线是官方 [`5ef4f7f3974950cf80e1eab7e59ea97f0b6e9c0c`](https://github.com/garlic-signage/garlic-launcher/commit/5ef4f7f3974950cf80e1eab7e59ea97f0b6e9c0c)，上游版本为 `1.0.0-dev`；Player 2.x 当前对接 Launcher 1.x，两者主版本无需一致。本项目 Launcher 使用 `1.0.0-loopwall.<构建号>`，独立于播放器和管理器版本。
 
-最低 Android 7.1.1（API 25），编译 SDK 36，target SDK 29。Launcher 为Kotlin 通用 APK。Player 需要按 Android 实际可用 ABI 选 ARMv7 或 ARM64，另行确认系统 WebView、媒体解码和共享存储访问。Launcher 可在没有共享存储授权时显示主界面，Player 读取节目仍需相应权限。
+最低 Android 7.1.1（API 25），编译 SDK 36，target SDK 29。Launcher 采用 Kotlin，发布为通用 APK。Player 需要按 Android 实际可用 ABI 选 ARMv7 或 ARM64，另行确认系统 WebView、媒体解码和共享存储访问。Launcher 可在没有共享存储授权时显示主界面，Player 读取节目仍需相应权限。
 
 - 系统应用入口和电视 Leanback 入口均可用，触屏与电视特性均为可选。不同遥控器、定制桌面和屏幕方向仍要逐机检查。
 - Android 8 及以上依靠默认桌面回到前台，不启动旧后台 WatchDog。系统允许打开其他应用或厂商限制 HOME 时，不能保证强行抢回前台。
 - Android 11 起需考虑包可见性及存储限制。声明了 Player 和 HOME 查询。API 33 起内部动态接收器限制外部访问。默认应用、静默安装、硬件开关屏和深度待机仍受系统与固件限制。
 - 新机先试同证书配套安装，检查 Player 手动播放、默认 HOME、主动退出、异常返回和维护入口，再在维护时段重启验证。厂商禁止换 HOME 时需厂商设置支持。仅在明确规划的受管设备上申请 Device Owner，流程见 [应用维护](APP-MAINTENANCE.md)。
 
-已在一台 RK3288 / Android 7.1.2 上实测普通版 1003，撤销测试授权后换回普通版、移除旧开机助手、重设默认桌面，并在重启后恢复原节目。API 26、28、30、33、35、36 有 Robolectric 测试，其他品牌硬件和固件行为未作同等实机验证。详见 [实机记录](../windows-manager/docs/DEVICE-VALIDATION.md)。
+现场 RK3288 / Android 7.1.2 已同签名覆盖至普通版 Launcher 1009 和 Player 1089（ARMv7），保留默认 HOME，未设置 Device Owner。此前 1003 版本验证过移除旧开机助手、重设桌面、重启后恢复节目。API 26、28、30、33、35、36 有 Robolectric 测试，其他品牌硬件和固件行为未作同等实机验证。详见 [实机记录](../windows-manager/docs/DEVICE-VALIDATION.md)。
 
 ## 独立构建与维护
 

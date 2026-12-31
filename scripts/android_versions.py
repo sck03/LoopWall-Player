@@ -7,7 +7,7 @@ import re
 import subprocess
 from pathlib import Path
 
-# The last on-site APKs were launcher 1003 and player 20001083.
+# First compatible builds after the original field installation (1003 / 20001083).
 FIRST = {"launcher": 1004, "player": 1084}
 # Keep the highest builds distributed outside Releases here even after Actions
 # artifacts expire. This does not change which existing signed APKs we can verify.

@@ -21,7 +21,7 @@ Android Package Manager 强制检查 APK 签名和更新签名一致性。管理
 
 ## 临时维护或恢复原厂桌面
 
-管理器 0.1.6 的“应用维护”页在检测设备后启用以下按钮。需要普通模式的 Launcher 1004 或更新版、用户 0 的 ADB 授权和可用的原厂桌面。管理器收到 Android 启动响应后，请在设备上核对实际画面。未升级管理器时也可以直接使用 Launcher 的按钮。
+管理器 0.1.6 起的“应用维护”页在检测设备后启用以下按钮。需要普通模式的 Launcher 1004 或更新版、用户 0 的 ADB 授权和可用的原厂桌面。管理器收到 Android 启动响应后，请在设备上核对实际画面。未升级管理器时也可以直接使用 Launcher 的按钮。
 
 | 目的 | 操作 | 默认 HOME |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ adb shell dumpsys device_policy
 
 GitHub 两个 Android 工作流使用同一个长期签名，配套构建或独立更新都要核对 `PAIRING.txt`。管理器显示现场证书的参考指纹和当前 APK 的文件 SHA-256，二者用途不同。管理器按版本和构建类型提示旧包风险，实际覆盖时由 Android 校验签名。详见 [构建与发布](BUILD-RELEASE.md)。
 
-本次升级目标是 Launcher 1003 → 1004 和 Player 20001083 → 20001084。现场 RK3288 使用 `armeabi-v7a`。请备份节目与配置，在维护时间依次更新 Player 和 Launcher，每次均核对回读。保留原应用和默认桌面，不要以卸载或清空数据处理签名冲突。[launcher-build-2](https://github.com/sck03/LoopWall-Player/releases/tag/launcher-build-2) 和独立 Player 1082 为其他临时签名，不适用于该现场。
+已交付 Launcher 1009 与 Player 1089（`versionCode` 分别为 `1009` 和 `20001089`）。现场 RK3288 使用 `armeabi-v7a`。后续升级请选择同证书且 `versionCode` 更高的包。请备份节目与配置，在维护时间依次更新 Player 和 Launcher，每次均核对回读。保留原应用和默认桌面，不要以卸载或清空数据处理签名冲突。[launcher-build-2](https://github.com/sck03/LoopWall-Player/releases/tag/launcher-build-2) 和独立 Player 1082 为其他临时签名，不适用于该现场。
 
 发布检查和下载需要网络，离线时可继续编辑 SMIL、选择本地 APK及通过已连接 ADB 安装。网络来源固定为本项目 Releases，不接收前端传入的任意下载 URL；远程素材预览页面不获得这些 IPC 权限。ADB 维护任务复用现有互斥、超时与取消机制，避免与文件投放并发。
 

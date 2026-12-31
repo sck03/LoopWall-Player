@@ -749,8 +749,7 @@ the structure, and the behaviour decisions that were taken explicitly.
   invented anew; garlic-lib had become stable in the field over years. New SMIL features (`switch`, transitions,
   animations) come later; `switch` would be another `ContainerKind`.
 - **No signals.** The parser is a function (text in, tree or error out); the engine takes method calls and returns a
-  list of commands per `poll()`. Java, JS and the ESP32 have no Qt signals anyway; the frontend handles the commands in
-  one `switch`.
+  list of commands per `poll()`. Each frontend dispatches those commands using its platform's event loop.
 - **No class per tag.** Few structs with a kind enum, behaviour in the engine with a `switch` per kind. A new tag is an
   enum value and some cases, and the compiler warns at every `switch` where the case is missing.
 - **`parse()` is a free function**: no state survives the call; the class `Parser` in `parser.cpp` only counts the

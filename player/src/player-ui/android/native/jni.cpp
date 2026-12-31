@@ -15,9 +15,9 @@
  You should have received a copy of the GNU Affero General Public License
  along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
-// The bridge between the core and the Java player (NativeCore.java). The core runs in a ThreadedRuntime; its events
-// go to Java as JSON (org.json reads them), like the JS player gets plain objects: no pointer into the core reaches
-// Java. Colors are converted here with the parser of the sdl player, so Java gets ARGB numbers.
+// NativeCore.kt receives ThreadedRuntime events as JSON and decodes them with org.json.
+// The Android frontend gets no pointers to core events. The shared SDL color parser
+// converts SMIL colors to ARGB values before they cross the JNI boundary.
 #include "color.hpp"
 
 #include "common/clock.hpp"
