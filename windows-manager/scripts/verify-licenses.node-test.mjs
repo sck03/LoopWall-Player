@@ -89,7 +89,7 @@ test('the CLI exits unsuccessfully with a clear error for malformed JSON', async
   assert.match(report.errors[0], /Invalid JSON in DEPENDENCIES\.json/);
 });
 
-test('package verification catches a stale license hash even when SHA256SUMS matches every packaged file', async t => {
+async function checkPortableFixture(t, customize = () => {}) {
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'manager-license-package-test-'));
   t.after(() => fs.rm(temporary, { recursive: true, force: true }));
   const bundleName = 'Garlic-Manager-Windows-x64-Lite';
@@ -107,8 +107,10 @@ test('package verification catches a stale license hash even when SHA256SUMS mat
     'tools/AdbWinApi.dll': 'fixture',
     'tools/AdbWinUsbApi.dll': 'fixture',
     'README.md': 'fixture',
+    'docs/PROGRAM-LIBRARY.md': 'fixture',
+    'docs/PORTABLE-DATA.md': 'fixture',
     'licenses/DEPENDENCIES.json': JSON.stringify(inventory),
-    'licenses/cargo/example/LICENSE': licenseText.replaceAll('\n', '\r\n'),
+    'licenses/cargo/example/LICENSE': licenseText,
     'licenses/runtime/Microsoft-WebView2-Fixed-Runtime-License.html': 'fixture',
     'licenses/runtime/Microsoft-WebView2-SDK-1.0.3800.47-LICENSE.txt': 'fixture',
     'examples/portrait.garlic.json': '{}',
@@ -121,13 +123,32 @@ test('package verification catches a stale license hash even when SHA256SUMS mat
     'examples/assets/clock/clock.js': 'fixture',
     'examples/assets/clock/style.css': 'fixture',
   };
+  customize(files);
   for (const [relative, contents] of Object.entries(files)) {
     const destination = path.join(bundle, relative);
     await fs.mkdir(path.dirname(destination), { recursive: true });
     await fs.writeFile(destination, contents);
   }
   await fs.writeFile(path.join(bundle, 'SHA256SUMS'), Object.entries(files).map(([relative, contents]) => `${hash(contents)}  ${relative}`).join('\n') + '\n');
-  const cli = spawnSync(process.execPath, [fileURLToPath(new URL('./verify-package.mjs', import.meta.url)), bundle, path.join(bundle, 'Garlic-Manager.exe')], { encoding: 'utf8' });
+  return spawnSync(process.execPath, [fileURLToPath(new URL('./verify-package.mjs', import.meta.url)), bundle, path.join(bundle, 'Garlic-Manager.exe')], { encoding: 'utf8' });
+}
+
+test('a complete portable package passes the static checks', async t => {
+  const cli = await checkPortableFixture(t);
+  assert.equal(cli.status, 0, cli.stderr || cli.stdout);
+  assert.deepEqual(JSON.parse(cli.stdout).errors, []);
+});
+
+test('a consistent archive cannot omit the offline program library guide', async t => {
+  const cli = await checkPortableFixture(t, files => { delete files['docs/PROGRAM-LIBRARY.md']; });
+  assert.equal(cli.status, 1, cli.stderr);
+  assert.deepEqual(JSON.parse(cli.stdout).errors, ['Required package component missing: docs/PROGRAM-LIBRARY.md']);
+});
+
+test('package verification catches a stale license hash even when SHA256SUMS matches every packaged file', async t => {
+  const cli = await checkPortableFixture(t, files => {
+    files['licenses/cargo/example/LICENSE'] = licenseText.replaceAll('\n', '\r\n');
+  });
   assert.equal(cli.status, 1, cli.stderr);
   const report = JSON.parse(cli.stdout);
   assert.equal(report.errors.length, 1);

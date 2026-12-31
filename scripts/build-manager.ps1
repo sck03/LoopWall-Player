@@ -36,7 +36,7 @@ try {
     Invoke-Checked npm.cmd @('run', 'build')
     $cargoTarget = Join-Path $managerRoot 'src-tauri/target'
     $cargoPlatform = 'x86_64-pc-windows-gnu'
-    Invoke-Checked cargo @('test', '--locked', '--target-dir', $cargoTarget, '--target', $cargoPlatform, '--features', 'custom-protocol', '--manifest-path', 'src-tauri/Cargo.toml', '--lib')
+    Invoke-Checked cargo @('test', '--locked', '--target-dir', $cargoTarget, '--target', $cargoPlatform, '--features', 'custom-protocol', '--manifest-path', 'src-tauri/Cargo.toml', '--lib', '--test', 'command_permissions')
     Invoke-Checked cargo @('build', '--locked', '--target-dir', $cargoTarget, '--target', $cargoPlatform, '--release', '--features', 'custom-protocol', '--manifest-path', 'src-tauri/Cargo.toml')
     $executable = Join-Path $cargoTarget "$cargoPlatform/release/garlic-manager.exe"
     if ($Package -in @('Full', 'Both') -and -not $WebViewRuntime) {

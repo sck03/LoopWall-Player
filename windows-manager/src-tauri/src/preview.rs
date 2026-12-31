@@ -22,8 +22,8 @@ struct ActiveRequest(Arc<AtomicUsize>);
 impl ActiveRequest {
     fn acquire(counter: &Arc<AtomicUsize>, limit: usize) -> Option<Self> {
         counter
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
-                (n < limit).then_some(n + 1)
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+                (n < limit).then(|| n + 1)
             })
             .ok()
             .map(|_| Self(counter.clone()))
