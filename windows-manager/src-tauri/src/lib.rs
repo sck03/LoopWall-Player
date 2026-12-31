@@ -264,7 +264,7 @@ async fn manage_programs(
         .join("players");
     tauri::async_runtime::spawn_blocking(move || {
         // The read-only preview has its own bound and never consumes a device task's cancel flag.
-        if matches!(action, programs::Action::Preview) {
+        if matches!(action, programs::Action::Preview { .. }) {
             return programs::manage(&root, &address, action, |_| {});
         }
         device::with_task(|| {

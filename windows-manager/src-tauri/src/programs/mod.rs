@@ -2,6 +2,7 @@
 mod enrollment;
 mod package;
 mod preview;
+mod screen;
 #[cfg(test)]
 mod tests;
 mod transport;
@@ -35,7 +36,10 @@ pub enum Action {
         permanent: bool,
     },
     List,
-    Preview,
+    Preview {
+        #[serde(default)]
+        config: Option<DeviceConfig>,
+    },
     Invite,
     SetPassword {
         password: String,
@@ -116,7 +120,9 @@ pub fn manage(
             let access = vault::get(root, address)?;
             let request = match operation {
                 Action::List => list,
-                Action::Preview => return preview::fetch(address, &access),
+                Action::Preview { config } => {
+                    return preview::fetch(address, &access, config.as_ref())
+                }
                 Action::Invite => json!({"op":"invite"}),
                 Action::SetPassword { password } => {
                     let digest =

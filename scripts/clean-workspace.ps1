@@ -84,7 +84,10 @@ $plan = [Collections.Generic.List[string]]::new()
 foreach ($relative in @('launcher/build', 'launcher/.gradle', 'launcher/.kotlin',
         'player/src/player-ui/android/.gradle', 'player/src/player-ui/android/.kotlin',
         'player/src/player-ui/android/build',
-        'player/src/player-ui/android/app/build')) {
+        'player/src/player-ui/android/app/build',
+        'player/src/player-ui/android/preview-validation/build',
+        'player/src/player-ui/android/preview-validation/.gradle',
+        'player/src/player-ui/android/preview-validation/.kotlin')) {
     $candidate = Assert-Child $repositoryRoot (Join-Path $repositoryRoot $relative)
     Assert-NoReparseAncestors $candidate
     if (Test-Path -LiteralPath $candidate -PathType Container) {

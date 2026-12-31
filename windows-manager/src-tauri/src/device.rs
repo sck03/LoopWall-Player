@@ -164,7 +164,7 @@ fn validate_config(config: &DeviceConfig) -> Result<(), String> {
     }
     Ok(())
 }
-fn adb_path(config: &DeviceConfig) -> Result<PathBuf, String> {
+pub(crate) fn adb_path(config: &DeviceConfig) -> Result<PathBuf, String> {
     if !config.adb_path.trim().is_empty() {
         let p = PathBuf::from(config.adb_path.trim());
         if p.is_file() {

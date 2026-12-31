@@ -6,6 +6,8 @@
 .pl-preview-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; color: #506974; font-size: 14px; line-height: 1.65; }
 .pl-preview-meta strong { color: #285c55; }
 .pl-preview-details { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 8px; font-size: 14px; line-height: 1.65; color: #536d79; }
+.pl-preview-source { display: grid; gap: 3px; margin-top: 8px; font-size: 14px; line-height: 1.65; color: #536d79; overflow-wrap: anywhere; }
+.pl-preview-dialog .pl-preview-source { margin-top: 0; }
 .pl-preview-warning { color: #875315; }
 .pl-preview-error { margin-top: 12px; padding: 10px 12px; background: #fff3e6; color: #83511d; font-size: 15px; border-radius: 6px; overflow-wrap: anywhere; line-height: 1.65; }
 .pl-preview .btn:focus-visible, .pl-preview-dialog .btn:focus-visible { outline: 3px solid #168777; outline-offset: 3px; }

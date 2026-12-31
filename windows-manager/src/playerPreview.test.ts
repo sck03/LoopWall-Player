@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { previewAge, previewDelay, previewStale, previewState, videoTime, type PreviewFrame } from "./playerPreview";
+import { previewAge, previewDelay, previewSource, previewStale, previewState, videoTime, type PreviewFrame } from "./playerPreview";
 
 describe("player preview freshness and retries", () => {
   const frame: PreviewFrame = {capturedAt:1,receivedAt:1_000_000,width:1920,height:1080,
@@ -26,5 +26,14 @@ describe("player preview freshness and retries", () => {
     expect(videoTime(125_900)).toBe("2:05");
     expect(videoTime(-200)).toBe("0:00");
     expect(videoTime(3_600_000)).toBe("60:00");
+  });
+
+  it("identifies the capture source and treats older replies as limited application images", () => {
+    expect(previewSource(undefined)).toEqual(previewSource("application"));
+    expect(previewSource("application")).toMatchObject({
+      label:"应用画面 · 可能缺少网页或视频图层",timeLabel:"设备截图时间"});
+    expect(previewSource(undefined).warning).toMatch(/同一设备已授权的 ADB/);
+    expect(previewSource("screen")).toEqual({
+      label:"设备屏幕 · 已授权 ADB",timeLabel:"电脑截图时间",warning:""});
   });
 });

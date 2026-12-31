@@ -58,6 +58,20 @@ fn messages_are_bounded_and_authenticated_operations_are_typed() {
     assert!(serde_json::from_value::<Action>(json!({"op":"setPassword"})).is_err());
     assert!(serde_json::from_value::<Action>(json!({"op":"disablePassword"})).is_ok());
     assert!(serde_json::from_value::<Action>(json!({"op":"cancelReturn"})).is_ok());
+    assert!(matches!(
+        serde_json::from_value::<Action>(json!({"op":"preview"})).unwrap(),
+        Action::Preview { config: None }
+    ));
+    assert!(matches!(
+        serde_json::from_value::<Action>(
+            json!({"op":"preview","config":{"address":"127.0.0.1:5555"}})
+        )
+        .unwrap(),
+        Action::Preview { config: Some(_) }
+    ));
+    assert!(
+        serde_json::from_value::<Action>(json!({"op":"preview","command":"screencap"})).is_err()
+    );
     assert!(transport::endpoint("0.0.0.0:19876").is_err());
     assert!(transport::endpoint("https://device").is_err());
     assert!(transport::endpoint("127.0.0.1:19876").is_ok());
@@ -146,7 +160,7 @@ fn kotlin_library_roundtrip() {
         .to_owned();
     assert!(initial["library"]["primary"] == true);
     assert_eq!(initial["library"]["previewSupported"], true);
-    let primary_preview = session(Action::Preview).unwrap();
+    let primary_preview = session(Action::Preview { config: None }).unwrap();
     assert_eq!(primary_preview["preview"]["width"], 6);
     assert_eq!(primary_preview["preview"]["height"], 4);
     assert_eq!(primary_preview["preview"]["video"]["positionMs"], 2500);
@@ -167,7 +181,7 @@ fn kotlin_library_roundtrip() {
     .unwrap();
     assert!(operator["library"]["primary"] == false);
     std::thread::sleep(Duration::from_millis(1100));
-    let operator_preview = session(Action::Preview).unwrap();
+    let operator_preview = session(Action::Preview { config: None }).unwrap();
     assert_eq!(operator_preview["preview"]["state"], "showing");
     assert_eq!(operator_preview["preview"]["missingLayers"], 0);
     assert!(session(Action::Invite).is_err());

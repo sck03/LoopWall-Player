@@ -1,16 +1,47 @@
 # 构建与发布验证
 
-## 2026-12-31 管理器 0.3.0 画面预览 · 本轮离线检查
+## 2026-12-31 LoopWall Manager 0.3.0 与 Player 1090
+
+### ADB 真实屏幕修复：本地检查与现场待验
+
+原应用预览存在已确认的采集范围缺陷：原网页首页的普通 DOM 与设备画面一致，但进入自动展示页后，同步对照发现设备内容完整，应用 JPEG 只剩白底和关闭按钮；该帧仍报告 `missingLayers=0`。首页通过不能扩展为完整网页画面通过。
+
+当前管理器先通过播放器 TLS 认证并取得有效应用预览，再尝试用同 IP 设备已有的 ADB 授权执行 `exec-out screencap -p`，读取实际屏幕 PNG。ADB 不可用、地址不匹配或采集失败时回退到应用预览，并明确提示网页或视频图层可能不完整；不会自动连接或申请新的设备授权。
+
+本轮修复后的离线检查结果如下：
+
+| 检查 | 结果与边界 |
+| --- | --- |
+| 前端与模拟 IPC | 38 项单元测试、生产构建及节目库 E2E 通过。E2E 使用夹具覆盖屏幕来源、ADB 回退及配置变更时旧请求结果的隔离，不代表现场 ADB 路径已验收 |
+| Rust | `cargo fmt --check`、99 项常规库测试及 1 项命令权限测试通过；另有 3 项集成测试默认跳过 |
+| Windows release | 新 release 构建通过；该 EXE 在隐藏桌面通过 13 项 Tauri / WebView2 检查，包含真实 Rust 读写与编译、本地无声 H.264 播放和 seek。显式跳过设备操作，文件选择路径由脚本提供 |
+| 版本与许可 | 管理器 0.3.0 各版本清单一致；597 项依赖与 929 份许可文件核验通过 |
+| Lite 便携包 | 目录与 ZIP 校验通过：1,014 个文件、1,013 项摘要及 78 项原生导入依赖检查；包内 EXE 与本轮 release 摘要一致，无错误 |
+| Android 发布脚本 | `scripts/test_android_release.py` 的 15 项测试通过，不表示重新构建或上机验证了 Android APK |
+
+新 EXE SHA-256 为 `5e1b6ae97fc54977eb997340b4aaef63357cf0b06e0bfb57a031765c69fda00d`，未作 Authenticode 签名。严格的 `cargo clippy --all-targets -- -D warnings` 未通过，报告 7 处既有风格 lint；本轮未修改无关源码以消除这些提示。
+
+Android 模拟器视频专项仍待补。已按官方摘要校验并安装 Android Emulator 37.3.10，但 `-accel-check` 返回退出码 6，报告未安装 Hypervisor 加速驱动，因此在该实际阻碍处停止；未下载系统镜像、创建 AVD、启动模拟器或执行 instrumentation。Windows 本地 H.264 检查不覆盖 Android 视频采集。
+
+本轮复验时现场已有 ADB 连接离线，5555 端口不可达且 `adb devices` 为空；用户已确认现场设备暂时无法接回，因此本轮按离线范围完成，新真实屏幕路径仍待现场验收。恢复已有连接后需用交付 EXE 核对原网页自动展示页、刷新控制及回退行为。下表、旧 EXE 摘要及 CI 链接是修复前的独立基线；Player 1090 升级后保留原入口、HOME、授权及 228 个文件的核验，不代表本次 ADB 修复或新交付包已复验。
+
+旧源码目录及不完整 ZIP 的删除曾被自动审批拒绝（仅返回 `blocked by policy`），两项均保留；完整旧源码归档也保留。生成缓存的后续清理以实际执行记录为准。
+
+### 修复前的 0.3.0 与 Player 1090 基线
 
 | 层次 | 结果与边界 |
 | --- | --- |
 | Player JVM | 完整测试 18 项通过，其中包含 8 项画面预览与预览接口测试；专项统计有重叠，不与总数相加 |
 | 管理器 Rust | 91 项常规库测试与 1 项命令权限测试通过；另行运行的 Rust 与独立 Kotlin 服务本机 TLS 互通检查通过 |
 | 管理器前端 | 37 项单元测试通过，模拟 IPC 的节目库页面 E2E 通过；设备响应由测试夹具提供 |
-| Android 视频验证工具 | 独立 `preview-validation` instrumentation APK 离线编译通过，复用生产画面采集、Media 与 Stage 源码。本机没有 emulator、AVD 或系统镜像，因此尚未执行真实 SurfaceView / PixelCopy 视频图像检查 |
-| 尚未完成 | 本轮 CI、现场播放器升级与视频画面验收、最终发布包构建及包内校验尚未完成，不引用下方历史结果作为本轮通过依据 |
+| Windows 原生程序 | 本地 release EXE 在隐藏桌面通过 13 项 Tauri / WebView2 检查，覆盖编辑、网页与本地 H.264 预览、保存重开及 SMIL 导出回读；该套件显式跳过设备操作，文件选择路径由测试脚本提供 |
+| 便携包 | 本地 Lite 包的 1,014 个文件、1,013 项摘要、597 项依赖及 929 份许可校验通过；EXE 与打包前 release 一致，未作 Authenticode 签名 |
+| 现场 ARMv7 | Player 1090 同签名覆盖升级成功；真实管理器用已有主管理授权取得原网页 JPEG，两组同步采样的 ADB 屏幕图与原生 IPC 预览中，首页画面一致。截图时间推进、放大预览、暂停自动刷新、手动刷新及恢复自动刷新均通过。默认 HOME、原播放入口、授权和 228 个原文件 SHA-256 均保留 |
+| Android 视频验证工具 | 独立 `preview-validation` instrumentation APK 离线编译通过，复用生产画面采集、Media 与 Stage 源码。该基线检查时本机尚无 emulator、AVD 或系统镜像，因此未执行真实 SurfaceView / PixelCopy 视频图像检查 |
 
-独立工具的运行步骤与验收范围见 [Android 视频预览验证说明](../player/src/player-ui/android/preview-validation/README.md)。本轮离线检查不改变现场节目或播放状态；TLS 和模拟页面检查不证明实体屏幕输出及硬件视频解码效果。
+[Manager CI 52939127621](https://github.com/sck03/LoopWall-Player/actions/runs/52939127621) 与 [Player CI 52939127720](https://github.com/sck03/LoopWall-Player/actions/runs/52939127720) 在 `57de973` 通过。[正式签名 Player 1090 构建 52937522447](https://github.com/sck03/LoopWall-Player/actions/runs/52937522447) 对应 `6aac2cd`，双 ABI 产物经独立校验，APK v2 签名、生产证书、包名、版本、ABI、清单及配套摘要均符合。
+
+基线检查始终保留现场原网页节目，未投放测试媒体。通过的现场画面对照仅覆盖原网页首页的普通 DOM；后续自动展示页已确认存在应用预览漏图，详见上方修复记录。网页内 WebGL、加速 Canvas 和嵌入视频未专项验证。设备返回的 `missingLayers=0` 仅表示采集器未报告原生 SurfaceView 采集失败，不能证明所有 GPU 图层完整。Android 原生视频 SurfaceView / PixelCopy 工具尚未执行，Windows 本地 H.264 检查也不覆盖该路径；ARM64 未上机。独立工具的运行步骤见 [Android 视频预览验证说明](../player/src/player-ui/android/preview-validation/README.md)，详细原生与现场范围见[管理器测试](../windows-manager/docs/VALIDATION.md)和[设备记录](../windows-manager/docs/DEVICE-VALIDATION.md)。
 
 ## 2026-12-31 节目库交付
 

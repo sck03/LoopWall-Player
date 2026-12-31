@@ -34,7 +34,9 @@ const make = (id,name,managed=true) => ({
 });
 const lib = {programs:[make('old-1','daily.smil',false)],freeBytes:1234567890,
   returnAt:0,primary:true,passwordEnabled:false,currentIndex:'daily.smil',root:'/app',previewSupported:true};
-const project = {name:'周末特展',smilMode:'generated',device:{address:'192.0.2.1:5555',adbPath:'private',activity:'private'}};
+const project = {name:'周末特展',smilMode:'generated',device:{address:'192.0.2.1:5555',adbPath:'private',
+  root:'/sdcard/garlic-player',smilPath:'/sdcard/garlic-player/manager.smil',
+  packageName:'com.sagiadinos.garlic.player',activity:'private'}};
 const pin = "abcd1234".repeat(8);
 const canvas = document.createElement('canvas');
 canvas.width=640; canvas.height=360;
@@ -43,7 +45,7 @@ context.fillStyle='#145f55'; context.fillRect(0,0,640,360);
 context.fillStyle='white'; context.font='30px sans-serif'; context.fillText('LoopWall preview fixture',45,180);
 const state = window.fixture = {
   calls:[], logs:[], addresses:[], error:false,previewError:false,invalidPreview:false,holdPreview:false,
-  previewCount:0,previewActive:0,previewMax:0,
+  previewCount:0,previewActive:0,previewMax:0,previewConfigs:[],previewSource:undefined,screenError:undefined,
   setSupported:value=>lib.previewSupported=value,
   async invoke(cmd,{address,action:a}) {
     if(cmd!=='manage_programs') throw Error(cmd);
@@ -58,12 +60,15 @@ const state = window.fixture = {
     switch (a.op) {
       case 'preview':
         state.previewCount++; state.previewActive++;
+        state.previewConfigs.push(structuredClone(a.config));
         state.previewMax=Math.max(state.previewMax,state.previewActive);
+        const source=state.previewSource,screenError=state.screenError;
         try {
           if(state.holdPreview) await new Promise(resolve=>state.releasePreview=resolve);
           if(state.previewError) throw Error('模拟画面接口暂时断开');
           return {preview:{capturedAt:Date.now()-86400000,width:1920,height:1080,
-            state:'showing',missingLayers:0,dataUrl:state.invalidPreview ? 'data:image/jpeg;base64,/9j/2Q==' : canvas.toDataURL('image/jpeg'),
+            state:'showing',missingLayers:0,source,screenError,
+            dataUrl:state.invalidPreview ? 'data:image/jpeg;base64,/9j/2Q==' : canvas.toDataURL(source==='screen'?'image/png':'image/jpeg'),
             video:{positionMs:state.previewCount*5000,durationMs:120000,playing:true}}};
         } finally { state.previewActive--; }
       case 'login': case 'pair': case 'provision':
@@ -106,13 +111,16 @@ const state = window.fixture = {
 function Harness(){
  const [spec,setSpec] = useState(null);
  const [visible,setVisible] = useState(true);
+ const [device,setDevice] = useState(project.device);
  state.setVisible=setVisible;
+ state.setDevice=patch=>setDevice(previous=>({...previous,...patch}));
+ state.renderCount=(state.renderCount||0)+1;
  const ask=(title,description,fields=[],danger=false,submit)=>new Promise(resolve=>
     setSpec({title,description,fields,danger,submit,resolve}));
  const confirm=async (title,description,danger,submit)=>!!await ask(title,description,[],danger,submit);
  const log = line=>state.logs.push(line);
  return <><main style={{width:'100%',height:'100vh',overflow:'auto',padding:18}}>
- <ProgramLibrary visible={visible} project={project} run={async (label,fn)=>{try{return await fn()}catch(e){log(String(e))}}}
+ <ProgramLibrary visible={visible} project={{...project,device}} run={async (label,fn)=>{try{return await fn()}catch(e){log(String(e))}}}
       ask={ask} confirm={confirm} log={log} onDeviceSettings={()=>{}}/>
  </main>{spec && <FormDialog spec={spec} close={()=>setSpec(null)}/>}</>
 }
@@ -169,10 +177,22 @@ try {
   const previewImage=page.locator('.pl-preview-stage img');
   await previewImage.waitFor();
   assert.ok(await previewImage.evaluate(image=>image.complete && image.naturalWidth>0));
+  const sourceInfo=page.locator('.pl-preview > .pl-preview-source');
+  assert.match(await sourceInfo.innerText(),/应用画面 · 可能缺少网页或视频图层/);
+  assert.match(await sourceInfo.innerText(),/同一设备已授权的 ADB/);
+  assert.match(await page.locator('.pl-preview-meta').innerText(),/设备截图时间/);
+  assert.deepEqual(await page.evaluate(()=>window.fixture.previewConfigs[0]),{
+    address:'192.0.2.1:5555',adbPath:'private',root:'/sdcard/garlic-player',
+    smilPath:'/sdcard/garlic-player/manager.smil',packageName:'com.sagiadinos.garlic.player',activity:'private'});
   await page.getByText(/视频进度 0:05 \/ 2:00/).waitFor();
   // A deliberately skewed device timestamp must not age a newly received frame.
   assert.doesNotMatch(await page.locator('.pl-preview-meta').innerText(),/已过期|上次画面/);
   const count=()=>page.evaluate(()=>window.fixture.previewCount);
+  const initialCount=await count();
+  const renders=await page.evaluate(()=>window.fixture.renderCount);
+  await page.evaluate(()=>window.fixture.setDevice({}));
+  await page.waitForFunction(n=>window.fixture.renderCount>n,renders);
+  assert.equal(await count(),initialCount,'an equivalent config object must not restart capture');
   await page.clock.fastForward(5000);
   await page.waitForFunction(()=>window.fixture.previewCount===2);
   await click('暂停自动刷新');
@@ -183,6 +203,8 @@ try {
   await page.waitForFunction(n=>window.fixture.previewCount===n+1,pausedCount);
   await click('放大预览');
   await page.locator('dialog.pl-preview-dialog[open]').waitFor();
+  assert.match(await page.locator('dialog.pl-preview-dialog').innerText(),/同一设备已授权的 ADB/);
+  assert.match(await page.locator('dialog.pl-preview-dialog').innerText(),/设备截图时间/);
   await page.keyboard.press('Escape');
   await page.locator('dialog.pl-preview-dialog[open]').waitFor({state:'detached'});
   assert.equal(await button('放大预览').evaluate(node=>node===document.activeElement),true);
@@ -215,6 +237,41 @@ try {
   await page.evaluate(()=>window.fixture.invalidPreview=false);
   await click('刷新画面');
   await page.getByRole('alert').filter({hasText:'播放器返回的画面无法显示'}).waitFor({state:'detached'});
+  // A held reply belongs to the old ADB configuration. It must neither remain
+  // visible after editing settings nor appear while the new capture is pending.
+  await page.evaluate(()=>window.fixture.holdPreview=true);
+  await click('刷新画面');
+  await page.waitForFunction(()=>window.fixture.previewActive===1);
+  await page.evaluate(()=>{
+    window.fixture.previewSource='screen';
+    window.fixture.setDevice({address:'192.0.2.2:5555'});
+  });
+  await previewImage.waitFor({state:'detached'});
+  await page.evaluate(()=>window.fixture.releasePreview());
+  await page.waitForFunction(()=>window.fixture.previewActive===0);
+  assert.equal(await previewImage.count(),0);
+  await page.clock.fastForward(250);
+  await page.waitForFunction(()=>window.fixture.previewActive===1);
+  assert.equal(await previewImage.count(),0);
+  assert.equal(await page.evaluate(()=>window.fixture.previewConfigs.at(-1).address),'192.0.2.2:5555');
+  await page.evaluate(()=>{window.fixture.holdPreview=false;window.fixture.releasePreview()});
+  await previewImage.waitFor();
+  assert.match(await previewImage.getAttribute('src'),/^data:image\/png;base64,/);
+  assert.equal(await sourceInfo.innerText(),'设备屏幕 · 已授权 ADB');
+  assert.match(await page.locator('.pl-preview-meta').innerText(),/电脑截图时间/);
+  await click('放大预览');
+  await page.locator('dialog.pl-preview-dialog[open]').waitFor();
+  assert.match(await page.locator('dialog.pl-preview-dialog').innerText(),/设备屏幕 · 已授权 ADB/);
+  assert.match(await page.locator('dialog.pl-preview-dialog').innerText(),/电脑截图时间/);
+  await page.keyboard.press('Escape');
+  await page.evaluate(()=>{
+    window.fixture.previewSource='application';
+    window.fixture.screenError='同一设备的 ADB 尚未授权';
+    window.fixture.setDevice({address:'192.0.2.1:5555'});
+  });
+  await sourceInfo.getByText(/同一设备的 ADB 尚未授权/).waitFor();
+  assert.match(await sourceInfo.innerText(),/可能缺少网页或视频图层/);
+  assert.match(await page.locator('.pl-preview-meta').innerText(),/设备截图时间/);
   // The next response is held until after navigation, so it cannot repopulate
   // the hidden page or race its replacement request.
   await page.evaluate(()=>window.fixture.holdPreview=true);

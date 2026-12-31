@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { requestLibrary } from "../../api";
 import { previewDelay, type PreviewFrame } from "../../playerPreview";
+import type { DeviceConfig } from "../../types";
 
 type Options = {
   visible: boolean;
   address: string;
+  config?: DeviceConfig;
   currentIndex: string;
   supported: boolean;
   operationBusy: boolean;
@@ -25,7 +27,7 @@ async function verifyFrameImage(dataUrl: string) {
   }
 }
 
-export function usePlayerPreview({visible,address,currentIndex,supported,operationBusy,mutation}: Options) {
+export function usePlayerPreview({visible,address,config,currentIndex,supported,operationBusy,mutation}: Options) {
   const [documentVisible, setDocumentVisible] = useState(() => !document.hidden);
   const [paused, setPaused] = useState(false);
   const [storedFrame, setFrame] = useState<(PreviewFrame & {session:string})>();
@@ -34,7 +36,11 @@ export function usePlayerPreview({visible,address,currentIndex,supported,operati
   const [now, setNow] = useState(Date.now);
   const refreshRequest = useRef<(() => void) | undefined>(undefined);
   const active = visible && documentVisible;
-  const session = `${address}\n${currentIndex}`;
+  // Depend on values rather than the project's object identity. Editing any device
+  // setting starts a new session, so an outstanding reply cannot restore its frame.
+  const configKey = config ? JSON.stringify([config.adbPath,config.address,config.root,
+    config.smilPath,config.packageName,config.activity]) : "";
+  const session = JSON.stringify([address,currentIndex,configKey]);
   const frame = active && supported && storedFrame?.session === session ? storedFrame : undefined;
 
   useEffect(() => {
@@ -46,7 +52,7 @@ export function usePlayerPreview({visible,address,currentIndex,supported,operati
   useEffect(() => {
     setFrame(undefined);
     setError("");
-  }, [address,currentIndex,visible,documentVisible,supported]);
+  }, [session,visible,documentVisible,supported]);
 
   useEffect(() => {
     if (!visible || !documentVisible || !frame) return;
@@ -73,11 +79,11 @@ export function usePlayerPreview({visible,address,currentIndex,supported,operati
       captureInFlight = true;
       setLoading(true);
       try {
-        const reply = await requestLibrary(address, {op:"preview"});
+        const reply = await requestLibrary(address, {op:"preview",config});
         if (disposed) return;
         if (!reply.preview) throw new Error("播放器未返回画面，请更新播放器后重试");
         // Keep the last usable frame if the browser cannot decode a new reply.
-        // Header and size validation in the native transport does not decode JPEG.
+        // Native header and size validation does not decode the JPEG or PNG image.
         await verifyFrameImage(reply.preview.dataUrl);
         if (disposed) return;
         const receivedAt = Date.now();
@@ -105,7 +111,7 @@ export function usePlayerPreview({visible,address,currentIndex,supported,operati
       clearTimeout(timer);
       if (refreshRequest.current === refresh) refreshRequest.current = undefined;
     };
-  }, [visible,documentVisible,supported,operationBusy,address,currentIndex,paused,mutation]);
+  }, [visible,documentVisible,supported,operationBusy,address,session,configKey,paused,mutation]);
 
   return {frame,error,loading,now,paused,setPaused,
     active,

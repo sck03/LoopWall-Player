@@ -22,4 +22,4 @@ adb -s $serial shell am instrument -w com.loopwall.previewvalidation/com.sagiadi
 
 此验证证明 Android 视图/视频 Surface 捕获链路，不能证明 C++ SMIL 排期、局域网 TLS 端到端、实体屏幕输出、声音或 RK3288 硬件解码。那些需要已有单元/接口测试和单独现场验收。
 
-2026-12-31 本机状态：Anode 返回未安装模拟器、无 AVD、无运行模拟器；精简编译 SDK 也不含 emulator 或系统镜像。因此本次只能编译测试 APK，尚未执行上述 Android 图像检查，不能将其描述为“视频图层实测通过”。
+2026-12-31 本轮状态：测试 APK 已离线编译通过。随后已按 Google 官方摘要校验并安装 Android Emulator 37.3.10，但 `emulator.exe -accel-check` 返回退出码 6，报告 `Android Emulator hypervisor driver is not installed on this machine`。因此在缺少加速驱动的实际阻碍处停止；未下载系统镜像、创建 AVD、启动模拟器或执行 instrumentation。上述 Android 图像检查仍待补，不能将其描述为“视频图层实测通过”；此次模拟器准备未接触现场设备。

@@ -1,5 +1,6 @@
 //! Read-only playback frames stay in memory. The UI cannot choose a file, URL or image format.
-use super::{transport, vault::Access};
+use super::{screen, transport, vault::Access};
+use crate::model::DeviceConfig;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -126,6 +127,7 @@ fn read_frame(stream: &mut impl Read, header: Value) -> Result<Value, String> {
         return Err(invalid());
     }
     let mut reply = serde_json::to_value(frame).map_err(|_| invalid())?;
+    reply["source"] = json!("application");
     reply["dataUrl"] = json!(format!(
         "data:image/jpeg;base64,{}",
         STANDARD.encode(&*bytes)
@@ -133,10 +135,35 @@ fn read_frame(stream: &mut impl Read, header: Value) -> Result<Value, String> {
     Ok(json!({"preview": reply}))
 }
 
-pub fn fetch(address: SocketAddr, access: &Access) -> Result<Value, String> {
+fn apply_screen(reply: &mut Value, capture: Result<screen::Screen, screen::Error>) {
+    let preview = &mut reply["preview"];
+    match capture {
+        Ok(screen) => {
+            // Playback state/progress came from TLS shortly before this display
+            // capture. Keep both timestamps instead of implying one atomic sample.
+            preview["playbackCapturedAt"] = preview["capturedAt"].clone();
+            preview["capturedAt"] = json!(screen.captured_at);
+            preview["width"] = json!(screen.width);
+            preview["height"] = json!(screen.height);
+            preview["dataUrl"] = json!(screen.data_url);
+            preview["source"] = json!("screen");
+        }
+        Err(error) => preview["screenError"] = json!(error.message()),
+    }
+}
+
+pub fn fetch(
+    address: SocketAddr,
+    access: &Access,
+    config: Option<&DeviceConfig>,
+) -> Result<Value, String> {
     let _capture = CAPTURE.try_lock().map_err(|_| "正在获取画面，请稍后刷新")?;
     let (mut channel, header) = transport::preview(address, access)?;
-    read_frame(&mut channel, header)
+    // Never reach ADB after any TLS authentication, metadata or image failure.
+    let mut reply = read_frame(&mut channel, header)?;
+    drop(channel);
+    apply_screen(&mut reply, screen::capture(address, config));
+    Ok(reply)
 }
 
 #[cfg(test)]
@@ -166,6 +193,7 @@ mod tests {
         let reply = read_frame(&mut Cursor::new(&bytes), metadata).unwrap();
         assert_eq!(reply["preview"]["video"]["positionMs"], 1200);
         assert_eq!(reply["preview"]["state"], "showing");
+        assert_eq!(reply["preview"]["source"], "application");
         assert!(reply["preview"].get("size").is_none());
         assert!(reply["preview"].get("unexpectedPath").is_none());
         assert_eq!(
@@ -226,6 +254,53 @@ mod tests {
             metadata["video"] = Value::Null;
             metadata["state"] = json!("idle");
             assert!(read_frame(&mut Cursor::new(bytes), metadata).is_ok());
+        }
+    }
+
+    #[test]
+    fn screen_success_keeps_authenticated_playback_state_and_timestamp() {
+        let bytes = jpeg(960, 540);
+        let mut reply = read_frame(&mut Cursor::new(&bytes), header(bytes.len())).unwrap();
+        apply_screen(
+            &mut reply,
+            Ok(screen::Screen {
+                data_url: "data:image/png;base64,fixture".into(),
+                width: 1080,
+                height: 1920,
+                captured_at: 1800000000100,
+            }),
+        );
+        assert_eq!(reply["preview"]["source"], "screen");
+        assert_eq!(reply["preview"]["width"], 1080);
+        assert_eq!(reply["preview"]["height"], 1920);
+        assert_eq!(reply["preview"]["capturedAt"], 1800000000100u64);
+        assert_eq!(reply["preview"]["playbackCapturedAt"], 1800000000000u64);
+        assert_eq!(reply["preview"]["video"]["positionMs"], 1200);
+        assert_eq!(reply["preview"]["state"], "showing");
+        assert!(reply["preview"].get("screenError").is_none());
+    }
+
+    #[test]
+    fn screen_failure_preserves_the_original_application_frame() {
+        let bytes = jpeg(960, 540);
+        for error in [
+            screen::Error::Unconfigured,
+            screen::Error::HostMismatch,
+            screen::Error::Unavailable,
+            screen::Error::Timeout,
+            screen::Error::Limit,
+            screen::Error::Invalid,
+        ] {
+            let mut reply = read_frame(&mut Cursor::new(&bytes), header(bytes.len())).unwrap();
+            let original = reply["preview"].clone();
+            apply_screen(&mut reply, Err(error));
+            let message = reply["preview"]
+                .as_object_mut()
+                .unwrap()
+                .remove("screenError")
+                .unwrap();
+            assert!(!message.as_str().unwrap().is_empty());
+            assert_eq!(reply["preview"], original);
         }
     }
 }

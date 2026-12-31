@@ -30,7 +30,8 @@ export type Library = {
 export type ProgramFile = { path: string; size: number; sha256: string };
 
 export type LibraryAction =
-  | { op: "profiles" | "probe" | "list" | "invite" | "cancelReturn" | "preview" }
+  | { op: "profiles" | "probe" | "list" | "invite" | "cancelReturn" }
+  | { op: "preview"; config?: DeviceConfig }
   | { op: "login"; password: string; fingerprint: string; remember: boolean }
   | { op: "pair"; fingerprint: string; code: string }
   | { op: "setPassword"; password: string }

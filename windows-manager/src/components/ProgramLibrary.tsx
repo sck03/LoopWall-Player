@@ -23,7 +23,7 @@ export function ProgramLibrary({ visible, project, onDeviceSettings, ...host }: 
   return <div className="pl">
     <PlayerStatus session={session} library={library} ask={ask} confirm={confirm} log={log}/>
     {error && <div className="pl-error" role="alert">{error}</div>}
-    <PlayerPreview visible={visible} address={session.address} currentIndex={library.currentIndex}
+    <PlayerPreview visible={visible} address={session.address} config={project.device} currentIndex={library.currentIndex}
       supported={library.previewSupported === true} operationBusy={session.operationBusy} mutation={session.mutation}/>
     <ProgramList session={session} library={library} project={project} {...host}/>
   </div>;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Maximize2, MonitorPlay, Pause, Play, RefreshCw, X } from "lucide-react";
 import { displayTime } from "../../programs";
-import { previewAge, previewStale, previewState, videoTime } from "../../playerPreview";
+import { previewAge, previewSource, previewStale, previewState, videoTime } from "../../playerPreview";
 import { Button } from "../ui";
 import { usePlayerPreview } from "./usePlayerPreview";
 import "./PlayerPreview.css";
@@ -36,6 +36,12 @@ export function PlayerPreview(props: Props) {
   const age = frame ? Math.floor(previewAge(frame,now)/1000) : 0;
   const image = frame && <img src={frame.dataUrl} alt="播放器最近一次获取的画面"
     width={frame.width} height={frame.height}/>;
+  const source = frame && previewSource(frame.source);
+  const sourceDetails = source && <div className="pl-preview-source">
+    <strong>{source.label}</strong>
+    {source.warning && <span className="pl-preview-warning">{source.warning}
+      {frame?.screenError && <> {frame.screenError}</>}</span>}
+  </div>;
 
   return <section className="panel pl-box pl-preview" aria-label="播放器画面">
     <div className="pl-head"><div><h2><MonitorPlay size={19}/>播放器画面</h2>
@@ -59,11 +65,12 @@ export function PlayerPreview(props: Props) {
       </div>
       <div className="pl-preview-meta">
         <div role="status"><strong>{status}</strong>{frame && <span> · {age} 秒前收到{stale || error ? "，以下为上次画面" : ""}</span>}</div>
-        {frame && <span>设备截图时间 {displayTime(frame.capturedAt)} · {frame.width} × {frame.height}</span>}
+        {frame && <span>{source?.timeLabel} {displayTime(frame.capturedAt)} · {frame.width} × {frame.height}</span>}
       </div>
+      {sourceDetails}
       {frame && <div className="pl-preview-details"><span>播放器报告：{previewState(frame.state)}</span>
         {frame.video && <span>视频进度 {videoTime(frame.video.positionMs)} / {videoTime(frame.video.durationMs)} · {frame.video.playing ? "报告为播放状态" : "报告为暂停或缓冲"}</span>}
-        {frame.missingLayers > 0 && <span className="pl-preview-warning">有 {frame.missingLayers} 个图层未取得，请在现场核对完整画面。</span>}
+        {frame.source !== "screen" && frame.missingLayers > 0 && <span className="pl-preview-warning">有 {frame.missingLayers} 个图层未取得，请在现场核对完整画面。</span>}
       </div>}
       {error && <div className="pl-preview-error" role="alert">{error}。请检查设备网络和播放器状态，可点击“刷新画面”重试。{!paused && "自动重试最长间隔 30 秒。"}</div>}
     </>}
@@ -72,7 +79,8 @@ export function PlayerPreview(props: Props) {
       <div className="pl-preview-dialog-content"><div className="pl-head"><h2 id="player-preview-title">播放器画面</h2>
         <button className="btn" autoFocus onClick={() => setEnlarged(false)}><X size={16}/>关闭预览</button></div>
         <div className="pl-preview-full">{image}</div>
-        <p>{status} · {age} 秒前收到。设备截图时间 {frame ? displayTime(frame.capturedAt) : "—"}</p>
+        {sourceDetails}
+        <p>{status} · {age} 秒前收到。{source?.timeLabel} {frame ? displayTime(frame.capturedAt) : "—"}</p>
       </div>
     </dialog>
   </section>;
