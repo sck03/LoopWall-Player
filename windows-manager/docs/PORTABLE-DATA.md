@@ -5,6 +5,7 @@ v0.1.1 起，应用默认在可执行文件同目录创建 `data`，不再将应
 | 路径 | 用途 |
 | --- | --- |
 | `data/device.json` | 默认设备连接与目标目录设置 |
+| `data/players/` | 已保存的播放器地址、固定证书指纹和受 Windows DPAPI 保护的凭据 |
 | `data/packages/` | 导入 ZIP 后保留目录结构的网页资源 |
 | `data/downloads/` | 应用维护中下载并通过摘要验证的 Player / Launcher APK |
 | `data/webview/` | WebView2 配置、缓存、网页存储及运行组件许可确认 |
@@ -28,6 +29,12 @@ $env:GARLIC_MANAGER_DATA_DIR = 'E:\GarlicManagerData'
 
 程序会将 `WEBVIEW2_USER_DATA_FOLDER` 设为本次数据根下的 `webview`，因此仅设置微软的这个环境变量不会改变本程序的隔离目录。自动测试应覆盖整个 `GARLIC_MANAGER_DATA_DIR`，或使用独立的可执行文件副本，不能用正式 `data` 保存测试许可确认。
 
+## 保留设备授权
+
+在同一台机器、同一 Windows 用户下升级前，关闭管理器并备份完整 `data`。更新后用「已保存授权」连接，核对设备身份、当前节目和定时计划。主管理凭据和选择记住的固定密码受当前 Windows 用户的 DPAPI 保护。不能靠复制目录把权限转给其他用户或电脑。
+
+换电脑时先保留旧主管理器的访问能力。按[节目库操作指南](PROGRAM-LIBRARY.md)办理一次性转移，或用独立的固定密码管理节目。切勿把本机运行目录作为分发包。
+
 ## 从旧版迁移
 
 当新数据目录尚无设备设置时，仅从旧版 `%LOCALAPPDATA%/local.garlic.manager/device.json` 复制能够通过解析的设置；不覆盖新目录已有设置，不删除旧设置。
@@ -38,7 +45,7 @@ $env:GARLIC_MANAGER_DATA_DIR = 'E:\GarlicManagerData'
 
 `scripts/package.ps1 -KeepPrevious -Zip` 先构建静态发布目录，确认现有便携目录没有运行中的程序，再将当前 `data` 复制到暂存目录。复制时校验目录、每个文件的大小与 SHA-256，拒绝越界路径、Junction 和符号链接；复制失败或源数据发生变化时不替换现有目录。
 
-提交时，原始便携目录及其原始 `data` 保留在 `.previous-*`，新便携目录包含校验后的数据副本，因此同路径更新后仍可访问原数据。请保留 `-KeepPrevious`，不要删除 `.previous-*`。正式打包仅继承当前便携目录下的 `data`，不会读取 `validation` 中的测试数据。
+提交时，原始便携目录及其原始 `data` 保留在 `.previous-*`，新便携目录包含校验后的数据副本，因此同路径更新后仍可访问原数据。使用 `-KeepPrevious` 保留回退副本。清理脚本只删除不含 `data` 的旧包。正式打包仅继承当前便携目录下的 `data`，不会读取 `validation` 中的测试数据。
 
 完整版目录为 `Garlic-Manager-Windows-x64`，精简版目录为 `Garlic-Manager-Windows-x64-Lite`，两者的默认 `data` 各自独立；打包只继承同模式目的目录中的数据，不自动从另一模式目录迁移。精简版只省略随包 `webview2` 引擎，需要电脑已有 Microsoft WebView2 Runtime；它仍将浏览器配置、缓存和许可确认保存在自己的 `data/webview`。若要在两版之间沿用数据，请先关闭程序，备份后复制完整 `data`，或为两版设置同一个明确的数据目录；不要同时用同一数据目录运行。
 

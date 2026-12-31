@@ -1,5 +1,25 @@
 # 构建与桌面验证
 
+## 0.2.0 节目库
+
+| 层次 | 结果与边界 |
+| --- | --- |
+| 前端 | 34 项 Vitest 和生产构建通过。Playwright 在 600、840、1280 像素宽窗口运行真实节目库组件及对话框，覆盖键盘提交、配对、固定密码、投送、回读与永久删除确认。设备响应由本地 IPC 测试夹具提供 |
+| Rust | 启用 `custom-protocol` 后，86 项常规库测试与 1 项命令权限测试通过。3 项默认跳过的集成测试分别在准备好环境后单独通过，覆盖隔离目录 ADB 往返、已签名 APK 解析和 Rust 与 Kotlin 的本机 TLS 通信 |
+| 实机 | [设备记录](DEVICE-VALIDATION.md)列出 ARMv7 真机的同签名升级、主管理登录、独立投送、定时切回及回读结果。设备调用通过管理器 Rust 后端执行。未在真实广告机上设置固定密码或转移主管理权 |
+| 便携版 | 校验前端许可、二进制依赖、静态文件摘要和包内说明。应用启动检查到 WebView2 首次许可界面。该版本未在真实 EXE 中逐步操作完整节目库流程 |
+
+在管理器源目录完成 `npm ci` 后可复验前端与不依赖设备的命令。浏览器检查需要本机 Edge、Chrome、Playwright Chromium 或用 `GARLIC_E2E_BROWSER_PATH` 指定兼容浏览器。
+
+```powershell
+npm test
+npm run build
+node scripts/program-library-e2e.mjs
+cargo test --locked --features custom-protocol --manifest-path src-tauri/Cargo.toml
+```
+
+测试目录和真实 `data/` 分开。不要把现场授权、屏幕截图或用户工程作为测试夹具。日常操作见[节目库指南](PROGRAM-LIBRARY.md)。
+
 ## 0.1.5 本地验证
 
 - Windows x64 上通过 25 项前端单元测试、生产构建和 10 组应用维护页检查。页面测试覆盖安装默认不授权、授权失败单独显示、取消撤销、换包拦截、撤销回读、普通 HOME、三种窗口宽度及浏览器预览限制。
