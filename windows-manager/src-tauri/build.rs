@@ -36,6 +36,7 @@ fn main() {
             "attempt_device_owner",
             "set_launcher_home",
             "control_launcher",
+            "manage_programs",
             "remove_test_owner",
         ]));
     tauri_build::try_build(attributes).expect("Tauri build failed");

@@ -50,7 +50,7 @@ pub fn cancel_current() -> Result<(), String> {
 fn take_cancel() -> bool {
     COMMIT_DEPTH.load(Ordering::SeqCst) == 0 && CANCEL_REQUESTED.swap(false, Ordering::SeqCst)
 }
-fn check_cancel() -> Result<(), String> {
+pub(crate) fn check_cancel() -> Result<(), String> {
     if take_cancel() {
         Err("设备任务已取消；未完成的暂存会清理，可重新执行".into())
     } else {
@@ -449,12 +449,12 @@ pub fn move_remote(config: &DeviceConfig, from: &str, to: &str) -> Result<(), St
 }
 
 #[derive(Debug)]
-struct LocalFile {
-    local: PathBuf,
-    relative: String,
-    size: u64,
+pub(crate) struct LocalFile {
+    pub local: PathBuf,
+    pub relative: String,
+    pub size: u64,
 }
-fn local_files(local: &Path) -> Result<(bool, Vec<LocalFile>), String> {
+pub(crate) fn local_files(local: &Path) -> Result<(bool, Vec<LocalFile>), String> {
     let meta = fs::symlink_metadata(local)
         .map_err(|e| format!("无法读取本地源 {}：{e}", local.display()))?;
     if meta.file_type().is_symlink() {

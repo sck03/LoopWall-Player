@@ -4,6 +4,7 @@ mod device;
 mod local;
 mod model;
 mod preview;
+mod programs;
 mod smil;
 mod storage;
 
@@ -251,6 +252,23 @@ async fn remove_test_owner(
     .map_err(|error| error.to_string())?
 }
 #[tauri::command]
+async fn manage_programs(
+    app: tauri::AppHandle,
+    address: String,
+    action: programs::Action,
+) -> Result<serde_json::Value, String> {
+    use tauri::Emitter;
+    let root = app.state::<storage::StoragePaths>().data_dir.join("players");
+    tauri::async_runtime::spawn_blocking(move || {
+        device::with_task(|| programs::manage(&root, &address, action, |message| {
+            let _ = app.emit("task-progress", serde_json::json!({"message":message}));
+        }))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 fn cancel_task() -> Result<(), String> {
     device::cancel_current()
 }
@@ -366,6 +384,7 @@ pub fn run() {
             upload_path,
             download_path,
             deploy_project,
+            manage_programs,
             apply_player,
             cancel_task
         ])

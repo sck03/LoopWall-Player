@@ -117,6 +117,7 @@ Complete locked Cargo and npm inventory, including build/development and non-Win
 | cargo | gdkx11-sys | 0.19.0 | MIT | [LICENSE](cargo/gdkx11-sys-0.19.0/LICENSE) |
 | cargo | gdkx11 | 0.19.0 | MIT | [COPYRIGHT](cargo/gdkx11-0.19.0/COPYRIGHT), [LICENSE](cargo/gdkx11-0.19.0/LICENSE) |
 | cargo | generic-array | 0.14.7 | MIT | [LICENSE](cargo/generic-array-0.14.7/LICENSE) |
+| cargo | getrandom | 0.2.17 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo/getrandom-0.2.17/LICENSE-APACHE), [LICENSE-MIT](cargo/getrandom-0.2.17/LICENSE-MIT) |
 | cargo | getrandom | 0.3.4 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo/getrandom-0.3.4/LICENSE-APACHE), [LICENSE-MIT](cargo/getrandom-0.3.4/LICENSE-MIT) |
 | cargo | getrandom | 0.4.4 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo/getrandom-0.4.4/LICENSE-APACHE), [LICENSE-MIT](cargo/getrandom-0.4.4/LICENSE-MIT) |
 | cargo | gio-sys | 0.22.11 | MIT | [LICENSE](cargo/gio-sys-0.22.11/LICENSE) |
@@ -248,9 +249,13 @@ Complete locked Cargo and npm inventory, including build/development and non-Win
 | cargo | regex | 1.13.2 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo/regex-1.13.2/LICENSE-APACHE), [LICENSE-MIT](cargo/regex-1.13.2/LICENSE-MIT) |
 | cargo | reqwest | 0.13.6 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo/reqwest-0.13.6/LICENSE-APACHE), [LICENSE-MIT](cargo/reqwest-0.13.6/LICENSE-MIT) |
 | cargo | rfd | 0.18.0 | MIT | [LICENSE](cargo/rfd-0.18.0/LICENSE) |
+| cargo | ring | 0.17.14 | Apache-2.0 AND ISC | [LICENSE](cargo/ring-0.17.14/LICENSE), [LICENSE-BoringSSL](cargo/ring-0.17.14/LICENSE-BoringSSL), [LICENSE-other-bits](cargo/ring-0.17.14/LICENSE-other-bits) |
 | cargo | roxmltree | 0.21.3 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo/roxmltree-0.21.3/LICENSE-APACHE), [LICENSE-MIT](cargo/roxmltree-0.21.3/LICENSE-MIT) |
 | cargo | rustc_version | 0.4.1 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo/rustc_version-0.4.1/LICENSE-APACHE), [LICENSE-MIT](cargo/rustc_version-0.4.1/LICENSE-MIT) |
 | cargo | rustc-hash | 2.1.5 | Apache-2.0 OR MIT | [LICENSE-APACHE](cargo/rustc-hash-2.1.5/LICENSE-APACHE), [LICENSE-MIT](cargo/rustc-hash-2.1.5/LICENSE-MIT) |
+| cargo | rustls-pki-types | 1.16.0 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo/rustls-pki-types-1.16.0/LICENSE-APACHE), [LICENSE-MIT](cargo/rustls-pki-types-1.16.0/LICENSE-MIT) |
+| cargo | rustls-webpki | 0.103.17 | ISC | [LICENSE](cargo/rustls-webpki-0.103.17/LICENSE) |
+| cargo | rustls | 0.23.49 | Apache-2.0 OR ISC OR MIT | [LICENSE-APACHE](cargo/rustls-0.23.49/LICENSE-APACHE), [LICENSE-ISC](cargo/rustls-0.23.49/LICENSE-ISC), [LICENSE-MIT](cargo/rustls-0.23.49/LICENSE-MIT) |
 | cargo | rustversion | 1.0.23 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo/rustversion-1.0.23/LICENSE-APACHE), [LICENSE-MIT](cargo/rustversion-1.0.23/LICENSE-MIT) |
 | cargo | same-file | 1.0.6 | Unlicense/MIT | [COPYING](cargo/same-file-1.0.6/COPYING), [LICENSE-MIT](cargo/same-file-1.0.6/LICENSE-MIT) |
 | cargo | schemars_derive | 0.8.22 | MIT | [LICENSE](cargo/schemars_derive-0.8.22/LICENSE) |
@@ -288,6 +293,7 @@ Complete locked Cargo and npm inventory, including build/development and non-Win
 | cargo | string_cache_codegen | 0.11.2 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo/string_cache_codegen-0.11.2/LICENSE-APACHE), [LICENSE-MIT](cargo/string_cache_codegen-0.11.2/LICENSE-MIT) |
 | cargo | string_cache | 0.11.0 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo/string_cache-0.11.0/LICENSE-APACHE), [LICENSE-MIT](cargo/string_cache-0.11.0/LICENSE-MIT) |
 | cargo | strsim | 0.11.1 | MIT | [LICENSE](cargo/strsim-0.11.1/LICENSE) |
+| cargo | subtle | 2.6.1 | BSD-3-Clause | [LICENSE](cargo/subtle-2.6.1/LICENSE) |
 | cargo | swift-rs | 1.0.9 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo/swift-rs-1.0.9/LICENSE-APACHE), [LICENSE-MIT](cargo/swift-rs-1.0.9/LICENSE-MIT) |
 | cargo | syn | 2.0.119 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo/syn-2.0.119/LICENSE-APACHE), [LICENSE-MIT](cargo/syn-2.0.119/LICENSE-MIT) |
 | cargo | syn | 3.0.12 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo/syn-3.0.12/LICENSE-APACHE), [LICENSE-MIT](cargo/syn-3.0.12/LICENSE-MIT) |
@@ -339,6 +345,7 @@ Complete locked Cargo and npm inventory, including build/development and non-Win
 | cargo | unicase | 2.10.0 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo/unicase-2.10.0/LICENSE-APACHE), [LICENSE-MIT](cargo/unicase-2.10.0/LICENSE-MIT) |
 | cargo | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | [LICENSE-APACHE](cargo/unicode-ident-1.0.27/LICENSE-APACHE), [LICENSE-MIT](cargo/unicode-ident-1.0.27/LICENSE-MIT), [LICENSE-UNICODE](cargo/unicode-ident-1.0.27/LICENSE-UNICODE) |
 | cargo | unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 | [COPYRIGHT](cargo/unicode-segmentation-1.14.0/COPYRIGHT), [LICENSE-APACHE](cargo/unicode-segmentation-1.14.0/LICENSE-APACHE), [LICENSE-MIT](cargo/unicode-segmentation-1.14.0/LICENSE-MIT) |
+| cargo | untrusted | 0.9.0 | ISC | [LICENSE.txt](cargo/untrusted-0.9.0/LICENSE.txt) |
 | cargo | url | 2.5.9 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo/url-2.5.9/LICENSE-APACHE), [LICENSE-MIT](cargo/url-2.5.9/LICENSE-MIT) |
 | cargo | urlpattern | 0.6.0 | MIT | [LICENSE](cargo/urlpattern-0.6.0/LICENSE) |
 | cargo | utf_types | 1.0.0 | Apache-2.0 OR MIT | [COPYRIGHT](cargo/utf_types-1.0.0/COPYRIGHT), [LICENSE-APACHE](cargo/utf_types-1.0.0/LICENSE-APACHE), [LICENSE-MIT](cargo/utf_types-1.0.0/LICENSE-MIT) |
@@ -372,12 +379,20 @@ Complete locked Cargo and npm inventory, including build/development and non-Win
 | cargo | winapi | 0.3.9 | MIT/Apache-2.0 | [LICENSE-APACHE](cargo/winapi-0.3.9/LICENSE-APACHE), [LICENSE-MIT](cargo/winapi-0.3.9/LICENSE-MIT) |
 | cargo | window-vibrancy | 0.8.1 | Apache-2.0 OR MIT | [LICENSE-APACHE](cargo/window-vibrancy-0.8.1/LICENSE-APACHE), [LICENSE-MIT](cargo/window-vibrancy-0.8.1/LICENSE-MIT), [LICENSE.spdx](cargo/window-vibrancy-0.8.1/LICENSE.spdx) |
 | cargo | windows_aarch64_gnullvm | 0.42.2 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows_aarch64_gnullvm-0.42.2/license-apache-2.0), [license-mit](cargo/windows_aarch64_gnullvm-0.42.2/license-mit) |
+| cargo | windows_aarch64_gnullvm | 0.52.6 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows_aarch64_gnullvm-0.52.6/license-apache-2.0), [license-mit](cargo/windows_aarch64_gnullvm-0.52.6/license-mit) |
 | cargo | windows_aarch64_msvc | 0.42.2 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows_aarch64_msvc-0.42.2/license-apache-2.0), [license-mit](cargo/windows_aarch64_msvc-0.42.2/license-mit) |
+| cargo | windows_aarch64_msvc | 0.52.6 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows_aarch64_msvc-0.52.6/license-apache-2.0), [license-mit](cargo/windows_aarch64_msvc-0.52.6/license-mit) |
 | cargo | windows_i686_gnu | 0.42.2 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows_i686_gnu-0.42.2/license-apache-2.0), [license-mit](cargo/windows_i686_gnu-0.42.2/license-mit) |
+| cargo | windows_i686_gnu | 0.52.6 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows_i686_gnu-0.52.6/license-apache-2.0), [license-mit](cargo/windows_i686_gnu-0.52.6/license-mit) |
+| cargo | windows_i686_gnullvm | 0.52.6 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows_i686_gnullvm-0.52.6/license-apache-2.0), [license-mit](cargo/windows_i686_gnullvm-0.52.6/license-mit) |
 | cargo | windows_i686_msvc | 0.42.2 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows_i686_msvc-0.42.2/license-apache-2.0), [license-mit](cargo/windows_i686_msvc-0.42.2/license-mit) |
+| cargo | windows_i686_msvc | 0.52.6 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows_i686_msvc-0.52.6/license-apache-2.0), [license-mit](cargo/windows_i686_msvc-0.52.6/license-mit) |
 | cargo | windows_x86_64_gnu | 0.42.2 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows_x86_64_gnu-0.42.2/license-apache-2.0), [license-mit](cargo/windows_x86_64_gnu-0.42.2/license-mit) |
+| cargo | windows_x86_64_gnu | 0.52.6 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows_x86_64_gnu-0.52.6/license-apache-2.0), [license-mit](cargo/windows_x86_64_gnu-0.52.6/license-mit) |
 | cargo | windows_x86_64_gnullvm | 0.42.2 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows_x86_64_gnullvm-0.42.2/license-apache-2.0), [license-mit](cargo/windows_x86_64_gnullvm-0.42.2/license-mit) |
+| cargo | windows_x86_64_gnullvm | 0.52.6 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows_x86_64_gnullvm-0.52.6/license-apache-2.0), [license-mit](cargo/windows_x86_64_gnullvm-0.52.6/license-mit) |
 | cargo | windows_x86_64_msvc | 0.42.2 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows_x86_64_msvc-0.42.2/license-apache-2.0), [license-mit](cargo/windows_x86_64_msvc-0.42.2/license-mit) |
+| cargo | windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows_x86_64_msvc-0.52.6/license-apache-2.0), [license-mit](cargo/windows_x86_64_msvc-0.52.6/license-mit) |
 | cargo | windows-collections | 0.3.2 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows-collections-0.3.2/license-apache-2.0), [license-mit](cargo/windows-collections-0.3.2/license-mit) |
 | cargo | windows-core | 0.62.2 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows-core-0.62.2/license-apache-2.0), [license-mit](cargo/windows-core-0.62.2/license-mit) |
 | cargo | windows-future | 0.3.2 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows-future-0.3.2/license-apache-2.0), [license-mit](cargo/windows-future-0.3.2/license-mit) |
@@ -390,8 +405,10 @@ Complete locked Cargo and npm inventory, including build/development and non-Win
 | cargo | windows-strings | 0.5.1 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows-strings-0.5.1/license-apache-2.0), [license-mit](cargo/windows-strings-0.5.1/license-mit) |
 | cargo | windows-sys | 0.101.0 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows-sys-0.101.0/license-apache-2.0), [license-mit](cargo/windows-sys-0.101.0/license-mit) |
 | cargo | windows-sys | 0.45.0 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows-sys-0.45.0/license-apache-2.0), [license-mit](cargo/windows-sys-0.45.0/license-mit) |
+| cargo | windows-sys | 0.52.0 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows-sys-0.52.0/license-apache-2.0), [license-mit](cargo/windows-sys-0.52.0/license-mit) |
 | cargo | windows-sys | 0.61.2 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows-sys-0.61.2/license-apache-2.0), [license-mit](cargo/windows-sys-0.61.2/license-mit) |
 | cargo | windows-targets | 0.42.2 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows-targets-0.42.2/license-apache-2.0), [license-mit](cargo/windows-targets-0.42.2/license-mit) |
+| cargo | windows-targets | 0.52.6 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows-targets-0.52.6/license-apache-2.0), [license-mit](cargo/windows-targets-0.52.6/license-mit) |
 | cargo | windows-threading | 0.2.1 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows-threading-0.2.1/license-apache-2.0), [license-mit](cargo/windows-threading-0.2.1/license-mit) |
 | cargo | windows-version | 0.1.7 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows-version-0.1.7/license-apache-2.0), [license-mit](cargo/windows-version-0.1.7/license-mit) |
 | cargo | windows | 0.62.2 | MIT OR Apache-2.0 | [license-apache-2.0](cargo/windows-0.62.2/license-apache-2.0), [license-mit](cargo/windows-0.62.2/license-mit) |
@@ -406,6 +423,7 @@ Complete locked Cargo and npm inventory, including build/development and non-Win
 | cargo | yoke | 0.8.4 | Unicode-3.0 | [LICENSE](cargo/yoke-0.8.4/LICENSE) |
 | cargo | zerofrom-derive | 0.1.8 | Unicode-3.0 | [LICENSE](cargo/zerofrom-derive-0.1.8/LICENSE) |
 | cargo | zerofrom | 0.1.8 | Unicode-3.0 | [LICENSE](cargo/zerofrom-0.1.8/LICENSE) |
+| cargo | zeroize | 1.9.2 | Apache-2.0 OR MIT | [LICENSE-APACHE](cargo/zeroize-1.9.2/LICENSE-APACHE), [LICENSE-MIT](cargo/zeroize-1.9.2/LICENSE-MIT) |
 | cargo | zerotrie | 0.2.5 | Unicode-3.0 | [LICENSE](cargo/zerotrie-0.2.5/LICENSE) |
 | cargo | zerovec-derive | 0.11.7 | Unicode-3.0 | [LICENSE](cargo/zerovec-derive-0.11.7/LICENSE) |
 | cargo | zerovec | 0.11.9 | Unicode-3.0 | [LICENSE](cargo/zerovec-0.11.9/LICENSE) |

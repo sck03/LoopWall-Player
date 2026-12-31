@@ -6,7 +6,20 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { verifyLicenses } from './verify-licenses.mjs';
+import { missingLockedPackages, verifyLicenses } from './verify-licenses.mjs';
+
+test('checks exact locked versions, scoped npm packages and transitive crates', () => {
+  const metadata = { packages: [
+    { name: 'manager', version: '0.2.0', source: null },
+    { name: 'tls', version: '1.0.2', source: 'registry' },
+  ] };
+  const lock = { packages: { '': {}, 'node_modules/sub/node_modules/@test/app': { version: '2' } } };
+  const inventory = [{ ecosystem: 'cargo', name: 'tls', version: '1.0.1' }];
+  assert.deepEqual(missingLockedPackages(inventory, metadata, lock), ['cargo/tls@1.0.2', 'npm/@test/app@2']);
+  inventory.push({ ecosystem: 'npm', name: '@test/app', version: '2' },
+    { ecosystem: 'cargo', name: 'tls', version: '1.0.2' });
+  assert.deepEqual(missingLockedPackages(inventory, metadata, lock), []);
+});
 
 const licenseText = 'Example license\nPermission is granted.\n';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');

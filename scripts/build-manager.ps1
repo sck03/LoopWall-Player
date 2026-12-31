@@ -25,7 +25,12 @@ try {
     if (-not $Objdump) { $Objdump = (Get-Command objdump.exe -ErrorAction Stop).Source }
     Invoke-Checked node @('scripts/verify-version.mjs')
     Invoke-Checked node @('--test', 'scripts/verify-licenses.node-test.mjs')
-    Invoke-Checked node @('scripts/verify-licenses.mjs')
+    $cacheRoot = Join-Path $managerRoot 'build-cache'
+    New-Item -ItemType Directory -Path $cacheRoot -Force | Out-Null
+    $metadata = & cargo metadata --locked --format-version 1 --manifest-path src-tauri/Cargo.toml
+    if ($LASTEXITCODE -ne 0) { throw 'cargo metadata failed' }
+    [IO.File]::WriteAllText((Join-Path $cacheRoot 'cargo-metadata.json'), ($metadata -join "`n"), [Text.UTF8Encoding]::new($false))
+    Invoke-Checked node @('scripts/verify-licenses.mjs', '--locked')
     Invoke-Checked npm.cmd @('ci')
     Invoke-Checked npm.cmd @('test')
     Invoke-Checked npm.cmd @('run', 'build')
@@ -34,11 +39,6 @@ try {
     Invoke-Checked cargo @('test', '--locked', '--target-dir', $cargoTarget, '--target', $cargoPlatform, '--features', 'custom-protocol', '--manifest-path', 'src-tauri/Cargo.toml', '--lib')
     Invoke-Checked cargo @('build', '--locked', '--target-dir', $cargoTarget, '--target', $cargoPlatform, '--release', '--features', 'custom-protocol', '--manifest-path', 'src-tauri/Cargo.toml')
     $executable = Join-Path $cargoTarget "$cargoPlatform/release/garlic-manager.exe"
-    $cacheRoot = Join-Path $managerRoot 'build-cache'
-    New-Item -ItemType Directory -Path $cacheRoot -Force | Out-Null
-    $metadata = & cargo metadata --locked --format-version 1 --manifest-path src-tauri/Cargo.toml
-    if ($LASTEXITCODE -ne 0) { throw 'cargo metadata failed' }
-    [IO.File]::WriteAllText((Join-Path $cacheRoot 'cargo-metadata.json'), ($metadata -join "`n"), [Text.UTF8Encoding]::new($false))
     if ($Package -in @('Full', 'Both') -and -not $WebViewRuntime) {
         $runtime = Get-Content -LiteralPath (Join-Path $repositoryRoot 'config/manager-runtime.json') -Raw | ConvertFrom-Json
         $cab = Join-Path $cacheRoot "WebView2-$($runtime.version)-x64.cab"

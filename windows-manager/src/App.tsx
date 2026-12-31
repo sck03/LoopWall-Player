@@ -8,6 +8,7 @@ import {
 } from "react";
 import {
   LayoutDashboard,
+  ListVideo,
   Layers3,
   FolderOpen,
   CalendarDays,
@@ -65,6 +66,7 @@ import { FormDialog, type DialogSpec, type Field } from "./components/FormDialog
 import { PreviewMedia, SimulatedRegion } from "./components/PreviewMedia";
 import { ScheduleFields, weekdayLabels } from "./components/ScheduleFields";
 import { AppMaintenance } from "./components/AppMaintenance";
+import { ProgramLibrary } from "./components/ProgramLibrary";
 import { requestRuntimeNotice } from "./runtimeConsent";
 import { createCloseGuard } from "./closeGuard";
 import { fitCanvasScale, stepCanvasScale } from "./canvas";
@@ -88,7 +90,7 @@ import {
   joinRemote,
 } from "./types";
 
-type Page = "editor" | "assets" | "calendar" | "files" | "publish" | "maintenance";
+type Page = "editor" | "assets" | "calendar" | "programs" | "files" | "publish" | "maintenance";
 type Log = { time: string; message: string; error?: boolean };
 const colors = [
   "#24a98d",
@@ -1114,6 +1116,12 @@ export default function App() {
       icon: <CalendarDays size={19} />,
     },
     {
+      id: "programs",
+      label: "设备节目库",
+      sub: "PROGRAMS",
+      icon: <ListVideo size={19} />,
+    },
+    {
       id: "files",
       label: "设备文件",
       sub: "DEVICE",
@@ -1295,6 +1303,8 @@ export default function App() {
                     ? "管理本地素材、在线网页与设备路径映射。"
                     : page === "calendar"
                       ? "按日期、星期与每日时段自动播放，由广告机独立执行。"
+                      : page === "programs"
+                        ? "直接连接播放器，保存多份节目，按需切换或定时恢复。"
                       : page === "files"
                         ? "直接管理广告机存储目录中的文件与资源包。"
                         : page === "maintenance"
@@ -1338,6 +1348,8 @@ export default function App() {
                     导入素材
                   </Button>
                 </>
+              ) : page === "programs" ? (
+                <Button onClick={() => setPage("editor")}><Pencil size={16} />编辑当前工程</Button>
               ) : page === "files" ? (
                 <Button
                   kind="primary"
@@ -2779,6 +2791,11 @@ export default function App() {
             </>
           )}
 
+          <div hidden={page !== "programs"}>
+            <ProgramLibrary visible={page === "programs"} project={project}
+              run={run} log={log} confirm={confirm} ask={ask}
+              onDeviceSettings={() => setPage("files")} />
+          </div>
           <div hidden={page !== "maintenance"}>
             <AppMaintenance
               config={project.device}

@@ -21,7 +21,21 @@ async function sha256(file) {
   return digest.digest('hex');
 }
 
-export async function verifyLicenses(directory = defaultDirectory) {
+export function missingLockedPackages(dependencies, metadata, lock) {
+  const names = new Set(dependencies.map(pkg => `${pkg?.ecosystem}/${pkg?.name}@${pkg?.version}`));
+  const expected = new Set();
+  for (const pkg of metadata.packages) {
+    if (pkg.source) expected.add(`cargo/${pkg.name}@${pkg.version}`);
+  }
+  for (const [location, pkg] of Object.entries(lock.packages)) {
+    if (!location) continue;
+    const name = pkg.name || location.split('node_modules/').pop();
+    expected.add(`npm/${name}@${pkg.version}`);
+  }
+  return [...expected].filter(key => !names.has(key)).sort();
+}
+
+export async function verifyLicenses(directory = defaultDirectory, checkLocks = false) {
   const licensesDirectory = path.resolve(directory);
   const report = { licensesDirectory, dependencies: 0, licenseFiles: 0, verifiedFiles: 0, errors: [] };
   const inventoryPath = path.join(licensesDirectory, 'DEPENDENCIES.json');
@@ -49,6 +63,13 @@ export async function verifyLicenses(directory = defaultDirectory) {
     return report;
   }
   report.dependencies = inventory.dependencies.length;
+  if (checkLocks) {
+    const root = path.dirname(licensesDirectory);
+    const read = async file => JSON.parse(await fs.readFile(path.join(root, file), 'utf8'));
+    const missing = missingLockedPackages(inventory.dependencies,
+      await read('build-cache/cargo-metadata.json'), await read('package-lock.json'));
+    for (const pkg of missing) report.errors.push(`Missing locked dependency: ${pkg}`);
+  }
   const realDirectory = await fs.realpath(licensesDirectory);
   for (const [index, dependency] of inventory.dependencies.entries()) {
     const label = isObject(dependency) ? `${dependency.ecosystem ?? 'dependency'}:${dependency.name ?? index}@${dependency.version ?? '?'}` : `dependencies[${index}]`;
@@ -91,7 +112,8 @@ export async function verifyLicenses(directory = defaultDirectory) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const report = await verifyLicenses(process.argv[2]);
+  const report = await verifyLicenses(process.argv.slice(2).find(arg => arg !== '--locked'),
+    process.argv.includes('--locked'));
   console.log(JSON.stringify(report, null, 2));
   if (report.errors.length) process.exitCode = 1;
 }

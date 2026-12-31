@@ -10,6 +10,12 @@ on:
         default: Lite
   push:
     tags: ['manager-v*']
+    branches: [main]
+    paths:
+      - 'windows-manager/**'
+      - 'scripts/build-manager.ps1'
+      - 'config/manager-runtime.json'
+      - '.github/workflows/build-manager.yml'
   pull_request:
     paths:
       - 'windows-manager/**'
@@ -60,8 +66,10 @@ jobs:
       - name: Build, test and verify portable archives
         shell: pwsh
         env:
-          PACKAGE_MODE: ${{ github.event_name == 'push' && 'Both' || inputs.package || 'Lite' }}
+          PACKAGE_MODE: ${{ github.ref_type == 'tag' && 'Both' || inputs.package || 'Lite' }}
         run: ./scripts/build-manager.ps1 -Package $env:PACKAGE_MODE
+      - name: Test the program library UI with local fixtures
+        run: node windows-manager/scripts/program-library-e2e.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-manager-x64
