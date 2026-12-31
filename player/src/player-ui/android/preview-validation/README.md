@@ -16,7 +16,7 @@ adb -s $serial shell wm dismiss-keyguard
 adb -s $serial shell am instrument -w com.loopwall.previewvalidation/com.sagiadinos.garlic.player.java.PreviewInstrumentation
 ```
 
-通过时输出 `PASS` 和 `INSTRUMENTATION_CODE: -1`。测试对 `meet` 与 `slice` 两种适配分别检查：真实 SurfaceView 视频帧经生产 `PlayerPreviewSource` / `PlaybackCompositor` 编码为可解码且有非黑像素的 JPEG；两帧间视频进度推进且解码像素变化；`missingLayers=0`；暂停状态回读正确；黑屏图层覆盖视频；Activity 结束后拒绝采集。测试视频只有 4 秒，两帧相隔约 0.9 秒以避免循环边界造成进度回退。没有绘制测试标记或彩色背景来冒充视频画面。
+通过时输出 `PASS` 和 `INSTRUMENTATION_CODE: -1`。测试对 `meet` 与 `slice` 两种适配分别检查：真实 SurfaceView 视频帧经生产 `PlayerPreviewSource` / `PlaybackCompositor` 编码为可解码且有非黑像素的 JPEG；两帧间视频进度推进且解码像素变化；`missingLayers=0`；暂停状态回读正确；黑屏图层覆盖视频；Activity 结束后拒绝采集。测试视频只有 4 秒且不循环，两帧相隔约 0.9 秒；若模拟器过慢导致播放结束或进度未推进，测试会失败。没有绘制测试标记或彩色背景来冒充视频画面。
 
 报告和 6 张 JPEG 在测试应用私有目录 `files/preview-evidence`。可用已指定的模拟器执行 `adb -s $serial shell run-as com.loopwall.previewvalidation cat files/preview-evidence/report.json` 查看报告；若要导出 JPEG，使用二进制安全的 `adb exec-out run-as ... cat ...` 重定向工具。验收后卸载 `com.loopwall.previewvalidation` 即可删除这些数据。
 

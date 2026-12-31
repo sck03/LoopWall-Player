@@ -45,4 +45,3 @@ tasks.named('preBuild') { dependsOn production, media }
 tasks.configureEach {
     if (name.startsWith('compile') && name.endsWith('Kotlin')) dependsOn production
 }
-

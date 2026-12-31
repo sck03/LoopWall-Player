@@ -69,4 +69,3 @@ class PreviewFixtureActivity : Activity(), Media.Reports {
         super.onDestroy()
     }
 }
-

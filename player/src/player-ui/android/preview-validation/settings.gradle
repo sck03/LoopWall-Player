@@ -5,4 +5,3 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = 'loopwall-preview-validation'
-
