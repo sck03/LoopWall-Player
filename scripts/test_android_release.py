@@ -122,7 +122,7 @@ class Signing(unittest.TestCase):
         with ZipFile(self.apk, "w") as apk:
             apk.writestr("AndroidManifest.xml", b"fixture")
         self.badging = ("package: name='com.sagiadinos.garlic.launcher' versionCode='1004' "
-                        f"versionName='v{LAUNCHER}'\nsdkVersion:'25'\n")
+                        f"versionName='v{LAUNCHER}' compileSdkVersion='36'\nsdkVersion:'25'\ntargetSdkVersion:'29'\n")
         self.report = ("Verified using v2 scheme (APK Signature Scheme v2): true\n"
                        "Signer #1 certificate SHA-256 digest: " + signing.CERTIFICATE + "\n")
 
@@ -136,8 +136,7 @@ class Signing(unittest.TestCase):
 
     def test_new_unsigned_builds_require_compile_36_but_keep_target_29(self):
         for compile_sdk, target, valid in [(36, 29, True), (34, 29, False), (36, 36, False)]:
-            data = self.badging.replace("\nsdkVersion", f" compileSdkVersion='{compile_sdk}'\nsdkVersion")
-            data += f"targetSdkVersion:'{target}'\n"
+            data = self.badging.replace("='36'", f"='{compile_sdk}'").replace(":'29'", f":'{target}'")
             with self.subTest(compile=compile_sdk, target=target), \
                     patch.object(signing, "sdk_tools", return_value=self.root), \
                     patch.object(signing, "run", side_effect=[data, ""]):
@@ -146,6 +145,27 @@ class Signing(unittest.TestCase):
                 else:
                     with self.assertRaises(ValueError):
                         signing.verify_apk(self.apk, *self.package, signed=False)
+
+    def test_sdk_34_exception_is_only_for_the_three_signed_player_archives(self):
+        abi = signing.PLAYER_ABIS[0]
+        with ZipFile(self.apk, "a") as apk:
+            for name in ("libcore.so", "libgarlic-player.so", "libc++_shared.so"):
+                apk.writestr(f"lib/{abi}/{name}", b"fixture")
+        for number in (1084, 1085, 1086, 1087):
+            version = f"2.0.0-loopwall.{number}"
+            data = (f"package: name='com.sagiadinos.garlic.player' versionCode='{20000000 + number}' "
+                    f"versionName='v{version}' compileSdkVersion='34'\nsdkVersion:'25'\ntargetSdkVersion:'29'\n")
+            for signed in (True, False):
+                with self.subTest(number=number, signed=signed), \
+                        patch.object(signing, "sdk_tools", return_value=self.root), \
+                        patch.object(signing, "run", side_effect=[data, "", self.report]):
+                    if signed and number <= 1086:
+                        self.assertEqual(20000000 + number, signing.verify_apk(self.apk, "player", version, abi))
+                    else:
+                        with self.assertRaisesRegex(ValueError, "compile SDK"):
+                            signing.verify_apk(self.apk, "player", version, abi, signed=signed)
+        with self.assertRaisesRegex(ValueError, "compile SDK"):
+            self.verify(badging=self.badging.replace("='36'", "='34'"))
 
     def test_aapt_receives_only_filename_under_non_ascii_folder(self):
         parent = self.root / "签名验证"

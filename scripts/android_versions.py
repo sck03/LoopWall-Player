@@ -11,7 +11,7 @@ from pathlib import Path
 FIRST = {"launcher": 1004, "player": 1084}
 # Keep the highest builds distributed outside Releases here even after Actions
 # artifacts expire. This does not change which existing signed APKs we can verify.
-DELIVERED = {"launcher": 1004, "player": 1084}  # Actions run 52854695657
+DELIVERED = {"launcher": 1007, "player": 1087}  # Actions run 52900357849
 BASE = {"launcher": "1.0.0-loopwall", "player": "2.0.0-loopwall"}
 MAX_BUILD = {"launcher": 2100000000, "player": 2079999999}
 VERSION = r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+)?\.([1-9][0-9]{0,9})"

@@ -7,6 +7,18 @@ import android.os.Binder
 import android.os.Bundle
 import java.util.concurrent.atomic.AtomicReference
 
+// Android 7's content command puts both :i: and :l: extras into a Long.
+// Validate before narrowing so an oversized value cannot wrap to a valid port.
+internal fun provisioningPort(value: Any?): Int {
+    val number = when (value) {
+        is Int -> value.toLong()
+        is Long -> value
+        else -> throw IllegalArgumentException("Expected an integer port")
+    }
+    require(number in 1024L..65535L)
+    return number.toInt()
+}
+
 /** Only an authorized Android shell can register the digest. No credentials travel through ADB. */
 class ManagementProvisioning : ContentProvider() {
     companion object {
@@ -18,8 +30,9 @@ class ManagementProvisioning : ContentProvider() {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
         val uid = Binder.getCallingUid()
         if (uid != 2000 && uid != 0) throw SecurityException("Authorized Android shell required")
-        val port = extras?.getInt("port", 0) ?: 0
-        require(method == "provision" && arg != null && ProgramFiles.digestPattern.matches(arg) && port in 1024..65535)
+        require(method == "provision" && arg != null && ProgramFiles.digestPattern.matches(arg))
+        @Suppress("DEPRECATION") // Bundle has no typed getter accepting both integer widths.
+        val port = provisioningPort(extras?.get("port"))
         val response = try {
             active.get()?.provision(port, arg, extras?.getBoolean("replace", false) == true) ?: "not_running"
         } catch (_: Exception) { "unavailable" }
