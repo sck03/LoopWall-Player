@@ -92,6 +92,8 @@ public class GarlicActivity extends Activity implements Media.Reports
     private final Runnable   display_values = this::refreshDisplayValues;
     private static final long DISPLAY_VALUES_MS = 300000L; // like the resource log of the core
     private volatile NativeCore core; // volatile: the watchdog reads it in its thread
+    private ManagementController management;
+    private android.app.AlertDialog settingsDialog;
     private Stage         stage;
     private LinearLayout  loading;
     private TextView      loading_text;
@@ -158,6 +160,10 @@ public class GarlicActivity extends Activity implements Media.Reports
     protected void onDestroy()
     {
         watchdog.stop();
+        if (management != null)
+            management.close();
+        if (settingsDialog != null)
+            settingsDialog.dismiss();
         ui.removeCallbacks(display_values);
         unregisterReceiver(config_receiver);
         unregisterReceiver(index_receiver);
@@ -280,9 +286,25 @@ public class GarlicActivity extends Activity implements Media.Reports
             launcher.takeOverSchedule();
         drain();
         takeLauncherDefaults();
+        management = new ManagementController(this, ui, new ProgramLibrary.Player() {
+            @Override public String current() throws Exception
+            {
+                return new JSONObject(core.settings()).getString("indexUri");
+            }
+
+            @Override public void select(String uri) throws Exception
+            {
+                JSONObject next = new JSONObject(core.settings());
+                String failed = core.changeSettings(next.put("indexUri", uri).toString());
+                if (failed != null)
+                    throw new IOException("播放器拒绝了节目入口");
+                if (settingsDialog != null)
+                    settingsDialog.dismiss();
+            }
+        });
         // without an index the settings dialog comes first, Cancel ends the player (garlic-lib)
         if (settings().optString("indexUri").isEmpty())
-            Dialogs.settings(this, core, true, this::finish);
+            settingsDialog = Dialogs.settings(this, core, true, this::finish, this::openManagement);
     }
 
     /**
@@ -952,6 +974,11 @@ public class GarlicActivity extends Activity implements Media.Reports
     {
         if (event.getAction() != KeyEvent.ACTION_DOWN || core == null)
             return super.dispatchKeyEvent(event);
+        if (event.getKeyCode() == KeyEvent.KEYCODE_MENU && event.getRepeatCount() == 0)
+        {
+            openMenu();
+            return true;
+        }
         if (event.isCtrlPressed())
         {
             switch (event.getKeyCode())
@@ -974,13 +1001,19 @@ public class GarlicActivity extends Activity implements Media.Reports
     private void openMenu()
     {
         fast_touches = 0;
-        Dialogs.menu(this, this::openSettings, this::openDebug, this::quit);
+        Dialogs.menu(this, this::openSettings, this::openManagement, this::openDebug, this::quit);
+    }
+
+    private void openManagement()
+    {
+        if (management != null)
+            management.show();
     }
 
     private void openSettings()
     {
         if (core != null)
-            Dialogs.settings(this, core, false, null);
+            settingsDialog = Dialogs.settings(this, core, false, null, this::openManagement);
     }
 
     private void openDebug()

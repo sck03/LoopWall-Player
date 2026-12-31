@@ -94,7 +94,7 @@ final class Dialogs
      * After show(): the width of the sdl dialog in its points (at most the screen) and the content shining through
      * the dialog's backgrounds; buttons and fields stay opaque
      */
-    private static void finish(AlertDialog dialog, Context ui, int points)
+    static void finish(AlertDialog dialog, Context ui, int points)
     {
         DisplayMetrics metrics = ui.getResources().getDisplayMetrics();
         int width = Math.min(Math.round(points * metrics.density), metrics.widthPixels);
@@ -111,17 +111,19 @@ final class Dialogs
                 translucent(((ViewGroup) view).getChildAt(i));
     }
 
-    /** Settings, Information, Exit */
-    static void menu(Activity activity, Runnable settings, Runnable debug, Runnable exit)
+    static void menu(Activity activity, Runnable settings, Runnable management, Runnable debug, Runnable exit)
     {
         Context ui = scaled(activity);
         new AlertDialog.Builder(ui, DIALOG_THEME)
             .setTitle(R.string.app_name)
-            .setItems(new CharSequence[]{ui.getString(R.string.menu_settings), ui.getString(R.string.menu_information),
+            .setItems(new CharSequence[]{ui.getString(R.string.menu_settings), ui.getString(R.string.menu_management),
+                                        ui.getString(R.string.menu_information),
                                         ui.getString(R.string.menu_exit)}, (dialog, which) -> {
                 if (which == 0)
                     settings.run();
                 else if (which == 1)
+                    management.run();
+                else if (which == 2)
                     debug.run();
                 else
                     exit.run();
@@ -132,7 +134,7 @@ final class Dialogs
     /**
      * Player name, content URL, HTTP server on/off and port; an error of the core keeps the dialog open.
      */
-    static void settings(Activity activity, NativeCore core, boolean required, Runnable cancelled)
+    static AlertDialog settings(Activity activity, NativeCore core, boolean required, Runnable cancelled, Runnable management)
     {
         JSONObject current;
         try
@@ -166,6 +168,7 @@ final class Dialogs
         AlertDialog dialog = new AlertDialog.Builder(ui, DIALOG_THEME)
             .setTitle(R.string.settings_title)
             .setView(scroll)
+            .setNeutralButton(R.string.menu_management, null)
             .setPositiveButton(R.string.action_save, null)
             .setNegativeButton(R.string.action_cancel, (d, w) -> {
                 if (cancelled != null)
@@ -202,7 +205,9 @@ final class Dialogs
             error.setVisibility(View.VISIBLE);
         }));
         dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> management.run());
         finish(dialog, ui, 640);
+        return dialog;
     }
 
     /**
@@ -435,7 +440,7 @@ final class Dialogs
         }
     }
 
-    private static LinearLayout column(Context context)
+    static LinearLayout column(Context context)
     {
         LinearLayout layout = new LinearLayout(context);
         layout.setOrientation(LinearLayout.VERTICAL);

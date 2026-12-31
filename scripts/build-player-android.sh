@@ -88,7 +88,7 @@ printf 'v%s\n' "$version" > "$version_file"
 bash "$android_dir/build-native.sh" "$abi" Release
 (
   cd -- "$android_dir"
-  bash ./gradlew --no-daemon --console=plain "-PplayerAbi=$abi" "assemble$variant"
+  bash ./gradlew --no-daemon --console=plain "-PplayerAbi=$abi" testDebugUnitTest "assemble$variant"
 )
 lower_variant=$(printf '%s' "$variant" | tr '[:upper:]' '[:lower:]')
 suffix=
