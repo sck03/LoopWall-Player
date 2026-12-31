@@ -25,11 +25,11 @@ LoopWall 独立维护 Android 播放器界面、JNI、Launcher、Windows 管理�
 
 查看 Actions 摘要及保留 14 天的 `garlic-upstream-sync-<run>-<attempt>`。失败时包含阶段、状态、未合并索引和差异，获取上游后还会记录官方 SHA。不要盲目应用冲突快照。先在独立克隆检出审查分支或 `main`，获取相应的官方提交，运行 `python3 scripts/upstream-config.py prepare <官方SHA> <仓库外日志目录>`。解决冲突并复核同步记录、依赖与路径，提交前后核对差异。范围外适配应单独审查。上游历史重写时需先确认新的可信基线。
 
-本地只检查规则与夹具可执行以下命令，无需远端写权限。
+本地用 Git、Bash 和 Python 3 运行规则及同步流程测试。测试使用临时仓库，无需远端写权限。Windows 可使用 Git Bash，并确认 `python3` 可用。
 
 ```bash
 bash -n scripts/sync-garlic-upstream.sh
-python3 -B -m unittest discover -s scripts/tests -p 'test_upstream_config.py' -v
+python3 -B -m unittest discover -s scripts/tests -p 'test_upstream*.py' -v
 python3 scripts/upstream-config.py identity
 ```
 

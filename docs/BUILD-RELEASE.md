@@ -20,7 +20,7 @@ $env:RUSTUP_TOOLCHAIN = 'stable-x86_64-pc-windows-gnu'
 
 入口先校验 npm、Cargo、Tauri 与锁文件中的应用版本，再执行 `npm ci`、前端测试/构建、Cargo 锁定依赖的库测试和 `command_permissions` 权限测试、release 构建、DLL 依赖收集、便携目录和 ZIP 校验。测试使用独立 test profile，关闭调试信息和 LTO，减少测试链接时间及中间产物；成品继续使用 release 的 LTO、strip 与 abort 配置。两者都显式启用 `custom-protocol`，避免发布 EXE 尝试连接开发服务器；test 与 release 会分别保留各自需要的构建缓存，各阶段记录实际耗时。便携目录和 ZIP 均需包含离线节目库指南及数据保留说明。输出在 `windows-manager/release/`，不包含个人 `data/`。Full 的 Fixed Runtime 不裁剪内部文件；Lite 需要目标电脑已有系统 WebView2。未提供代码签名证书的 Windows EXE 没有 Authenticode 签名。
 
-发布：确认 `package.json`、Cargo 与 Tauri 版本一致后，推送 `manager-v<版本>` 标签，例如 `manager-v0.1.4`。标签必须与管理器版本匹配；工作流构建 Both，全部校验通过后发布该标签的 GitHub Release。日常提交 main 不自动发布。历史本地 v0.1.1 包的大小/摘要见 [交付记录](WINDOWS-MANAGER-0.1.1.md)。新构建工具链或随包文档变化会产生新的摘要，不应沿用旧摘要。
+公开发布前，确认 `package.json`、Cargo 与 Tauri 版本一致，再推送匹配的 `manager-v<版本>` 标签。工作流构建 Both，全部校验通过后发布该标签的 GitHub Release。日常提交 `main` 不自动发布。历史本地 v0.1.1 包的大小与摘要见[交付记录](WINDOWS-MANAGER-0.1.1.md)。新构建工具链或随包文档变化会产生新的摘要，应按当次构建核验。
 
 0.1.3 起，构建先运行许可证校验回归测试，再对源码 `licenses/DEPENDENCIES.json` 的每项实际字节核对 SHA-256；两种便携包复制完成后由包校验再次核对。许可文本按 `.gitattributes` 保留原始字节，不能只更新 ZIP 的外层摘要来掩盖内部许可证清单过期；换行转换同样视为需要修复的摘要不一致。
 
@@ -39,7 +39,7 @@ $env:RUSTUP_TOOLCHAIN = 'stable-x86_64-pc-windows-gnu'
 
 两个入口共用 GitHub 受保护环境 [android-release](https://github.com/sck03/LoopWall-Player/settings/environments)。该环境只允许分支 `main` 以及标签 `launcher-v*`、`player-v*`。签名作业限本仓库手动运行的 main 或对应发布标签，标签提交还需在 main 的提交历史内。受信任的维护者应控制相应分支和标签的写入权限，审核工作流与签名脚本的修改。
 
-- 四项环境 Secrets 为 `ANDROID_KEYSTORE_BASE64`（密钥库文件的单行 Base64）、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS` 和 `ANDROID_KEY_PASSWORD`。只有正式签名步骤读取它们。Gradle、原生编译、测试、发布与 Windows 打包不接收这些凭据。日常 main 上的 Player 构建只做无密钥检查。
+- 四项环境 Secrets 为 `ANDROID_KEYSTORE_BASE64`（密钥库文件的单行 Base64）、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS` 和 `ANDROID_KEY_PASSWORD`。只有正式签名步骤读取它们。Gradle、原生编译、测试、发布与 Windows 打包不接收这些凭据。日常推送 `main` 时，Player 和 Launcher 都只做无签名检查。
 - 固定证书 SHA-256 为 `ed4ab22d86cf729da3dce48fcba42682e967ae916ad144fe8ed9d4a17c505f4b`。签名前核对密钥库证书，签名后重新验证 APK 的唯一签名和 v2 签名。缺失凭据、错误证书、错误 ABI 或包名、测试标记、异常文件和校验不符均会使流程停止。没有临时签名回退。
 - GitHub 无法读回已保存的密钥。独立离线保管原密钥库和口令，限制访问并验证备份可恢复。不要把密钥、口令、凭据文件或其 Base64 写进 Git、工作流参数、日志、构建产物或聊天。更换丢失的密钥会破坏既有安装的升级兼容性。
 - 包名固定为 `com.sagiadinos.garlic.launcher` 与 `com.sagiadinos.garlic.player`。文件摘要只确认下载完整性。不同官方安装或旧临时证书的同名应用不能直接覆盖，遇到冲突请保留原程序和数据。

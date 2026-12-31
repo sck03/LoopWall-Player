@@ -14,17 +14,19 @@ LoopWall 数字标牌项目，包含 **Windows 独立管理器**、**基于 Garl
 
 “应用维护”可以下载或选择 APK、保留数据更新，并回读安装版本。**日常开机播放只需将普通版 Launcher 设为默认桌面**，请保留原厂桌面。管理器 0.1.6 搭配 Launcher 1004 起，可以暂停自动播放、临时进入系统桌面和恢复播放。需要永久切换时，打开默认桌面设置，在设备上选择原厂桌面，随后重新检测。详见 [应用维护](docs/APP-MAINTENANCE.md)。
 
-## 获取当前版本
+## 2026-12-31 交付版本
 
-在 GitHub Actions 的 [Build Android launcher](https://github.com/sck03/LoopWall-Player/actions/workflows/build-launcher.yml) 选择 `main`，保留默认配套选项、留空版本号。下载 `LoopWall-Android-L…-P…`，按 `PAIRING.txt` 核对，安装一个符合设备架构的 Player 和通用 Launcher。两个 Android 构建入口均固定使用现场证书，未勾选 `publish` 时只生成 Actions 下载包。管理器可从 [Build Windows manager](https://github.com/sck03/LoopWall-Player/actions/workflows/build-manager.yml) 获取。
-
-历史现场配套版本为 Launcher 1004、Player 1084、管理器 0.1.6。构建记录和实机验证范围见 [验证记录](docs/VALIDATION.md)。**下表是历史发布，旧 Android 包使用另一张临时证书，不能用来更新现场安装。** 管理器 0.1.4 曾默认勾选设备所有者授权，日常使用请先取消。
-
-| 程序 | 下载 | 选择说明 |
+| 程序 | 对应构建 | 安装与使用 |
 | --- | --- | --- |
-| Windows x64 管理器 | [manager-v0.1.4](https://github.com/sck03/LoopWall-Player/releases/tag/manager-v0.1.4) | 推荐 Lite，需已有 WebView2；Full 随附完整运行时。解压整个目录后运行 EXE |
-| Android 中文播放器 1083 | [同签名配套预发布](https://github.com/sck03/LoopWall-Player/releases/tag/launcher-build-2) | ARMv7 / ARM64 分包；现有 RK3288 使用 `armeabi-v7a` |
-| Android Launcher 1001 | [同签名配套预发布](https://github.com/sck03/LoopWall-Player/releases/tag/launcher-build-2) | 通用 APK，与同页 Player 1083 配套；查看 `PAIRING.txt` |
+| Windows x64 管理器 0.2.0 | [Windows 构建](https://github.com/sck03/LoopWall-Player/actions/runs/52913180637) | Lite 需已安装 WebView2。解压整个目录后运行 `Garlic-Manager.exe`，在「设备节目库」连接播放器 |
+| Android Player 1089 | [配套签名构建](https://github.com/sck03/LoopWall-Player/actions/runs/52907915491) | 按系统 ABI 只选一个 APK。现场 RK3288 已安装 ARMv7 版，ARM64 版已构建并验签 |
+| Android Launcher 1009 | [同一配套构建](https://github.com/sck03/LoopWall-Player/actions/runs/52907915491) | 通用 APK。现场已设为普通默认桌面，播放和节目库无需设备所有者权限 |
+
+本次通过 Actions 交付，未发布新的公开 Release。构建归档有保留期限，源码和实测范围见[验证记录](docs/VALIDATION.md)。**历史发布 `launcher-build-2` 和 Player 1082 使用临时证书，无法覆盖现场安装。**
+
+## 获取新构建
+
+管理器可从 [Build Windows manager](https://github.com/sck03/LoopWall-Player/actions/workflows/build-manager.yml) 生成。制作配套 APK 时在 [Build Android launcher](https://github.com/sck03/LoopWall-Player/actions/workflows/build-launcher.yml) 选择 `main` 手动运行，保留配套选项并留空版本号。下载签名作业生成的 `LoopWall-Android-L…-P…`，按 `PAIRING.txt` 核对。默认关闭 `publish`，只生成 Actions 下载包。日常向 `main` 推送代码时，Android 工作流只对受影响的产品做无签名构建检查。
 
 升级前核对同包名、同证书和递增的 `versionCode`。遇到签名不符时请保留原应用和数据。文件 SHA-256 与签名证书 SHA-256 分别用于检查文件和签名身份。Windows EXE 未作 Authenticode 签名。
 
@@ -50,4 +52,4 @@ Launcher 1.x 与 Player 2.x 通过同证书验证的 Provider 传递配置、设
 
 关于 2.x 源码、官方下载和二次开发条件，见 [Garlic Player 上游核查](docs/UPSTREAM-GARLIC.md)。
 
-源码提交不包含构建缓存、发布包、个人 `data/`、设备密钥或本机测试截图与浏览器配置。首次使用请填写自己的设备地址。
+源码提交不包含构建缓存、发布包、个人 `data/`、设备密钥或本机测试截图与浏览器配置。首次使用请填写自己的设备地址。清理前请查看[清理范围与数据保留规则](docs/CLEANUP.md)。

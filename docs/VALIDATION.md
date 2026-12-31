@@ -1,6 +1,19 @@
 # 构建与发布验证
 
-## 管理器 0.1.5 和 Launcher 1003 的本地验证
+## 2026-12-31 节目库交付
+
+| 产品 | 构建与对应源码 | 验证结果 |
+| --- | --- | --- |
+| Windows x64 管理器 0.2.0 | [构建 52913180637](https://github.com/sck03/LoopWall-Player/actions/runs/52913180637) · [f8a2c2e](https://github.com/sck03/LoopWall-Player/tree/f8a2c2e248a5f781f4cb52bfc72e6b7f29b1b75b) | 34 项前端测试、86 项 Rust 常规测试和 1 项命令权限测试通过。Lite 包核对 1,014 个静态文件与 929 份依赖许可，EXE 未作 Authenticode 签名 |
+| Launcher 1009、Player 1089 | [正式签名构建 52907915491](https://github.com/sck03/LoopWall-Player/actions/runs/52907915491) · [964373a](https://github.com/sck03/LoopWall-Player/tree/964373a73e1e63fbc5885c2ade8776a61da5f536) | 通用 Launcher 和两种 ARM Player 通过 APK v2 签名、包名、版本、ABI 和清单校验。ARMv7 在 RK3288 / Android 7.1.2 同签名覆盖，保留普通默认桌面。ARM64 未上机试播 |
+
+管理器后端通过 TLS 投送并回读两份同名独立节目。临时播放开始后退出管理进程，设备到期自行切回原节目。隐藏、恢复并删除测试副本后，计划已清空，原目录 228 个文件的 SHA-256 逐项一致。保留已配对的管理端口，未启用固定密码或移交主管理权。固定密码登录在隔离环境验证。
+
+Windows 页面在 600、840、1280 像素宽窗口使用模拟 IPC 验证。原生 EXE 只验证到 WebView2 首次许可页，设备操作由同一 Rust 后端执行。详见[设备记录](../windows-manager/docs/DEVICE-VALIDATION.md)、[管理器测试](../windows-manager/docs/VALIDATION.md)与[节目库复验步骤](PROGRAM-LIBRARY.md)。
+
+交付后又移除了旧安装器、Launcher 未使用的下载逻辑和资源。[Launcher 主线检查](https://github.com/sck03/LoopWall-Player/actions/runs/52920709616)的 54 个测试套件共 688 项，全部通过、无跳过。[Player 两种 ARM 构建](https://github.com/sck03/LoopWall-Player/actions/runs/52916032975)与[核心同步检查](https://github.com/sck03/LoopWall-Player/actions/runs/52900363742)通过。这些检查不会更新现场应用。复现交付时应检出表中对应产品的源码提交。
+
+## 历史本地验证 · 管理器 0.1.5 和 Launcher 1003
 
 2026-12-31（Asia/Shanghai）在 RK3288 / Android 7.1.2 上完成三程序联测。以下结果来自本地构建和实机，未另发对应版本标签。现场配套签名与下方历史 CI 签名不同，不能混用。
 
@@ -51,7 +64,7 @@
 
 发布页同时提供每种 ABI 的使用说明、AGPL 文本、第三方许可归档与校验清单，共 12 个上传资产。APK 保留兼容包名 `com.sagiadinos.garlic.player`，`versionCode=20001082`、`versionName=v2.0.0-loopwall.1082`，应用名称为“LoopWall 播放器”。本次是 debug 签名；不能直接覆盖官方不同签名的安装，CI 临时密钥也不保证跨构建覆盖升级。现有 RK3288 / Android 7.1.2 设备使用 ARMv7 包。
 
-## Windows 管理器 0.1.4
+## Windows 管理器 0.1.4 历史发布
 
 [manager-v0.1.4 下载页](https://github.com/sck03/LoopWall-Player/releases/tag/manager-v0.1.4) 已公开，为非预发布版本，含 Full/Lite ZIP 与各自摘要文件共 4 个资产。对应源码 `83053febadaf525914b26a59286960ed45323bd2`，[标签构建 52749634139](https://github.com/sck03/LoopWall-Player/actions/runs/52749634139) 的 build/publish 均成功。
 
@@ -102,7 +115,7 @@ Lite 静态目录为 974 个文件、24,660,585 字节，ZIP 约 9.89 MiB，需�
 
 此前 `manager-v0.1.1` 的 [构建 52725240795](https://github.com/sck03/LoopWall-Player/actions/runs/52725240795) 在构建步骤耗时异常后取消，没有发布成品。官方 job 日志存储返回 BlobNotFound，run 日志归档为空，无法据此认定具体耗时阶段；标签保留作源码追溯，下载入口使用新版本。更早成功的手动 CI 仅证明其对应提交，不能替代最终发布标签的验证。
 
-## 构建验证
+## 早期构建验证
 
 - [Android 双 ABI 完整构建 52722984536](https://github.com/sck03/LoopWall-Player/actions/runs/52722984536)：ARM64 `arm64-v8a`、ARMv7 `armeabi-v7a` 均成功，包含 APK 签名、ABI 和原生库检查。
 - [Windows Full/Lite 完整构建 52722987429](https://github.com/sck03/LoopWall-Player/actions/runs/52722987429)：前端 17 项通过；Rust 41 项通过、0 失败、1 项真实 ADB 测试默认忽略；两种便携包和 ZIP 校验均无错误。
@@ -120,6 +133,6 @@ Lite 静态目录为 974 个文件、24,660,585 字节，ZIP 约 9.89 MiB，需�
 
 本地与远端长期开发分支只保留 `main`，发布标签保留用于源码追溯。上游同步可创建临时 PR 分支，合并后自动删除，不自动合并、发布或部署。
 
-此前按清理前文件长度移除 11,353,057,134 字节（10.573 GiB），管理器 0.1.4 测试结束后另移除本轮生成的 5 个缓存与测试产物目录、3,251,033,214 字节（3.028 GiB），累计 14,604,090,348 字节（13.601 GiB）。当前交付包、源码、有效数据与小型验证证据均保留；被自动审批拒绝的旧验证文件未删除、不计量。清理范围、实际计量与路径保护夹具见 [清理记录](CLEANUP.md)。开发依赖和构建缓存可由锁文件重建。
+历史各次清理后可能重新生成构建缓存。最新一轮按相同范围重新计量，详见[清理记录](CLEANUP.md)。开发依赖和构建缓存可由锁文件重建。
 
-最终只读审查确认架构、组件边界、15px 表单、画布缩放和便携存储文档与实现一致。审查时 Git 跟踪内容约 32 MB，没有误纳入构建依赖、缓存、个人数据、截图日志、密钥或发布包，也没有超过 10 MiB 的跟踪文件。保留的数据库、视频及 ZIP 小文件属于上游测试夹具；它们是测试源码资产，不按运行残留删除。
+当时的只读审查核对了组件边界、15px 表单、画布缩放与便携存储。有关旧 Qt 源码和测试夹具的记录仅适用于当时的提交。
