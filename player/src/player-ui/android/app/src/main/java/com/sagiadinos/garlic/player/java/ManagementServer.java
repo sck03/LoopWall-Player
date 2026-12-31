@@ -33,7 +33,10 @@ import static com.sagiadinos.garlic.player.java.ProgramFiles.require;
 /** A TLS connection carries one operation. Credentials precede the larger, authenticated request. */
 final class ManagementServer implements Closeable
 {
-    private static final String AUTH = "managerDigest";
+    static final String AUTH = "managerDigest";
+    private static final String PASSWORD = "passwordDigest";
+    private int failures;
+    private long retryAt;
     private final ProgramLibrary.State state;
     private final ProgramLibrary library;
     private final SecureRandom random = new SecureRandom();
@@ -76,7 +79,7 @@ final class ManagementServer implements Closeable
 
     int port() { return listener.getLocalPort(); }
     boolean open() { return !listener.isClosed(); }
-    boolean paired() { return !state.get(AUTH).isEmpty(); }
+    boolean paired() { return !state.get(AUTH).isEmpty() || !state.get(PASSWORD).isEmpty(); }
 
     synchronized String beginPairing()
     {
@@ -98,6 +101,7 @@ final class ManagementServer implements Closeable
     synchronized void revoke() throws IOException
     {
         state.set(AUTH, "");
+        state.set(PASSWORD, "");
         cancelPairing();
         disconnect(null);
     }
@@ -116,9 +120,47 @@ final class ManagementServer implements Closeable
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
         String token = ProgramFiles.hex(bytes);
-        state.set(AUTH, ProgramFiles.hash(token));
-        disconnect(client);
+        grant(ProgramFiles.hash(token), client);
         return token;
+    }
+
+    synchronized void grant(String digest, Socket client) throws IOException
+    {
+        require(digest.matches("[a-f0-9]{64}"), "无效授权");
+        state.set(AUTH, digest);
+        cancelPairing();
+        disconnect(client);
+    }
+
+    private synchronized void authorize(String digest, boolean password) throws IOException
+    {
+        if (!password)
+        {
+            require(same(state.get(AUTH), digest), "管理授权已失效，请重新配对");
+            return;
+        }
+        require(!state.get(PASSWORD).isEmpty(), "此设备未启用固定管理密码");
+        require(retryAt == 0 || System.nanoTime() - retryAt >= 0, "密码尝试过多，请等待 5 分钟再试");
+        if (!same(state.get(PASSWORD), digest))
+        {
+            if (++failures >= 5)
+            {
+                failures = 0;
+                retryAt = System.nanoTime() + TimeUnit.MINUTES.toNanos(5);
+            }
+            throw new IOException("管理密码错误或已修改，请重新输入");
+        }
+        failures = 0;
+        retryAt = 0;
+    }
+
+    private synchronized void setPassword(String digest, Socket client) throws IOException
+    {
+        require(digest.isEmpty() || digest.matches("[a-f0-9]{64}"), "密码设置无效");
+        state.set(PASSWORD, digest);
+        failures = 0;
+        retryAt = 0;
+        disconnect(client);
     }
 
     private void accept()
@@ -188,12 +230,14 @@ final class ManagementServer implements Closeable
                     return;
                 }
                 String digest = ProgramFiles.hash(hello.optString("token"));
-                require("auth".equals(op) && same(state.get(AUTH), digest), "管理授权已失效，请重新配对");
+                require("auth".equals(op), "需要授权");
+                boolean password = hello.optBoolean("password");
+                authorize(digest, password);
                 send(output, ok());
                 socket.setSoTimeout(45000);
                 JSONObject request = read(input, ProgramFiles.MAX_JSON);
-                require(same(state.get(AUTH), digest), "配对已撤销");
-                execute(request, input, output);
+                require(same(state.get(password ? PASSWORD : AUTH), digest), "管理授权已撤销");
+                execute(request, input, output, socket, password);
             }
             catch (Exception error)
             {
@@ -212,12 +256,21 @@ final class ManagementServer implements Closeable
         }
     }
 
-    private void execute(JSONObject request, DataInputStream input, DataOutputStream output) throws Exception
+    private void execute(JSONObject request, DataInputStream input, DataOutputStream output,
+                         Socket socket, boolean password) throws Exception
     {
         String id = request.optString("id");
         switch (request.getString("op"))
         {
             case "list": break;
+            case "invite":
+                require(!password, "只有主管理器可以转移长期授权");
+                send(output, ok().put("code", beginPairing()));
+                return;
+            case "setPassword":
+                require(!password, "请用主管理器修改固定密码");
+                setPassword(request.getString("digest"), socket);
+                break;
             case "play": library.play(id, request.optLong("until")); break;
             case "cancelReturn": library.cancelReturn(); break;
             case "remove": library.remove(id, request.optBoolean("purge")); break;
@@ -247,7 +300,8 @@ final class ManagementServer implements Closeable
                 break;
             default: throw new IOException("未知的管理操作");
         }
-        send(output, ok().put("library", library.snapshot()));
+        send(output, ok().put("library", library.snapshot()
+            .put("passwordEnabled", !state.get(PASSWORD).isEmpty()).put("primary", !password)));
     }
 
     private static void quietClose(Closeable value)

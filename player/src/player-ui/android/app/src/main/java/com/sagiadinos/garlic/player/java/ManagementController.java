@@ -56,6 +56,7 @@ final class ManagementController implements AutoCloseable
         this.ui = ui;
         this.player = player;
         preferences = activity.getSharedPreferences("loopwall-management", Context.MODE_PRIVATE);
+        ManagementProvisioning.active.set(this);
         control.execute(() -> {
             try
             {
@@ -179,6 +180,19 @@ final class ManagementController implements AutoCloseable
         control.execute(() -> start(port));
     }
 
+    String provision(int port, String digest, boolean replace) throws Exception
+    {
+        return control.submit(() -> {
+            if (stopped) return "not_running";
+            if (!replace && !state.get(ManagementServer.AUTH).isEmpty()) return "paired";
+            if (server != null && server.open() && server.port() != port) return "port_" + server.port();
+            if (server == null || !server.open()) start(port);
+            if (server == null || !server.open() || stopped) return "unavailable";
+            server.grant(digest, null);
+            return identity.fingerprint;
+        }).get(20, TimeUnit.SECONDS);
+    }
+
     void disable()
     {
         busy = true;
@@ -207,6 +221,7 @@ final class ManagementController implements AutoCloseable
     @Override public void close()
     {
         stopped = true;
+        ManagementProvisioning.active.compareAndSet(this, null);
         if (dialog != null) dialog.dismiss();
         timer.shutdownNow();
         control.execute(() -> { if (server != null) server.close(); });

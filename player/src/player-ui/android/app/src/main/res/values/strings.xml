@@ -11,13 +11,13 @@
     <string name="management_on">关闭管理端口</string>
     <string name="management_busy">正在设置…</string>
     <string name="management_pair">生成配对码</string>
-    <string name="management_paired">已配对 · 重新配对会替换此前的管理器</string>
+    <string name="management_paired">长期管理已开通 · 重新配对会替换主管理器，保留固定密码</string>
     <string name="management_unpaired">尚未配对 · 请核对管理器显示的指纹</string>
     <string name="management_code">配对码　%1$s</string>
     <string name="management_expiry">5 分钟内有效，关闭此窗口后失效。</string>
     <string name="management_fingerprint">设备指纹（SHA-256 前 24 位）\n%1$s</string>
-    <string name="management_revoke">撤销配对</string>
-    <string name="management_warning">撤销后，管理器需重新配对才能操作。已存节目和定时切回将保留。</string>
+    <string name="management_revoke">撤销全部授权</string>
+    <string name="management_warning">将撤销主管理器及固定管理密码。已存节目和定时切回将保留。</string>
     <string name="management_bad_port">端口应为 1024 到 65535 之间的整数</string>
     <string name="menu_information">播放器信息</string>
     <string name="menu_exit">退出播放器</string>
