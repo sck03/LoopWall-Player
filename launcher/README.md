@@ -1,55 +1,18 @@
-# Garlic-Launcher - Android Launcher for Digital Signage
+# LoopWall 启动器
 
-[![CI](https://github.com/garlic-signage/garlic-launcher/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/garlic-signage/garlic-launcher/actions/workflows/ci.yml)
-![coverage](https://raw.githubusercontent.com/garlic-signage/garlic-launcher/badges/coverage.svg)
+LoopWall 独立维护的 Android HOME 应用。它负责开机进入播放器、异常返回后的重试和维护暂停。播放、节目库和定时切回由 Player 执行。Windows 管理器单独运行。
 
-The Garlic-Launcher is useful to create a [digital signage player](https://smil-control.com/magazine/what-is-a-digital-signage-player/) on Android hardware in combination with the [garlic-player](https://garlic-signage.com/garlic-player/).
+## 安装和使用
 
-**A rooted Android is not necessary!**
+1. 从同一次 [LoopWall 配套构建](https://github.com/sck03/LoopWall-Player/actions/workflows/build-launcher.yml) 或交付目录中取出通用 Launcher 和符合设备 ABI 的 Player。核对 `PAIRING.txt` 中的包名、版本和签名。旧版预发布包可能使用不同证书。
+2. 先确认播放器可以手动播放，再把普通版启动器选为默认桌面，保留原厂桌面。普通模式无需 root 或 Device Owner。缺少播放器时，启动器显示安装提示，由管理员选择并安装配套包。
+3. 在启动器中暂停、恢复或临时返回系统桌面。设置入口、受管模式、同签名通信和固件限制见 [Launcher 操作说明](../docs/LAUNCHER.md) 和 [应用维护](../docs/APP-MAINTENANCE.md)。
 
-**You can transfer nearly every consumer hardware with device owner support to a robust Digital Signage system!**
+## 开发
 
-If you want to build a Digital Signage Media Player Hardware or an interactive Kiosk System which should run 24/7, it is necessary to take some precautions.
+- 正式源码位于 [src/main/kotlin](src/main/kotlin)，原生控件和中文资源位于 [src/main/res](src/main/res)。保留原应用 ID、组件名和 `GarlicLauncher` 构建变体，现有升级、测试和打包流程继续使用它们。
+- 编译 SDK 36，Build Tools 36.0.0，最低 API 25，目标 API 29。完整 Robolectric 测试使用 JDK 21。Java 和 Kotlin 测试位于 `src/test/`，不随 APK 分发。
+- 在本目录运行 `./gradlew testGarlicLauncherDebugUnitTest`。配套构建、独立签名和发布步骤见 [构建说明](../docs/BUILD-RELEASE.md)。界面和模块约定见 [架构说明](../docs/ARCHITECTURE.md)。
+- Launcher 无上游同步任务。仅播放器 [C++ 核心](../docs/UPSTREAM-SYNC.md) 有自动检查。
 
-For example:
-- [Security](https://smil-control.com/magazine/digital-signage-security/): You do not want the user can close or uninstall your Kiosk-App or jump into the operating system
-- It must be ensured that the player-app is running
-- The player-app must be able to restart in case of an error or crash.
-- When the media player gets his content only by network, it must be able to get administrated, updated, and rebooted after a remote request
-- Manual configuration must be possible
-
-One solution is to root Android, but rooted devices are a potential security riscs. So garlic-launcher use the [Device Owner Mode](https://developer.android.com/reference/android/app/admin/DevicePolicyManager)
-
-## Features
-- Works as device owner, so no root is needed
-- The app will be start pinned and as system launcher (Kiosk mode)
-- Watchdog service checks if garlic-player is running
-- OS reboots
-- set screen off/on
-- deep standby for supported devices
-- Support remote software updates with garlic player
-- Software updates via USB-Stick/SD-Card
-- Configuration via USB-Stick/SD-Card
-- Tiny and resource efficient. The signed apk is less than 80KB
-- automatic player download when network is active
-- Custom back button as overlay for some rooted images (explanation down)
-- Strict Kiosk Mode. (explanation down)
-- Password secured "Service Mode" for administrating systems in "Strict Kiosk Mode" manually
-
-## Requirements
- - Android >= 7.1.1 
- - Garlic-launcher must set as Device Owner
-
-Garlic-launcher is tested also with Android 9 on a non-rooted consumer Tablet.
-
-## Binary Download
-
-You can download latest signed build from the [CI-Server](https://garlic-signage.com/downloads/ci-builds/latest_android_launcher.apk)
-
-## Installation
-
-[Installation-Guide](https://garlic-signage.com/garlic-launcher/docs/installation/)
-
-## Configuration
-
-[Settings-Guide](https://garlic-signage.com/garlic-launcher/docs/settings/)
+本项目基于 Nikolaos Sagiadinos 的 Garlic Launcher，保留原作者版权和 [AGPLv3](LICENSE)。详见 [来源与修改记录](LOOPWALL.md) 和 [第三方声明](THIRD-PARTY-NOTICES.md)。

@@ -22,6 +22,14 @@ public class LauncherManifestBoundaryTest {
     private static final String CONTROL = "com.sagiadinos.garlic.launcher.permission.CONTROL";
 
     @Test
+    public void launcherDoesNotRequestSilentDownloadPermission() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        String[] requested = context.getPackageManager()
+                .getPackageInfo(context.getPackageName(), PackageManager.GET_PERMISSIONS).requestedPermissions;
+        assertFalse(java.util.Arrays.asList(requested).contains("android.permission.DOWNLOAD_WITHOUT_NOTIFICATION"));
+    }
+
+    @Test
     public void legacyCommandsAndInstallerRequireMatchingSigner() throws Exception {
         Context context = RuntimeEnvironment.getApplication();
         PackageManager pm = context.getPackageManager();

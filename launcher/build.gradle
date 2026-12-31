@@ -47,8 +47,7 @@ android {
         versionName = "v${project.property('launcherVersion')}.${buildNumber}"
     }
     signingConfigs {
-        // For singing keystore.properties includes the credentials
-        // but is not uploaded in git
+        // Local signing settings stay outside version control.
         if (environmentKeystore) {
             loopwallRelease {
                 storeFile = file(environmentKeystore)
@@ -116,19 +115,11 @@ android {
         }
     }
 
+    // Keep the existing variant name for Gradle tasks, APK paths and the release SBOM.
     flavorDimensions = ["brandings"]
     productFlavors {
         GarlicLauncher {
             dimension = "brandings"
-            manifestPlaceholders = [
-                    appIcon: "@drawable/ic_loopwall_launcher"
-            ]
-        }
-        DS_DE {
-                dimension = "brandings"
-                manifestPlaceholders = [
-                       appIcon: "@drawable/ic_ds_logo_mobile"
-                ]
         }
     }
 }
@@ -142,18 +133,7 @@ dependencies {
     testRuntimeOnly 'org.junit.vintage:junit-vintage-engine:5.10.2'
     // the JUnit Platform launcher must be declared from Gradle 9 on; same release line as junit-jupiter 5.10.2
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
-    testImplementation 'com.android.support:support-annotations:28.0.0'
 }
-
-// activate warnings to check if deprecated API commands are used
-/*
-allprojects {
-    tasks.withType(JavaCompile) {
-        options.compilerArgs << "-Xlint:unchecked" << "-Xlint:deprecation"
-    }
-}
-
- */
 
 // SBOM (CycloneDX JSON) of the release build, for the CRA: ./gradlew cyclonedxDirectBom
 // writes build/reports/sbom/garlic-launcher.cdx.json. Attach it to every release.

@@ -17,6 +17,6 @@ configuration. The Android system libraries are provided by the device and are
 not bundled as an Android operating system image.
 
 The Gradle wrapper is from the upstream project and distributed under Apache-2.0.
-Gradle/Android build plugins, Android Support annotations, JUnit, Mockito, Robolectric and coverage tools
+Gradle/Android build plugins, JUnit, Mockito, Robolectric and coverage tools
 are build/test dependencies; their binaries are not deliberately bundled in the
 launcher APK. Preserve their applicable notices when redistributing those tools.

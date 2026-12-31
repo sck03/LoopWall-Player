@@ -69,4 +69,4 @@ Provider 继续使用 Binder UID 和 Android `checkSignatures` 验证调用方�
 
 构建和发布入口见 [构建说明](BUILD-RELEASE.md)，实际 CI、APK 摘要和验证边界见 [发布验证](VALIDATION.md)。Launcher 是不含本地媒体解码库的 Kotlin 应用，可生成通用 APK；播放器仍按 ARMv7/ARM64 分包。构建产物不含 Android SDK、Gradle 缓存、测试日志或私钥。
 
-Launcher 自主维护，没有上游同步任务或默认 APK 下载地址。Android 端不需要另装 Linux 的 `garlic-daemon`。更新配套应用时验证 Provider 契约、签名与守护行为。见 [C++ 核心同步](UPSTREAM-SYNC.md)。
+Launcher 自主维护，当前源码仅保留 `GarlicLauncher` 变体和 LoopWall 图标。旧的下载器、静默下载权限和备用品牌资源已移除。Gradle 任务、产物目录和 SBOM 沿用原变体名。安装请求仍经签名保护的接收器处理。Android 端无需另装 Linux 的 `garlic-daemon`。更新配套应用时验证 Provider 契约、签名与守护行为。见 [C++ 核心同步](UPSTREAM-SYNC.md)。

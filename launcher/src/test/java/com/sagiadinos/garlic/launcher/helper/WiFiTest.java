@@ -6,8 +6,6 @@ import android.content.pm.PackageInstaller;
 import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiEnterpriseConfig;
 import android.net.wifi.WifiManager;
-import android.support.annotation.NonNull;
-import android.support.annotation.Nullable;
 
 import com.sagiadinos.garlic.launcher.configuration.NetworkData;
 

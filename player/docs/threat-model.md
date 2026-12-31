@@ -1,4 +1,9 @@
-# garlic-player Threat Model
+# garlic-player Threat Model (upstream reference)
+
+LoopWall adds an optional TLS service for managing local programs. Its pairing,
+credentials and file handling are described in the
+[program library guide](../../docs/PROGRAM-LIBRARY.md). See also the
+[Launcher interface](../../docs/LAUNCHER.md) for the signed Android apps.
 
 This document describes which security properties the garlic-player (version 2.0, garlic-core and its frontends)
 is designed to provide, which behaviours are deliberate design decisions, and which weaknesses are known and

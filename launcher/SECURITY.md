@@ -1,4 +1,9 @@
-# Security Policy
+# Garlic Launcher security policy (upstream reference)
+
+The following policy applies to the original Garlic Launcher project. LoopWall
+maintains its own Kotlin implementation. For deployment and permissions, see
+[LoopWall Launcher](../docs/LAUNCHER.md) and [application maintenance](../docs/APP-MAINTENANCE.md).
+Keep keys, pairing codes and local device data out of public reports.
 
 Reporting process and GPG key: see the
 [organization security policy](https://github.com/garlic-signage/.github/blob/main/SECURITY.md).

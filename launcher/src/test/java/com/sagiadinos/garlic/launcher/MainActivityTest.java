@@ -300,7 +300,8 @@ public class MainActivityTest
         ConnectivityManager connectivity = (ConnectivityManager) app.getSystemService(Context.CONNECTIVITY_SERVICE);
         assertEquals(1, shadowOf(connectivity).getNetworkCallbacks().size());
         assertTrue(shadowOf(connectivity).getNetworkCallbacks().iterator().next() instanceof InfoLine);
-        assertEquals(View.GONE, activity.findViewById(R.id.progressDownload).getVisibility());
+        assertEquals(View.VISIBLE, activity.findViewById(R.id.tvInformation).getVisibility());
+        assertFalse(text(activity, R.id.tvInformation).contains("://"));
     }
 
     @Test

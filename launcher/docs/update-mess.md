@@ -1,4 +1,8 @@
-# The Update Mess
+# Garlic Launcher update history (upstream reference)
+
+For LoopWall installations, follow [application maintenance](../../docs/APP-MAINTENANCE.md).
+Use the paired APKs with a verified matching signer and increasing version codes.
+The historical Player 1.x paths below describe the original project.
 
 Why updates of garlic-player through garlic-launcher fail on newer Android
 versions, what works, and how we solve it.

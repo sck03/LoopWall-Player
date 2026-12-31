@@ -14,8 +14,10 @@ Android signing, authenticated provider commands/lifecycle notifications,
 signature-protected legacy receiver entry points and independent builds.
 All production sources are maintained in Kotlin. Only the separate Player C++
 core has an upstream update workflow. Launcher retries use incremental delays
-and preserve the pause state across activity recreation. It does not automatically download a
-Garlic-signed player or attempt to become Device Owner through root at startup.
+and preserve the pause state across activity recreation. LoopWall removed the unused
+APK downloader, the silent download permission and alternate branding. An absent
+player prompts the administrator to install a matching APK. Startup does not
+attempt to become Device Owner through root.
 
 The original application/package and Android component identifiers remain for
 protocol compatibility; keeping them does not grant access to official signing

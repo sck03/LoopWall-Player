@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Garlic Launcher, Copyright (C) 2020 Nikolaos Sagiadinos.
-     LoopWall Chinese interface, modified 2026-12-30. GNU AGPL version 3.
+     LoopWall Chinese interface, modified 2026-12-31. GNU AGPL version 3.
      This program is free software with no warranty; see the included LICENSE. -->
 <resources>
     <string name="app_name">LoopWall 启动器</string>
@@ -12,10 +12,7 @@
     <string name="unpin_app">退出锁定任务</string>
     <string name="pin_app">锁定播放应用</string>
     <string name="count_down">%1$s 秒后播放，点此暂停自动播放</string>
-    <string name="no_garlic">尚未找到可用播放器。请从 LoopWall Releases 获取与本启动器使用相同发布证书的播放器 APK，由管理员安装后重新打开启动器。\nhttps://github.com/sck03/LoopWall-Player/releases</string>
-    <string name="no_network">网络未连接，请在系统设置中检查网络。</string>
-    <string name="download_player_in_progress">正在下载播放器，请稍候…</string>
-    <string name="install_player_in_progress">正在安装播放器，请稍候…</string>
+    <string name="no_garlic">尚未找到可用播放器。请管理员从配套安装包中选取适合本机架构、与启动器签名相同的播放器 APK，安装后重新打开启动器。</string>
     <string name="config_launcher">启动器设置</string>
     <string name="root_found_set_device_owner">设备具备 root 权限。仍需管理员手动配置 Device Owner。</string>
     <string name="config_wifi">Wi-Fi 设置</string>
@@ -89,7 +86,7 @@
     <string name="choose_delay_message">选择等待秒数（5–300 秒）</string>
     <string name="about_title">关于与开源许可</string>
     <string name="attribution_short">基于 Garlic Launcher，由 LoopWall 独立维护 · AGPLv3</string>
-    <string name="about_body">LoopWall 启动器 %1$s\n\n基于 Garlic Launcher，原作者 Nikolaos Sagiadinos。原始版权 © 2020–2026 Nikolaos Sagiadinos。\n\nLoopWall 修改版：中文界面、设置布局及独立构建维护，修改日期 2026-12-30。技术包名保留用于接口兼容，本应用并非 Garlic 官方发行版。\n\n本程序按 GNU Affero General Public License 第 3 版发布，允许依许可证使用、修改和再分发；不提供任何担保。许可证原文可在下方查看。\n\n完整源码及构建说明：\nhttps://github.com/sck03/LoopWall-Player\n\n对应版本源码请在 Releases 同版本发布项中获取：\nhttps://github.com/sck03/LoopWall-Player/releases\n\n上游：\nhttps://github.com/garlic-signage/garlic-launcher</string>
+    <string name="about_body">LoopWall 启动器 %1$s\n\n基于 Garlic Launcher，原作者 Nikolaos Sagiadinos。原始版权 © 2020–2026 Nikolaos Sagiadinos。\n\nLoopWall 于 2026-12-31 修改，使用 Kotlin 独立维护中文界面、桌面守护和构建流程。保留包名用于接口兼容。\n\n本程序按 GNU Affero General Public License 第 3 版发布，允许依许可证使用、修改和再分发。程序不提供任何担保，许可全文可在下方查看。\n\n完整源码及构建说明\nhttps://github.com/sck03/LoopWall-Player\n\n请按交付说明中的提交号获取对应源码。已公开发布的版本也可在以下页面查找。\nhttps://github.com/sck03/LoopWall-Player/releases\n\n原项目\nhttps://github.com/garlic-signage/garlic-launcher</string>
     <string name="view_license">查看 AGPLv3 全文</string>
     <string name="license_title">GNU AGPLv3 许可全文</string>
     <string name="license_unavailable">无法读取随附许可证，请查看发行包中的 LICENSE 文件。</string>

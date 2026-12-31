@@ -1,4 +1,8 @@
-# garlic-launcher Threat Model
+# garlic-launcher Threat Model (upstream reference)
+
+For LoopWall, see the [current HOME, signing and Provider contract](../../docs/LAUNCHER.md).
+Ordinary HOME works without Device Owner. The Player runs the optional management
+service described in the [program library guide](../../docs/PROGRAM-LIBRARY.md).
 
 This document describes which security properties garlic-launcher is designed to
 provide, which behaviours are deliberate design decisions, and which risks are

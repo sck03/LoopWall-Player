@@ -31,7 +31,6 @@
         <TextView style="@style/LoopWallHint" android:text="@string/launcher_summary" />
         <TextView android:id="@+id/tvMode" style="@style/LoopWallText" android:paddingTop="12dp" />
         <TextView android:id="@+id/tvInformation" style="@style/LoopWallText" android:accessibilityLiveRegion="polite" android:paddingTop="12dp" android:paddingBottom="12dp" android:textColor="#FFE0A3" android:visibility="visible" />
-        <ProgressBar android:id="@+id/progressDownload" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:indeterminate="false" android:max="100" android:visibility="gone" />
         <TextView style="@style/LoopWallSection" android:text="@string/section_actions" />
         <Button android:id="@+id/btStartPlayer" style="@style/LoopWallButton" android:onClick="handleGarlicPlayerStartTimer" android:text="@string/play" android:visibility="gone" />
         <Button android:id="@+id/btTemporaryHome" style="@style/LoopWallButton" android:onClick="openTemporaryHome" android:text="@string/temporary_home" android:visibility="gone" />

@@ -1,4 +1,9 @@
-# Security Policy
+# Garlic Player security policy (upstream reference)
+
+The following policy applies to the original Garlic Player project. LoopWall
+maintains the Android UI, JNI and [management service](../docs/PROGRAM-LIBRARY.md)
+separately. See the [C++ update scope](../docs/UPSTREAM-SYNC.md) for the shared
+code. Keep credentials, device addresses and user content out of public reports.
 
 Reporting process and GPG key: see the
 [organization security policy](https://github.com/garlic-signage/.github/blob/main/SECURITY.md).
