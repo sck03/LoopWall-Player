@@ -1,5 +1,6 @@
 plugins {
     id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
 }
 
 // the version of all players (src/player-ui/VERSION): in the repository v2.0.0 or v2.0.0-dev (the v is optional), the CD
@@ -25,7 +26,8 @@ gradle.taskGraph.whenReady { graph ->
 
 android {
     namespace 'com.sagiadinos.garlic.player'
-    compileSdk 34
+    compileSdk 36
+    buildToolsVersion '36.0.0'
 
     defaultConfig {
         // the package of the earlier players, so an installed player keeps its settings and uuid
@@ -63,6 +65,10 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
     packaging {
         jniLibs {
             useLegacyPackaging true // the .so files extracted, also on Android 7
@@ -75,7 +81,6 @@ android {
 }
 
 dependencies {
-    implementation "androidx.annotation:annotation:1.8.2"
     testImplementation "junit:junit:4.13.2"
     testImplementation "org.json:json:20250517"
 }

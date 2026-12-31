@@ -16,7 +16,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -199,18 +198,15 @@ class InstalledAppReceiverTest
         }
     }
 
-    /**
-     * Current behaviour: package broadcasts always carry extras on Android.
-     * Without extras the receiver crashes.
-     */
     @Test
-    void missingExtrasThrows()
+    void missingExtrasStillRecordsPlayerWithoutReboot()
     {
         Intent IntentMocked = createIntent(Intent.ACTION_PACKAGE_ADDED, PLAYER_URI, false);
         when(IntentMocked.getExtras()).thenReturn(null);
 
-        InstalledAppReceiver MyTestClass = new InstalledAppReceiver();
-        assertThrows(NullPointerException.class, () -> MyTestClass.onReceive(ContextMocked, IntentMocked));
+        new InstalledAppReceiver().onReceive(ContextMocked, IntentMocked);
+        assertTrue(Prefs.getBoolean("is_player_installed", false));
+        assertTrue(sentActions.isEmpty());
     }
 
     private void assertRebootFor(String action, String uri, boolean replacing)

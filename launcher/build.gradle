@@ -5,6 +5,7 @@ buildscript {
     }
     dependencies {
         classpath 'com.android.tools.build:gradle:8.12.3'
+        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.20'
     }
 }
 
@@ -13,6 +14,7 @@ plugins {
 }
 
 apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
 
 repositories {
     google()
@@ -32,7 +34,6 @@ android {
     compileSdk = 36
     // Use the SDK package provisioned by build-launcher-android.sh and CI.
     buildToolsVersion = "36.0.0"
-    sourceSets { main { java.srcDirs = ['src/main/java', 'src/main/java/Utilis'] } }
     defaultConfig {
         applicationId "com.sagiadinos.garlic.launcher"
         minSdk = 25
@@ -72,6 +73,9 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
     }
     buildFeatures {
         buildConfig = true
@@ -130,7 +134,6 @@ android {
 }
 
 dependencies {
-    implementation 'org.jetbrains:annotations-java5:24.1.0'
     testImplementation('org.junit.jupiter:junit-jupiter:5.10.2')
     testImplementation 'org.mockito:mockito-core:5.11.0'
     // Robolectric runs on JUnit 4 only; the vintage engine runs those tests on the JUnit Platform
@@ -139,7 +142,7 @@ dependencies {
     testRuntimeOnly 'org.junit.vintage:junit-vintage-engine:5.10.2'
     // the JUnit Platform launcher must be declared from Gradle 9 on; same release line as junit-jupiter 5.10.2
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
-    implementation 'com.android.support:support-annotations:28.0.0'
+    testImplementation 'com.android.support:support-annotations:28.0.0'
 }
 
 // activate warnings to check if deprecated API commands are used

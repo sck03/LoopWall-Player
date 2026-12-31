@@ -1,0 +1,181 @@
+package com.sagiadinos.garlic.player.java
+
+import android.app.Activity
+import android.content.Context
+import android.os.Environment
+import android.os.Handler
+import android.util.Log
+import java.io.File
+import java.io.IOException
+import java.net.Inet4Address
+import java.net.InetSocketAddress
+import java.net.NetworkInterface
+import java.util.concurrent.Executors
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+
+/** Bound to the Player. Closing the port never stops a local return timer. */
+class ManagementController(
+    private val activity: Activity,
+    private val ui: Handler,
+    private val player: ProgramLibrary.Player,
+) : AutoCloseable {
+    private val prefs = activity.getSharedPreferences("loopwall-management", Context.MODE_PRIVATE)
+    private val control = Executors.newSingleThreadScheduledExecutor()
+    private val timer = Executors.newSingleThreadScheduledExecutor()
+    private var dialog: ManagementDialog? = null
+    @Volatile private var stopped = false
+    @Volatile private var library: ProgramLibrary? = null
+    @Volatile private var identity: ManagementIdentity? = null
+    @Volatile var server: ManagementServer? = null
+        private set
+    @Volatile var busy = false
+        private set
+    @Volatile var error = ""
+        private set
+    @Volatile var addresses = ""
+        private set
+    val fingerprint get() = identity?.fingerprint.orEmpty()
+    val port get() = prefs.getInt("port", 19876)
+
+    private val state = object : ProgramLibrary.State {
+        override fun get(key: String) = prefs.getString(key, "").orEmpty()
+
+        override fun set(key: String, value: String) {
+            val edit = prefs.edit()
+            if (value.isEmpty()) edit.remove(key) else edit.putString(key, value)
+            ensure(edit.commit(), "无法保存节目设置")
+        }
+    }
+
+    init {
+        ManagementProvisioning.active.set(this)
+        control.execute {
+            try {
+                initialize()
+                if (prefs.getBoolean("enabled", false)) start(port)
+            } catch (_: Exception) {
+                error = "节目存储不可用，请检查广告机存储"
+            }
+        }
+        timer.scheduleWithFixedDelay(::tick, 1, 2, TimeUnit.SECONDS)
+    }
+
+    private fun initialize(): ProgramLibrary {
+        library?.let { return it }
+        val base = activity.getExternalFilesDir(null) ?: throw IOException("本机存储暂不可用")
+        val storage = ProgramFiles(base.resolve("loopwall-programs"))
+        storage.cleanInterruptedTransfers()
+        val old = File(Environment.getExternalStorageDirectory(), "garlic-player")
+        return ProgramLibrary(storage, old, state, object : ProgramLibrary.Player {
+            override fun current() = onUi { player.current() }
+            override fun select(uri: String) {
+                onUi {
+                    player.select(uri)
+                    dialog?.dismiss()
+                }
+            }
+        }).also { library = it }
+    }
+
+    private fun <T> onUi(call: () -> T): T {
+        val task = FutureTask {
+            ensure(!stopped && !activity.isFinishing, "播放器已退出")
+            call()
+        }
+        ensure(!stopped && ui.post(task), "播放器已退出")
+        return try { task.get(12, TimeUnit.SECONDS) } finally { task.cancel(false) }
+    }
+
+    private fun tick() {
+        if (stopped) return
+        try {
+            library?.tick(System.currentTimeMillis())
+        } catch (_: Exception) {
+            Log.w("LoopWall-LAN", "Could not restore the previous program, will retry")
+        }
+    }
+
+    fun show() {
+        if (stopped) return
+        dialog?.dismiss()
+        dialog = ManagementDialog(activity, this).also { it.show() }
+        control.execute {
+            addresses = runCatching {
+                NetworkInterface.getNetworkInterfaces().toList().flatMap { it.inetAddresses.toList() }
+                    .filter { it is Inet4Address && !it.isLoopbackAddress && !it.isLinkLocalAddress }
+                    .joinToString("  /  ") { it.hostAddress.orEmpty() }
+            }.getOrDefault("")
+        }
+    }
+
+    private fun start(number: Int) {
+        busy = true
+        error = ""
+        try {
+            val programs = initialize()
+            val device = identity ?: ManagementIdentity().also { identity = it }
+            if (stopped) return
+            val next = ManagementServer(device.context, InetSocketAddress(number), programs, state)
+            if (stopped || !prefs.edit().putInt("port", number).putBoolean("enabled", true).commit()) {
+                next.close()
+                throw IOException("无法保存端口")
+            }
+            server = next
+            if (stopped) next.close()
+        } catch (failure: Exception) {
+            val kind = failure.javaClass.simpleName
+            Log.w("LoopWall-LAN", "LAN startup failed ($kind)")
+            error = if (identity == null) "无法初始化设备存储或 TLS 证书（$kind）" else "端口不可用，请检查是否被占用（$kind）"
+        } finally { busy = false }
+    }
+
+    fun enable(number: Int) {
+        if (busy || server?.open == true) return
+        busy = true
+        control.execute { start(number) }
+    }
+
+    fun provision(number: Int, digest: String, replace: Boolean): String = control.submit<String> {
+        if (stopped) return@submit "not_running"
+        if (!replace && state.get(ManagerAccess.AUTH).isNotEmpty()) return@submit "paired"
+        val existing = server
+        if (existing != null && existing.open && existing.port() != number) return@submit "port_" + existing.port()
+        if (existing?.open != true) start(number)
+        val current = server
+        if (current == null || !current.open || stopped) return@submit "unavailable"
+        current.grant(digest, null)
+        fingerprint
+    }.get(20, TimeUnit.SECONDS)
+
+    fun disable() {
+        busy = true
+        control.execute {
+            server?.close()
+            server = null
+            error = if (prefs.edit().putBoolean("enabled", false).commit()) "" else "无法保存端口设置"
+            busy = false
+        }
+    }
+
+    fun revoke() {
+        busy = true
+        control.execute {
+            try {
+                server?.revoke()
+                error = ""
+            } catch (_: IOException) {
+                error = "无法撤销授权，请关闭端口"
+            } finally { busy = false }
+        }
+    }
+
+    override fun close() {
+        stopped = true
+        ManagementProvisioning.active.compareAndSet(this, null)
+        dialog?.dismiss()
+        timer.shutdownNow()
+        control.execute { server?.close() }
+        control.shutdown()
+    }
+}

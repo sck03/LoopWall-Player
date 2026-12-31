@@ -356,10 +356,12 @@ class InstallAppReceiverTest
         try (MockedConstruction<Installer> ignored = mockConstruction(Installer.class,
                      (mock, context) -> doThrow(new IOException("fail")).when(mock).installPackage(anyString(), anyString()));
              MockedConstruction<SignatureVerifier> ignoredVerifier = mockVerifier(true);
+             MockedStatic<Log> log = mockStatic(Log.class);
              MockedStatic<TaskExecutionReport> report = mockStatic(TaskExecutionReport.class))
         {
             new InstallAppReceiver().onReceive(ContextMocked, IntentMocked);
 
+            log.verify(() -> Log.w("InstallAppReceiver", "Package update failed: fail"));
             report.verify(() -> TaskExecutionReport.append("t1", "aborted"), times(1));
             assertFalse(apk.exists());
             assertFalse(private_copy.exists());

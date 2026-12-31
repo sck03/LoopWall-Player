@@ -65,7 +65,7 @@ public class ProgramLibraryTest
     private void upload(String id, String actual, String reference) throws Exception
     {
         String path = "media/01/图 片.jpg";
-        String source = reference == null ? ProgramFiles.devicePath(new File(storage.root, id)) + "/" + path : reference;
+        String source = reference == null ? ProgramFiles.devicePath(new File(storage.getRoot(), id)) + "/" + path : reference;
         String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><smil><head><meta name=\"title\" content=\"test\"/>" +
             "</head><body><par><seq><img src=\"" + source + "\"/></seq></par></body></smil>";
         JSONObject request = new JSONObject().put("id", id).put("name", "相同标题")
@@ -138,7 +138,7 @@ public class ProgramLibraryTest
         assertThrows(IOException.class, () -> upload(A, "im", null));
         assertThrows(IOException.class, () -> upload(A, "WRONG", null));
         assertThrows(Exception.class, () -> upload(A, "image", "/sdcard/garlic-player/unrelated"));
-        assertEquals(0, storage.root.list().length);
+        assertEquals(0, storage.getRoot().list().length);
         upload(A, "image", null);
         assertThrows(IOException.class, () -> upload(A, "image", null));
         Files.delete(library.resolve(A, "media/01/图 片.jpg").toPath());
@@ -152,8 +152,8 @@ public class ProgramLibraryTest
               "media/dir:x", "x.smil", ".files.json", "media/a\nb", "media/"})
             assertFalse(path, ProgramFiles.validPath(path));
         assertTrue(ProgramFiles.validPath("media/html/res/主图.png"));
-        File orphan = new File(storage.root, ".upload-" + A);
-        File foreign = new File(storage.root, "other");
+        File orphan = new File(storage.getRoot(), ".upload-" + A);
+        File foreign = new File(storage.getRoot(), "other");
         assertTrue(orphan.mkdir() && foreign.mkdir());
         storage.cleanInterruptedTransfers();
         assertFalse(orphan.exists());

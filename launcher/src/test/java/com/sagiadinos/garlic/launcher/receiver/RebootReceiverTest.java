@@ -18,6 +18,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -63,13 +64,12 @@ class RebootReceiverTest
     {
         Intent IntentMocked = createIntent("some.other.action", "t1");
 
-        try (MockedStatic<TaskExecutionReport> report = mockStatic(TaskExecutionReport.class);
-             MockedStatic<DeviceOwner> owner = mockStatic(DeviceOwner.class))
+        try (MockedStatic<TaskExecutionReport> report = mockStatic(TaskExecutionReport.class))
         {
             new RebootReceiver().onReceive(ContextMocked, IntentMocked);
 
             report.verifyNoInteractions();
-            owner.verifyNoInteractions();
+            verifyNoInteractions(ContextMocked);
         }
     }
 
@@ -79,9 +79,9 @@ class RebootReceiverTest
         Intent IntentMocked           = createIntent(ACTION, "task-9");
         DevicePolicyManager DpmMocked = mock(DevicePolicyManager.class);
         when(ContextMocked.getSystemService(Context.DEVICE_POLICY_SERVICE)).thenReturn(DpmMocked);
+        when(DpmMocked.isDeviceOwnerApp(DeviceOwner.LAUNCHER_PACKAGE_NAME)).thenReturn(true);
 
         try (MockedStatic<TaskExecutionReport> report = mockStatic(TaskExecutionReport.class);
-             MockedStatic<DeviceOwner> owner = mockStatic(DeviceOwner.class);
              MockedConstruction<ComponentName> component = mockConstruction(ComponentName.class,
                      (mock, context) -> {
                          assertEquals(ContextMocked, context.arguments().get(0));
@@ -91,7 +91,7 @@ class RebootReceiverTest
             new RebootReceiver().onReceive(ContextMocked, IntentMocked);
 
             report.verify(() -> TaskExecutionReport.append("task-9", "completed"), times(1));
-            owner.verify(() -> DeviceOwner.reboot(DpmMocked, component.constructed().get(0)), times(1));
+            verify(DpmMocked).reboot(component.constructed().get(0));
         }
     }
 
@@ -101,7 +101,6 @@ class RebootReceiverTest
         Intent IntentMocked = createIntent(ACTION, null);
 
         try (MockedStatic<TaskExecutionReport> report = mockStatic(TaskExecutionReport.class);
-             MockedStatic<DeviceOwner> ignoredOwner = mockStatic(DeviceOwner.class);
              MockedConstruction<ComponentName> ignored = mockConstruction(ComponentName.class))
         {
             new RebootReceiver().onReceive(ContextMocked, IntentMocked);

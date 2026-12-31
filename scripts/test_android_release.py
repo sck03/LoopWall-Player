@@ -71,6 +71,23 @@ class Versions(unittest.TestCase):
 
 
 class WorkflowIsolation(unittest.TestCase):
+    def test_android_uses_kotlin_and_the_same_android_36_platform(self):
+        root = Path(__file__).resolve().parents[1]
+        shared = (root / ".github/workflows/android-products.yml").read_text(encoding="utf-8")
+        self.assertIn("'platforms;android-36' 'build-tools;36.0.0'", shared)
+        self.assertIn("ref: ${{ inputs.core_review || github.sha }}", shared)
+        self.assertIn('python3 scripts/upstream-config.py verify "$GITHUB_SHA" "$CORE_REVIEW"', shared)
+        for name in ("launcher", "player/src/player-ui/android/app"):
+            module = root / name
+            gradle = (module / "build.gradle").read_text(encoding="utf-8")
+            self.assertIn("org.jetbrains.kotlin.android", gradle)
+            self.assertRegex(gradle, r"compileSdk\s*=?\s*36\b")
+            self.assertRegex(gradle, r"minSdk\s*=?\s*25\b")
+            self.assertRegex(gradle, r"targetSdk\s*=?\s*29\b")
+            self.assertIn("36.0.0", gradle)
+            self.assertTrue(any((module / "src/main/kotlin").rglob("*.kt")))
+            self.assertFalse(list((module / "src/main").rglob("*.java")))
+
     def test_both_entry_points_use_the_same_protected_signing_job(self):
         folder = Path(__file__).resolve().parents[1] / ".github/workflows"
         jobs = []
@@ -116,6 +133,19 @@ class Signing(unittest.TestCase):
 
     def test_accept_single_matching_v2_signer(self):
         self.assertEqual(1004, self.verify())
+
+    def test_new_unsigned_builds_require_compile_36_but_keep_target_29(self):
+        for compile_sdk, target, valid in [(36, 29, True), (34, 29, False), (36, 36, False)]:
+            data = self.badging.replace("\nsdkVersion", f" compileSdkVersion='{compile_sdk}'\nsdkVersion")
+            data += f"targetSdkVersion:'{target}'\n"
+            with self.subTest(compile=compile_sdk, target=target), \
+                    patch.object(signing, "sdk_tools", return_value=self.root), \
+                    patch.object(signing, "run", side_effect=[data, ""]):
+                if valid:
+                    self.assertEqual(1004, signing.verify_apk(self.apk, *self.package, signed=False))
+                else:
+                    with self.assertRaises(ValueError):
+                        signing.verify_apk(self.apk, *self.package, signed=False)
 
     def test_aapt_receives_only_filename_under_non_ascii_folder(self):
         parent = self.root / "签名验证"

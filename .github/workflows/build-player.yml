@@ -19,9 +19,13 @@ on:
       - 'player-v*'
     branches: [main]
     paths:
-      - 'player/**'
+      - 'player/src/core/**'
+      - 'player/src/player-ui/android/**'
+      - 'player/src/player-ui/VERSION'
       - 'scripts/build-player-android.sh'
+      - 'scripts/android_*.py'
       - '.github/workflows/build-player.yml'
+      - '.github/workflows/android-products.yml'
 
 permissions:
   actions: read
@@ -29,7 +33,7 @@ permissions:
 
 # Both entry points must see the previous signing result before assigning builds.
 concurrency:
-  group: ${{ github.event_name == 'push' && github.ref_type == 'branch' && 'android-checks' || 'android-production' }}
+  group: ${{ github.event_name == 'push' && github.ref_type == 'branch' && 'android-player-checks' || 'android-production' }}
   cancel-in-progress: false
 
 jobs:

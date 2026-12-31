@@ -12,7 +12,7 @@ Usage: bash scripts/build-player-android.sh [options]
   --output DIR       Absolute output directory (default: dist/player-android)
   --help             Show this help
 
-Prerequisites: JDK 17, Android SDK 34/build-tools 34.0.0, NDK 27.3.13750724,
+Prerequisites: JDK 17, Android SDK 36/build-tools 36.0.0, NDK 27.3.13750724,
 CMake >=3.31, Ninja, and pinned/bootstrapped VCPKG_ROOT. Set ANDROID_HOME and
 ANDROID_NDK_HOME. The default output is an installable DEBUG-SIGNED APK.
 Release signing: ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD,
@@ -53,7 +53,7 @@ build_number=${BASH_REMATCH[2]}
 [[ ${#build_number} -le 10 ]] || die 'Build number is too large.'
 (( 10#$build_number >= 1 && 10#$build_number <= 2079999999 )) || die 'Build number must be between 1 and 2079999999.'
 sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
-[[ -n $sdk && -f $sdk/platforms/android-34/android.jar && -d $sdk/build-tools/34.0.0 ]] || die 'Set ANDROID_HOME to an SDK with platforms;android-34 and build-tools;34.0.0.'
+[[ -n $sdk && -f $sdk/platforms/android-36/android.jar && -d $sdk/build-tools/36.0.0 ]] || die 'Set ANDROID_HOME to an SDK with platforms;android-36 and build-tools;36.0.0.'
 export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
 for tool in java javac python3 unzip sha256sum git tar find; do command -v "$tool" >/dev/null || die "Missing tool: $tool"; done
 java -version 2>&1 | head -n 1 | grep -Eq 'version "17\.' || die 'JDK 17 is required.'
@@ -100,8 +100,8 @@ for lib in libcore.so libgarlic-player.so libc++_shared.so; do
 done
 unexpected=$(unzip -Z1 "$apk" | sed -n 's@^lib/\([^/]*\)/.*@\1@p' | sort -u | grep -Fxv "$abi" || true)
 [[ -z $unexpected ]] || die "APK unexpectedly includes another ABI: $unexpected."
-apksigner="$sdk/build-tools/34.0.0/apksigner"
-[[ -x $apksigner ]] || apksigner="$sdk/build-tools/34.0.0/apksigner.bat"
+apksigner="$sdk/build-tools/36.0.0/apksigner"
+[[ -x $apksigner ]] || apksigner="$sdk/build-tools/36.0.0/apksigner.bat"
 if [[ $unsigned == false ]]; then
   "$apksigner" verify --verbose "$apk"
   if [[ $variant == Release ]]; then
@@ -123,7 +123,10 @@ done < <(find "$build_root/vcpkg_installed" -type f -path '*/share/*/copyright' 
 cp -- "$build_root/vcpkg_installed/vcpkg/status" "$notices_dir/vcpkg-installed-status.txt"
 cp -- "$repo_dir/player/src/core/vcpkg.json" "$notices_dir/vcpkg.json"
 cp -- "$android_dir/vcpkg/ports/openssl/vcpkg.json" "$notices_dir/openssl-overlay-vcpkg.json"
+cp -- "$android_dir/licenses/APACHE-2.0.txt" "$notices_dir/APACHE-2.0.txt"
 {
+  printf 'Kotlin standard library 2.1.20, JetBrains, Apache-2.0: https://github.com/JetBrains/kotlin/tree/v2.1.20\n'
+  printf 'JetBrains annotations 13.0, Apache-2.0: https://github.com/JetBrains/java-annotations\n'
   printf 'vcpkg commit/baseline: 080c143a31f5a773e45ab6c161dace7804d4e939\n'
   printf 'Port names and exact versions: vcpkg-installed-status.txt\n'
   printf 'Port source URLs and hashes: corresponding vcpkg commit ports/ and versions/ directories.\n'
@@ -143,7 +146,7 @@ commit=$(git -C "$repo_dir" rev-parse HEAD)
   printf 'Complete corresponding source: https://github.com/sck03/LoopWall-Player/tree/%s\n' "$commit"
   printf 'Upstream source: https://github.com/garlic-signage/garlic-player\n'
   printf 'Dependency licenses, versions, source references: %s-third-party-notices.tar.gz\n' "$stem"
-  printf 'Build: JDK17, SDK34, NDK27.3.13750724, Gradle8.13, AGP8.6.0, API25+.\n'
+  printf 'Build: JDK17, SDK36/build-tools36.0.0, NDK27.3.13750724, Gradle8.13, AGP8.12.3, API25+, target API29.\n'
   if [[ $variant == Debug ]]; then
     printf 'DEBUG SIGNATURE: CI generates a new debug key unless its keystore is preserved.\n'
     printf 'Different keys cannot update each other or the official APK. No uninstall is performed.\n'

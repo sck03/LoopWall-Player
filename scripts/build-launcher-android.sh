@@ -13,7 +13,7 @@ Usage: bash scripts/build-launcher-android.sh [options]
   --help             Show this help
 
 Prerequisites: JDK 21 (full suite) or 17 (up to API 35), SDK 36/build-tools 36.0.0, Bash and Python 3.
-The Java-only APK supports every architecture on Android API 25 or newer.
+The Kotlin APK has no native libraries and targets Android API 25 or newer.
 Release signing: ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD,
 ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD. Use the same key for the paired player.
 Debug is testOnly, always uses the local debug key and requires adb install -t.
@@ -142,7 +142,7 @@ package_launcher() {
     printf 'Complete corresponding source: https://github.com/sck03/LoopWall-Player/tree/%s\n' "$commit"
     printf 'Upstream: https://github.com/garlic-signage/garlic-launcher\n'
     printf 'Build: JDK%s, SDK36/build-tools36.0.0, Gradle8.13, AGP8.12.3, API25+, target API29.\n' "$jdk"
-    printf 'Java-only APK; no ABI-specific native libraries. Unit tests and runtime CycloneDX SBOM included in the build.\n'
+    printf 'Kotlin 2.1.20, no ABI-specific native libraries. Includes unit tests and a runtime CycloneDX SBOM.\n'
     printf 'Package remains com.sagiadinos.garlic.launcher for upstream compatibility.\n'
     printf 'Player control and installation require a player signed with the SAME certificate.\n'
     if [[ $variant == Debug ]]; then

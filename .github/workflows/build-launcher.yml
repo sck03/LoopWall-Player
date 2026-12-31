@@ -24,6 +24,13 @@ on:
   push:
     tags:
       - 'launcher-v*'
+    branches: [main]
+    paths:
+      - 'launcher/**'
+      - 'scripts/build-launcher-android.sh'
+      - 'scripts/android_*.py'
+      - '.github/workflows/build-launcher.yml'
+      - '.github/workflows/android-products.yml'
 
 permissions:
   actions: read
@@ -31,7 +38,7 @@ permissions:
 
 # Both entry points must see the previous signing result before assigning builds.
 concurrency:
-  group: ${{ github.event_name == 'push' && github.ref_type == 'branch' && 'android-checks' || 'android-production' }}
+  group: ${{ github.event_name == 'push' && github.ref_type == 'branch' && 'android-launcher-checks' || 'android-production' }}
   cancel-in-progress: false
 
 jobs:
@@ -40,7 +47,7 @@ jobs:
     with:
       product: launcher
       version: ${{ inputs.version }}
-      paired: ${{ github.event_name == 'push' || inputs.build_paired_player }}
+      paired: ${{ github.ref_type == 'tag' || inputs.build_paired_player == true }}
       player_version: ${{ inputs.player_version }}
 
   # Keep the protected environment on the calling workflow. No signing secrets

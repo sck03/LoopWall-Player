@@ -1,4 +1,4 @@
-// The Android player: Java on the core (native/, built by build-native.sh into app/src/main/jniLibs)
+// Kotlin player and management UI with a JNI bridge to the C++ playback runtime.
 pluginManagement {
     repositories {
         google()

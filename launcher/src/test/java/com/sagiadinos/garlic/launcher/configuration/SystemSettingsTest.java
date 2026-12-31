@@ -5,9 +5,9 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.media.AudioManager;
 import android.os.Build;
+import android.provider.Settings;
 import android.util.Log;
 
-import com.sagiadinos.garlic.launcher.helper.DeviceOwner;
 import com.sagiadinos.garlic.launcher.helper.ShellExecute;
 import com.sagiadinos.garlic.launcher.receiver.AdminReceiver;
 
@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
@@ -107,13 +108,13 @@ class SystemSettingsTest
     @Test
     void configBrightnessAsDeviceOwnerFromAndroid9()
     {
-        try (MockedStatic<DeviceOwner> owner = mockStatic(DeviceOwner.class);
-             MockedConstruction<ComponentName> component = mockConstruction(ComponentName.class,
+        try (MockedConstruction<ComponentName> component = mockConstruction(ComponentName.class,
                      (mock, context) -> assertEquals(AdminReceiver.class, context.arguments().get(1))))
         {
             create(PIE).configBrightness(50);
 
-            owner.verify(() -> DeviceOwner.setScreenBrightness(DpmMocked, component.constructed().get(0), 127), times(1));
+            verify(DpmMocked).setSystemSetting(component.constructed().get(0), Settings.System.SCREEN_BRIGHTNESS_MODE, "0");
+            verify(DpmMocked).setSystemSetting(component.constructed().get(0), Settings.System.SCREEN_BRIGHTNESS, "127");
             verifyNoInteractions(ShellExecuteMocked);
         }
     }
@@ -121,25 +122,23 @@ class SystemSettingsTest
     @Test
     void configBrightnessIsLimitedTo0To100()
     {
-        try (MockedStatic<DeviceOwner> owner = mockStatic(DeviceOwner.class);
-             MockedConstruction<ComponentName> ignored = mockConstruction(ComponentName.class))
+        try (MockedConstruction<ComponentName> ignored = mockConstruction(ComponentName.class))
         {
             create(PIE).configBrightness(300);
             create(PIE).configBrightness(-1);
 
-            owner.verify(() -> DeviceOwner.setScreenBrightness(any(), any(), org.mockito.ArgumentMatchers.eq(255)), times(1));
-            owner.verify(() -> DeviceOwner.setScreenBrightness(any(), any(), org.mockito.ArgumentMatchers.eq(0)), times(1));
+            verify(DpmMocked).setSystemSetting(any(), eq(Settings.System.SCREEN_BRIGHTNESS), eq("255"));
+            verify(DpmMocked).setSystemSetting(any(), eq(Settings.System.SCREEN_BRIGHTNESS), eq("0"));
         }
     }
 
     @Test
     void configBrightnessNotDeviceOwner()
     {
-        try (MockedStatic<DeviceOwner> owner = mockStatic(DeviceOwner.class);
-             MockedConstruction<ComponentName> ignored = mockConstruction(ComponentName.class);
+        try (MockedConstruction<ComponentName> ignored = mockConstruction(ComponentName.class);
              MockedStatic<Log> log = mockStatic(Log.class))
         {
-            owner.when(() -> DeviceOwner.setScreenBrightness(any(), any(), anyInt())).thenThrow(new SecurityException("no owner"));
+            doThrow(new SecurityException("no owner")).when(DpmMocked).setSystemSetting(any(), anyString(), anyString());
 
             create(PIE).configBrightness(50);
 
@@ -153,14 +152,11 @@ class SystemSettingsTest
         when(MainConfigurationMocked.isDeviceRooted()).thenReturn(true);
         when(ShellExecuteMocked.executeAsRoot(anyString())).thenReturn(true);
 
-        try (MockedStatic<DeviceOwner> owner = mockStatic(DeviceOwner.class))
-        {
-            create(NOUGAT_MR1).configBrightness(50);
+        create(NOUGAT_MR1).configBrightness(50);
 
-            verify(ShellExecuteMocked, times(1)).executeAsRoot(
-                    "settings put system screen_brightness_mode 0\nsettings put system screen_brightness 127");
-            owner.verifyNoInteractions();
-        }
+        verify(ShellExecuteMocked, times(1)).executeAsRoot(
+                "settings put system screen_brightness_mode 0\nsettings put system screen_brightness 127");
+        verifyNoInteractions(DpmMocked);
     }
 
     @Test
@@ -183,13 +179,12 @@ class SystemSettingsTest
     {
         when(MainConfigurationMocked.isDeviceRooted()).thenReturn(false);
 
-        try (MockedStatic<DeviceOwner> owner = mockStatic(DeviceOwner.class);
-             MockedStatic<Log> log = mockStatic(Log.class))
+        try (MockedStatic<Log> log = mockStatic(Log.class))
         {
             create(NOUGAT_MR1).configBrightness(50);
 
             verify(ShellExecuteMocked, never()).executeAsRoot(anyString());
-            owner.verifyNoInteractions();
+            verifyNoInteractions(DpmMocked);
             log.verify(() -> Log.w(anyString(), anyString()), times(1));
         }
     }

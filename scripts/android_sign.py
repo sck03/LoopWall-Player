@@ -79,6 +79,10 @@ def verify_apk(path, product, version, abi, signed=True):
     expected = f"package: name='com.sagiadinos.garlic.{product}' versionCode='{code}' versionName='v{version}'"
     require(badging.splitlines()[0].startswith(expected), f"Unexpected package or version: {path.name}")
     require("sdkVersion:'25'" in badging.splitlines(), "Unexpected minimum API")
+    # Historical signed archives can still be checked with their original compile SDK.
+    if not signed or number > {"launcher": 1004, "player": 1084}[product]:
+        require("compileSdkVersion='36'" in badging.splitlines()[0], "Unexpected compile SDK")
+        require("targetSdkVersion:'29'" in badging.splitlines(), "Unexpected target API")
     manifest = run(aapt, "dump", "xmltree", path.name, "AndroidManifest.xml", cwd=path.parent)
     for line in manifest.splitlines():
         if re.search(r"A: android:(testOnly|debuggable)\b", line):

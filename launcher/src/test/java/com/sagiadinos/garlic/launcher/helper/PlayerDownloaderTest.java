@@ -2,6 +2,8 @@ package com.sagiadinos.garlic.launcher.helper;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.net.Network;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -12,7 +14,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedConstruction;
-import org.mockito.MockedStatic;
 
 import java.io.File;
 import java.io.IOException;
@@ -28,11 +29,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
-import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -81,10 +81,14 @@ class PlayerDownloaderTest
     }
 
     @Test
-    void defaultsDownloadFromGarlicSignageAfterWaiting()
+    void noDefaultDownloadOrInstallationOnNetworkChange()
     {
-        assertEquals("https://garlic-signage.com/downloads/garlic-player.apk", PlayerDownloader.DEFAULT_DOWNLOAD_URL);
-        assertEquals(5000, PlayerDownloader.DEFAULT_WAIT_MILLIS);
+        PlayerDownloader downloader = new PlayerDownloader(ActivityMocked, ProgressBarMocked, TextViewMocked);
+        downloader.onAvailable(mock(Network.class));
+        downloader.onLost(mock(Network.class));
+        assertTrue(informationTexts.isEmpty());
+        assertFalse(new File(downloader.getApkPath()).exists());
+        verify(ActivityMocked, never()).sendBroadcast(any(Intent.class));
     }
 
     @Test
@@ -101,13 +105,13 @@ class PlayerDownloaderTest
         File source                  = write(new File(tmp, "server.apk"), "player apk content");
         PlayerDownloader MyTestClass = createClass(source.toURI().toString());
 
-        try (MockedStatic<Installer> installer = mockPackageName(PLAYER_PACKAGE);
-             MockedConstruction<Intent> intents = mockIntents())
+        PackageManager packages = mockPackageName(PLAYER_PACKAGE);
+        try (MockedConstruction<Intent> intents = mockIntents())
         {
             MyTestClass.onAvailable(mock(Network.class));
 
             assertEquals("player apk content", read(new File(MyTestClass.getApkPath())));
-            installer.verify(() -> Installer.getAppNameFromPkgName(ActivityMocked, MyTestClass.getApkPath()), times(1));
+            verify(packages).getPackageArchiveInfo(MyTestClass.getApkPath(), 0);
             assertEquals(List.of(INSTALL_ACTION), sentActions);
             Intent sent = intents.constructed().get(0);
             verify(sent, times(1)).putExtra("apk_path", MyTestClass.getApkPath());
@@ -123,8 +127,8 @@ class PlayerDownloaderTest
         File source                  = write(new File(tmp, "server.apk"), "other apk");
         PlayerDownloader MyTestClass = createClass(source.toURI().toString());
 
-        try (MockedStatic<Installer> ignored = mockPackageName("com.example.other");
-             MockedConstruction<Intent> ignoredIntents = mockIntents())
+        mockPackageName("com.example.other");
+        try (MockedConstruction<Intent> ignoredIntents = mockIntents())
         {
             MyTestClass.onAvailable(mock(Network.class));
 
@@ -141,8 +145,8 @@ class PlayerDownloaderTest
         PlayerDownloader MyTestClass = createClass(source.toURI().toString());
         write(new File(MyTestClass.getApkPath()), "old download with more content");
 
-        try (MockedStatic<Installer> ignored = mockPackageName(PLAYER_PACKAGE);
-             MockedConstruction<Intent> ignoredIntents = mockIntents())
+        mockPackageName(PLAYER_PACKAGE);
+        try (MockedConstruction<Intent> ignoredIntents = mockIntents())
         {
             MyTestClass.onAvailable(mock(Network.class));
 
@@ -156,15 +160,15 @@ class PlayerDownloaderTest
         String missing               = new File(tmp, "missing.apk").toURI().toString();
         PlayerDownloader MyTestClass = createClass(missing);
 
-        try (MockedStatic<Installer> installer = mockPackageName(PLAYER_PACKAGE);
-             MockedConstruction<Intent> ignoredIntents = mockIntents())
+        PackageManager packages = mockPackageName(PLAYER_PACKAGE);
+        try (MockedConstruction<Intent> ignoredIntents = mockIntents())
         {
             MyTestClass.onAvailable(mock(Network.class));
 
             assertEquals(2, informationTexts.size());
             assertEquals("download", informationTexts.get(0));
             assertTrue(informationTexts.get(1).contains("missing.apk"), informationTexts.get(1));
-            installer.verifyNoInteractions();
+            verifyNoInteractions(packages);
             assertEquals(0, sentActions.size());
             assertFalse(new File(MyTestClass.getApkPath()).exists());
         }
@@ -186,11 +190,14 @@ class PlayerDownloaderTest
         return new PlayerDownloader(ActivityMocked, ProgressBarMocked, TextViewMocked, url, 0);
     }
 
-    private MockedStatic<Installer> mockPackageName(String package_name)
+    private PackageManager mockPackageName(String package_name)
     {
-        MockedStatic<Installer> installer = mockStatic(Installer.class);
-        installer.when(() -> Installer.getAppNameFromPkgName(eq(ActivityMocked), anyString())).thenReturn(package_name);
-        return installer;
+        PackageManager packages = mock(PackageManager.class);
+        PackageInfo info = mock(PackageInfo.class);
+        info.packageName = package_name;
+        when(ActivityMocked.getPackageManager()).thenReturn(packages);
+        when(packages.getPackageArchiveInfo(anyString(), anyInt())).thenReturn(info);
+        return packages;
     }
 
     private MockedConstruction<Intent> mockIntents()

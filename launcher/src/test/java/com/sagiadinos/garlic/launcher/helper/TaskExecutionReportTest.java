@@ -42,9 +42,9 @@ class TaskExecutionReportTest
     }
 
     @Test
-    void constructor()
+    void initialize()
     {
-        TaskExecutionReport MyTestClass  = new TaskExecutionReport("./here");
+        TaskExecutionReport.initialize("./here");
         File TestFile = new File("./here/task_execution_log.xml");
         assertTrue(TestFile.exists());
     }
@@ -52,7 +52,7 @@ class TaskExecutionReportTest
     @Test
     void append()
     {
-        TaskExecutionReport MyTestClass  = new TaskExecutionReport("./here");
+        TaskExecutionReport.initialize("./here");
         String task_id = "the_task_id";
         String state   = "the_state";
 
@@ -82,7 +82,7 @@ class TaskExecutionReportTest
     @Test
     void appendEscapesTaskId() throws IOException
     {
-        new TaskExecutionReport("./here");
+        TaskExecutionReport.initialize("./here");
         TaskExecutionReport.append("a\"><evil/><task id=\"b", "completed");
 
         BufferedReader br = new BufferedReader(new FileReader("./here/task_execution_log.xml"));
@@ -95,7 +95,7 @@ class TaskExecutionReportTest
     }
 
     /**
-     * Before the constructor ran (e.g. right after an update of the launcher)
+     * Before the initialize ran (e.g. right after an update of the launcher)
      * append must not crash and writes nothing.
      */
     @Test
@@ -111,7 +111,7 @@ class TaskExecutionReportTest
     @Test
     void appendAddsOneLinePerTask() throws IOException
     {
-        new TaskExecutionReport("./here");
+        TaskExecutionReport.initialize("./here");
         TaskExecutionReport.append("t1", "completed");
         TaskExecutionReport.append("t2", "aborted");
 
@@ -123,12 +123,12 @@ class TaskExecutionReportTest
     }
 
     @Test
-    void constructorKeepsExistingLog() throws IOException
+    void initializeKeepsExistingLog() throws IOException
     {
-        new TaskExecutionReport("./here");
+        TaskExecutionReport.initialize("./here");
         TaskExecutionReport.append("t1", "completed");
 
-        new TaskExecutionReport("./here");
+        TaskExecutionReport.initialize("./here");
         TaskExecutionReport.append("t2", "completed");
 
         BufferedReader br = new BufferedReader(new FileReader("./here/task_execution_log.xml"));
@@ -138,16 +138,16 @@ class TaskExecutionReportTest
     }
 
     @Test
-    void constructorWithUncreatableDirLogs(@TempDir File tmp) throws IOException
+    void initializeWithUncreatableDirLogs(@TempDir File tmp) throws IOException
     {
         File blocker = new File(tmp, "file");
         assertTrue(blocker.createNewFile());
 
         try (MockedStatic<Log> log = mockStatic(Log.class))
         {
-            new TaskExecutionReport(blocker.getAbsolutePath() + "/logs");
+            TaskExecutionReport.initialize(blocker.getAbsolutePath() + "/logs");
 
-            log.verify(() -> Log.wtf(org.mockito.ArgumentMatchers.eq("TaskExecutionReport"), org.mockito.ArgumentMatchers.contains("could not be created")), times(1));
+            log.verify(() -> Log.w(org.mockito.ArgumentMatchers.eq("TaskExecutionReport"), org.mockito.ArgumentMatchers.contains("could not be created")), times(1));
         }
     }
 
@@ -161,7 +161,7 @@ class TaskExecutionReportTest
         {
             TaskExecutionReport.append("t1", "completed");
 
-            log.verify(() -> Log.wtf(org.mockito.ArgumentMatchers.eq("TaskExecutionReport"), org.mockito.ArgumentMatchers.anyString()), times(1));
+            log.verify(() -> Log.w(org.mockito.ArgumentMatchers.eq("TaskExecutionReport"), org.mockito.ArgumentMatchers.anyString()), times(1));
         }
         finally
         {

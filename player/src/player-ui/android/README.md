@@ -17,12 +17,14 @@ APK 能否覆盖已安装版本仍取决于签名一致性与递增的 versionCo
 本分支补齐了导入基线缺少的 `build-native.sh`，并增加独立产品入口
 [`scripts/build-player-android.sh`](../../../../scripts/build-player-android.sh) 和独立工作流
 [`build-player.yml`](../../../../.github/workflows/build-player.yml)。优先提供 `arm64-v8a` 和 `armeabi-v7a` 两种 APK；
-与管理工具分开构建、下载与发布。仅完成脚本、Java 语法或资源检查不代表 APK 已完成构建或真机验证。
+与管理工具分开构建、下载与发布。仅完成脚本、Kotlin 语法或资源检查不代表 APK 已完成构建或真机验证。
+
+Android 生产代码位于 `app/src/main/kotlin/`。包名中的 `java` 是兼容标识，保留既有 JNI 描述符。C++ 处理 SMIL 调度，Android `MediaPlayer` 处理音视频解码。在菜单中可启用[专用 TLS 节目管理端口](../../../../docs/PROGRAM-LIBRARY.md)，与原 HTTP 服务分开配置。
 
 ### 构建 LoopWall Android 产品
 
-当前固定的构建组合为 JDK 17（CI: Temurin `17.0.21.1+2`）、Android SDK 34 / Build Tools `34.0.0`、
-NDK r27d `27.3.13750724`、CMake `3.31.6`、Ninja `1.11.1.4`、Gradle `8.13`、AGP `8.6.0`。
+当前固定的构建组合为 JDK 17（CI: Temurin `17.0.21.1+2`）、Android SDK 36 / Build Tools `36.0.0`、
+NDK r27d `27.3.13750724`、CMake `3.31.6`、Ninja `1.11.1.4`、Gradle `8.13`、AGP `8.12.3`、Kotlin `2.1.20`。
 CI 自行下载 Google Android Command-line Tools `19.0`（build `13114758`），按 Google 仓库元数据校验后安装 SDK，
 不依赖 GitHub runner 是否预装 Android 工具或设置 PATH。
 NDK 27 自带的 libc++ 完整支持此核心需要的 `std::format`，避免 NDK 26 的实验库链接。
@@ -63,7 +65,7 @@ Gradle 仅打包指定 ABI，不会把以前暂存的其他架构混进产物。
 
 下方保留上游技术说明，其中原始测试记录描述上游作者的环境，并非本分支新增的真机验收记录。
 
-The Android frontend of the garlic-player: Java on the core (`PlayerRuntimeApi` in a `ThreadedRuntime`), like the sdl
+The Android frontend of the garlic-player: Kotlin on the core (`PlayerRuntimeApi` in a `ThreadedRuntime`), like the sdl
 and the JS player. Video and audio with `android.media.MediaPlayer` (the player of the system, as in the Qt player), web
 pages with the WebView of the system, images with `BitmapFactory`; all are views of one hierarchy, so they stack by
 z-index. Video in a `SurfaceView`: SurfaceFlinger shows each frame at its time (a `TextureView` judders); it lies behind
@@ -72,23 +74,23 @@ reliable order among each other. Android 7.1.1 (API 25) or newer.
 
 | File                         | Content                                                                          |
 |------------------------------|----------------------------------------------------------------------------------|
-| `native/jni.cpp`             | the bridge: the core in its thread, events and dialog data as JSON for Java, calls back into the core; SMIL colors with `../sdl/color.cpp` |
+| `native/jni.cpp`             | the bridge: the core in its thread, events and dialog data as JSON for Kotlin, calls back into the core; SMIL colors with `../sdl/color.cpp` |
 | `native/CMakeLists.txt`      | `libgarlic-player.so` with the core (`libcore.so`)                               |
 | `build-native.sh`            | builds the native part for one ABI with the NDK and vcpkg into `app/src/main/jniLibs/<abi>` |
 | `vcpkg/triplets/`            | vcpkg's Android triplets with API 25 instead of 28                               |
 | `vcpkg/ports/openssl/`       | vcpkg's OpenSSL, for x86_64 without assembly (the emulator)                       |
-| `app/…/NativeCore.java`      | the native methods; the wake of the core thread runs in the UI thread            |
-| `app/…/java/GarlicActivity.java` | events of the core, media per region, menu, keys, loading, screenshot, clear_webcache |
-| `app/…/java/Stage.java`      | regions by z-index with background color and image, media stacked, the topmost with a picture visible |
-| `app/…/java/Media.java`      | image, video/audio (MediaPlayer), web page (WebView), brush                           |
-| `app/…/java/FitFrame.java`   | fit and mediaAlign like `place()` of the sdl player                             |
-| `app/…/java/Dialogs.java`    | menu, settings dialog, debug dialog (with the running downloads)                 |
-| `app/…/java/Paths.java`      | ini, cache and logs at the places of the earlier players, the CA bundle for libcurl |
-| `app/…/java/UpdateApk.java`  | the copy of a downloaded APK in `/sdcard/Download` for the garlic-launcher       |
-| `app/…/java/BlankScreen.java` | adapi:blankScreen with the standby_mode, like `../supervisor/blank_screen.cpp` |
-| `app/…/java/Watchdog.java`   | notices a hanging UI thread (30 s), then debug.log and a restart of the device through the launcher |
-| `app/…/java/LauncherInterface.java`, `GarlicLauncher.java`, `PhilipsLauncher.java`, `SICPDef.java`, `SocketClient.java` | launcher 1.x and the Philips firmware, from the legacy player |
-| `app/…/java/ConfigReceiver.java`, `SmilIndexReceiver.java` | configuration and index the launcher sends |
+| `app/…/NativeCore.kt`      | the native methods; the wake of the core thread runs in the UI thread            |
+| `app/…/java/GarlicActivity.kt` | events of the core, media per region, menu, keys, loading, screenshot, clear_webcache |
+| `app/…/java/Stage.kt`      | regions by z-index with background color and image, media stacked, the topmost with a picture visible |
+| `app/…/java/Media.kt`      | image, video/audio (MediaPlayer), web page (WebView), brush                           |
+| `app/…/java/FitFrame.kt`   | fit and mediaAlign like `place()` of the sdl player                             |
+| `app/…/java/Dialogs.kt`    | menu, settings dialog, debug dialog (with the running downloads)                 |
+| `app/…/java/Paths.kt`      | ini, cache and logs at the places of the earlier players, the CA bundle for libcurl |
+| `app/…/java/UpdateApk.kt`  | the copy of a downloaded APK in `/sdcard/Download` for the garlic-launcher       |
+| `app/…/java/BlankScreen.kt` | adapi:blankScreen with the standby_mode, like `../supervisor/blank_screen.cpp` |
+| `app/…/java/Watchdog.kt`   | notices a hanging UI thread (30 s), then debug.log and a restart of the device through the launcher |
+| `app/…/java/LauncherInterface.kt`, `GarlicLauncher.kt`, `PhilipsLauncher.kt`, `SICPDef.kt`, `SocketClient.kt` | launcher 1.x and the Philips firmware, from the legacy player |
+| `app/…/java/ConfigReceiver.kt`, `SmilIndexReceiver.kt` | configuration and index the launcher sends |
 
 ## Build
 
@@ -103,7 +105,7 @@ number the build server appends (`2.0.0.997`, `2.0.0-dev.996`, see the [README](
 updates only to a higher `versionCode`, so `assembleRelease` stops without that number; a debug build takes 1.
 
 `local.properties` (not in git) names the SDK: `sdk.dir=…/Android/Sdk`. Gradle 8.13 (wrapper), Android Gradle plugin
-8.6 (works with the build tools 34; 8.12 needs 35), compileSdk 34, minSdk 25, targetSdk 29.
+8.12.3, Kotlin 2.1.20, Build Tools 36.0.0, compileSdk 36, minSdk 25, targetSdk 29.
 
 What the native build needs on Android, also for a CI:
 - **API 25 triplets** (`vcpkg/triplets`): vcpkg's own Android triplets take API 28, so the libraries would use
@@ -148,7 +150,7 @@ What the native build needs on Android, also for a CI:
 
 ## Launcher
 
-Like the legacy player, with its Java classes:
+Kotlin keeps the legacy player's package and component names.
 - **Found** at the start: the garlic-launcher 1.x (`com.sagiadinos.garlic.launcher`), else the Philips firmware
   (`com.tpv.app.tpvlauncher`), else none. Its device information is asked for up to 5 s in a thread (Philips answers
   over the SICP socket on 127.0.0.1:5000).
@@ -276,7 +278,7 @@ for the media server of the firmware, which never answered. The screen stayed bl
 open, Android noticed it only 50 minutes later at the next key (ANR); the players the firmware started again hung
 in the same media server. Neither launcher notices it: both only check that the player is in front.
 
-- `Watchdog.java`: a thread of its own posts a beat to the UI thread every 5 s. When none has run for 30 s
+- `Watchdog.kt`: a thread of its own posts a beat to the UI thread every 5 s. When none has run for 30 s
   (`SystemClock.uptimeMillis`, deep sleep does not count), it calls `GarlicActivity.uiHangs()` once, in its thread.
 - `uiHangs()`: a warning into logcat and, through `NativeCore.logWarning` (the core writes it, waits at most 2 s),
   into `debug.log` with category `Watchdog` and the topmost frames of the UI thread, e.g.

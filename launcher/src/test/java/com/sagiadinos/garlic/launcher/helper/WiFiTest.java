@@ -56,6 +56,7 @@ class WiFiTest
         BitSet  BitSetMocked3 = mock(BitSet.class);
 
         when(NetworkDataMocked.getWifiAuthentication()).thenReturn("WPA2PSK");
+        when(NetworkDataMocked.getWifiPassword()).thenReturn("offline-test-key");
         WifiConfigurationMocked.allowedGroupCiphers    = BitSetMocked1;
         WifiConfigurationMocked.allowedPairwiseCiphers = BitSetMocked2;
         WifiConfigurationMocked.allowedKeyManagement   = BitSetMocked3;
@@ -83,9 +84,10 @@ class WiFiTest
         String[] StringArray  = {"one", "two"};
 
         when(NetworkDataMocked.getWifiAuthentication()).thenReturn("WEPAUTO");
+        when(NetworkDataMocked.getWifiPassword()).thenReturn("offline-test-key");
         when(WifiManagerMocked.addNetwork(WifiConfigurationMocked)).thenReturn(1); // succeed
         WifiConfigurationMocked.allowedKeyManagement = BitSetMocked1;
-        WifiConfigurationMocked.allowedGroupCiphers  = BitSetMocked2;
+        WifiConfigurationMocked.allowedAuthAlgorithms = BitSetMocked2;
         WifiConfigurationMocked.wepKeys             = StringArray;
 
         MyTestClass.prepareConnection(NetworkDataMocked);
@@ -110,9 +112,10 @@ class WiFiTest
         String[] StringArray  = {"one", "two"};
 
         when(NetworkDataMocked.getWifiAuthentication()).thenReturn("WEP");
+        when(NetworkDataMocked.getWifiPassword()).thenReturn("offline-test-key");
         when(WifiManagerMocked.addNetwork(WifiConfigurationMocked)).thenReturn(1); // succeed
         WifiConfigurationMocked.allowedKeyManagement = BitSetMocked1;
-        WifiConfigurationMocked.allowedGroupCiphers  = BitSetMocked2;
+        WifiConfigurationMocked.allowedAuthAlgorithms = BitSetMocked2;
         WifiConfigurationMocked.wepKeys             = StringArray;
 
         MyTestClass.prepareConnection(NetworkDataMocked);
@@ -136,15 +139,16 @@ class WiFiTest
         String[] StringArray  = {"one", "two"};
 
         when(NetworkDataMocked.getWifiAuthentication()).thenReturn("WEP");
+        when(NetworkDataMocked.getWifiPassword()).thenReturn("offline-test-key");
         when(WifiManagerMocked.addNetwork(WifiConfigurationMocked)).thenReturn(-1); // succeed
         WifiConfigurationMocked.allowedKeyManagement = BitSetMocked1;
-        WifiConfigurationMocked.allowedGroupCiphers  = BitSetMocked2;
+        WifiConfigurationMocked.allowedAuthAlgorithms = BitSetMocked2;
         WifiConfigurationMocked.wepKeys             = StringArray;
 
         MyTestClass.prepareConnection(NetworkDataMocked);
 
         verify(WifiManagerMocked, times(2)).addNetwork(WifiConfigurationMocked);
-        verify(NetworkDataMocked, times(2)).getWifiPassword();
+        assertEquals("offline-test-key", WifiConfigurationMocked.wepKeys[0]);
 
         verify(BitSetMocked1, times(1)).set(WifiConfiguration.KeyMgmt.NONE);
         verify(BitSetMocked2, times(1)).set(WifiConfiguration.AuthAlgorithm.OPEN);

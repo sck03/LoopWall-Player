@@ -77,7 +77,7 @@ class InstallerTest
     {
         ShellExecute ShellExecuteMocked = mock(ShellExecute.class);
         PackageManager PackageManagerMocked = mock(PackageManager.class);
-        String package_path = "heidewitzka.der.kapitän";
+        String package_path = "/data/data/com.sagiadinos.garlic.launcher/cache/install/install.apk";
 
         when(ShellExecuteMocked.executeAsRoot("pm install -r " + package_path + "\n")).thenReturn(true);
         when(ContextMocked.getPackageManager()).thenReturn(PackageManagerMocked);
@@ -86,6 +86,8 @@ class InstallerTest
         Installer MyTestClass = new Installer(ContextMocked);
 
         assertTrue(MyTestClass.installViaRootedShell(ShellExecuteMocked, package_path));
+        assertFalse(MyTestClass.installViaRootedShell(ShellExecuteMocked, package_path + "\nother-command"));
+        assertFalse(MyTestClass.installViaRootedShell(ShellExecuteMocked, package_path + ";other-command"));
 
         verify(ShellExecuteMocked, times(1)).executeAsRoot("pm install -r " + package_path + "\n");
 
@@ -170,9 +172,12 @@ class InstallerTest
             callback.getValue().onBadgingChanged(7);
             callback.getValue().onActiveChanged(7, true);
             callback.getValue().onProgressChanged(7, 0.5f);
+            callback.getValue().onFinished(8, true);
+            verify(PackageInstallerMocked, never()).unregisterSessionCallback(any());
             report.verifyNoInteractions();
 
             callback.getValue().onFinished(7, true);
+            verify(PackageInstallerMocked).unregisterSessionCallback(callback.getValue());
             report.verify(() -> TaskExecutionReport.append("task-5", "completed"), times(1));
 
             callback.getValue().onFinished(7, false);

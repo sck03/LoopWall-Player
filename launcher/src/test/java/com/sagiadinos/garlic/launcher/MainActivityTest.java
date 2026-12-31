@@ -904,6 +904,34 @@ public class MainActivityTest
     }
 
     @Test
+    public void watchdogCannotBypassRecoveryPauseOrLaunchDuringCountdown()
+    {
+        installPlayer();
+        MyMainConfiguration.storePlayerStartDelay(5);
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup();
+        app.sendBroadcast(new Intent(IN_FOREGROUND_ACTION).setPackage(app.getPackageName()));
+        shadowOf(Looper.getMainLooper()).idle();
+        assertNull(nextStartedPlayer());
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5));
+        assertPlayerStarted();
+        for (int i = 0; i < 2; i++)
+        {
+            app.sendBroadcast(new Intent(IN_FOREGROUND_ACTION).setPackage(app.getPackageName()));
+            shadowOf(Looper.getMainLooper()).idle();
+            assertPlayerStarted();
+        }
+        app.sendBroadcast(new Intent(IN_FOREGROUND_ACTION).setPackage(app.getPackageName()));
+        shadowOf(Looper.getMainLooper()).idle();
+        assertNull(nextStartedPlayer());
+        controller.recreate();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(30));
+        assertNull(nextStartedPlayer());
+        assertEquals(app.getString(R.string.recovery_paused), text(controller.get(), R.id.tvInformation));
+        controller.get().findViewById(R.id.btStartPlayer).performClick();
+        assertPlayerStarted();
+    }
+
+    @Test
     public void cancellingCountdownSurvivesRecreation()
     {
         installPlayer();
