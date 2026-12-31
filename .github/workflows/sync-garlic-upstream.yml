@@ -1,4 +1,4 @@
-name: Sync Garlic Player upstream
+name: Check Player C++ core updates
 
 on:
   schedule:
@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
+  actions: read
+  contents: read
 
 concurrency:
   group: garlic-upstream-sync
@@ -15,23 +15,29 @@ concurrency:
 
 jobs:
   sync:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      review: ${{ steps.prepare.outputs.review }}
     steps:
-      - name: Check out the default branch with subtree history
+      - name: Check out the exact main commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
-      - name: Verify independent upstream configuration fixtures
-        run: python3 -B -m unittest discover -s scripts/tests -p 'test_upstream_config.py' -v
+      - name: Check C++ path isolation and conflict handling
+        run: python3 -B -m unittest discover -s scripts/tests -p 'test_upstream*.py' -v
 
-      - name: Merge the pinned upstream commit and open a review PR
+      - name: Apply only C++ changes and open a review PR
+        id: prepare
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          BASE_BRANCH: ${{ github.event.repository.default_branch }}
           SYNC_ARTIFACT_DIR: ${{ runner.temp }}/garlic-upstream-sync
         run: bash scripts/sync-garlic-upstream.sh
 
@@ -43,3 +49,11 @@ jobs:
           path: ${{ runner.temp }}/garlic-upstream-sync/
           if-no-files-found: warn
           retention-days: 14
+
+  verify-player:
+    needs: sync
+    if: needs.sync.outputs.review != ''
+    uses: ./.github/workflows/android-products.yml
+    with:
+      product: player
+      core_review: ${{ needs.sync.outputs.review }}

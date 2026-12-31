@@ -18,7 +18,7 @@ pwsh -File scripts/clean-workspace.ps1 -LegacyManagerRoot 'D:\projects\garlic-wi
 
 清理不会缩减 Full 包中的 Chromium 组件；任意删其中的 DLL/资源会破坏网页功能。日常推荐 Lite，目标电脑使用系统已有 WebView2。开发依赖删后通过 `npm ci`、Cargo/Gradle/CMake 重新生成，首次构建会花更长时间。
 
-仓库长期仅维护 `main`。清理分支前检查有无未合并提交；有价值的修改合并后再删，不能强制覆盖 main。上游自动同步使用临时 PR 分支，合并后删除；上游 master 通过配置 URL 抓取，不需要在本地常驻同名开发分支。保留 `player/legacy` 作为上游子树的一部分，避免仅为减小少量源码而增加后续同步冲突；它不进入成品构建。
+仓库长期维护 `main`。删除分支前检查并保留未合并的工作。仅播放器 C++ 核心使用临时审查分支 `automation/player-cpp-core`，合并后可删除。`player/legacy` 仅保留历史源码，不参与 Android 构建或自动同步。个人 `data/players/` 含管理凭据，不能随代码、归档或演示数据发布。
 
 ## 2026-12-30 本地清理记录
 

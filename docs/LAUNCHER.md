@@ -1,6 +1,6 @@
 # LoopWall Launcher
 
-LoopWall Launcher 是独立的 Android 原生应用，源码位于 [`launcher/`](../launcher/)，基于官方 Garlic Launcher 维护。它与播放器、Windows 管理器分别构建，设备管理独立于 SMIL 核心。原作者版权、AGPLv3 和对应源码入口见 [修改说明](../launcher/LOOPWALL.md)。
+LoopWall Launcher 是独立的 Android 原生应用，源码位于 [`launcher/`](../launcher/)，保留 Garlic Launcher 的来源与许可，后续由 LoopWall 独立开发。它与播放器、Windows 管理器分别构建，设备管理独立于 SMIL 核心。原作者版权、AGPLv3 和对应源码入口见 [修改说明](../launcher/LOOPWALL.md)。
 
 Launcher 1004 和 Player 1084 起的 GitHub 正式构建与本次现场交付使用同一长期签名。日常开机播放推荐使用**普通版 + Android 默认桌面**，无需 Device Owner。请保留原厂桌面。[历史预发布](https://github.com/sck03/LoopWall-Player/releases/tag/launcher-build-2) 的 1001 和 1083 使用另一张临时开发证书，不能用于现场升级。
 
@@ -12,7 +12,7 @@ Launcher 1004 和 Player 1084 起的 GitHub 正式构建与本次现场交付使
 | Android 播放器 | SMIL 时序、缓存、图片、视频与网页 |
 | Android Launcher | HOME/Kiosk、开机拉起、倒计时、维护模式、异常恢复及权限允许的设备控制与升级 |
 
-Launcher 沿用 Java 17 原生 Android 界面，避免引入第二个网页引擎。默认显示中文和 LoopWall 品牌；主屏与配置页使用可滚动布局、系统字体和适合触摸的控件，支持横竖屏，不强行修改系统旋转。中文显示资源与协议值分开维护。布局、通用样式、对话框、配置存储、设备控制、安装和守护分属现有模块，界面不复制 SMIL 或播放实现。
+Launcher 使用 Kotlin 和 Android 原生控件，JVM 字节码目标为 17。默认显示中文和 LoopWall 品牌；主屏与配置页使用可滚动布局、系统字体和适合触摸的控件，支持横竖屏，不强行修改系统旋转。中文显示资源与协议值分开维护。布局、通用样式、对话框、配置存储、设备控制、安装和守护分属现有模块，界面不复制 SMIL 或播放实现。
 
 首次运行不会自动尝试 root/Device Owner 配置，也不会从 Garlic 网站下载不同签名的播放器；缺少播放器或设备管理条件时显示操作说明。Launcher 不自动删除播放器的共享目录或缓存。播放器保留无 Launcher 时独立播放的能力。
 
@@ -33,7 +33,7 @@ Launcher 沿用 Java 17 原生 Android 界面，避免引入第二个网页引�
 
 Provider 继续使用 Binder UID 和 Android `checkSignatures` 验证调用方。播放器把配置、命令与生命周期写入排入后台队列，失败可观察，不回退到无认证的命令广播。内部动态接收器在旧系统要求签名权限，在 API 33+ 另设 `RECEIVER_NOT_EXPORTED`。接口与方法名属于协议，不作中文翻译。
 
-`accepted` 表示识别并交给设备控制逻辑，不代表硬件已经完成重启或待机；系统权限异常、固件不支持以及 debug 构建主动跳过真实重启需要分别判断。旧官方命令广播计划在未来 Launcher 2.0 移除，本项目已迁移至 Provider，后续仍须检查上游接口变化。
+`accepted` 表示识别并交给设备控制逻辑，不代表硬件已经完成重启或待机；系统权限异常、固件不支持以及 debug 构建主动跳过真实重启需要分别判断。本项目使用 Provider 与播放器联动，旧版广播仅保留兼容用途。
 
 ## 普通桌面与受管模式
 
@@ -44,7 +44,7 @@ Provider 继续使用 Binder UID 和 Android `checkSignatures` 验证调用方�
 | 暂停与恢复 | 倒计时期间点倒计时按钮暂停，维护完点“恢复播放”。暂停也会停止旧版 Android 的启动守护，本次暂停不改变下次开机设置。 |
 | 临时进入原厂桌面 | 点“临时进入系统桌面”。有多个可用系统桌面时在屏幕上选择。默认 HOME 仍是 LoopWall，按 HOME 返回后点“恢复播放”。 |
 | 长期恢复原厂桌面 | 点“选择默认桌面”，在 Android 系统设置中选择原厂桌面。用管理器“检测设备”核对 HOME。要重新开机播放，再把 LoopWall 设为默认。 |
-| 播放异常 | 系统移除播放器任务并回到桌面时可重新拉起。连续三次在启动后不到 10 秒就返回会暂停，检查播放器及节目后手动启动。 |
+| 播放异常 | 启动后 10 秒内快速返回 HOME 时，前两次重试分别额外等待 0.5 秒、1 秒，连续第三次暂停。旋转屏幕保留暂停和计数，手动重试或维护恢复时重置。 |
 | 受管设备 | 普通版获得 Device Owner 后可设持久 HOME。设备所有者或锁定任务模式下不提供普通维护切换，应按管理策略操作。 |
 | 测试包 | 新版 Debug 标有 `testOnly`，跳过持久 HOME 和锁定任务。仅在隔离测试设备上使用，测试后先撤销并回读权限。 |
 
@@ -56,7 +56,7 @@ Provider 继续使用 Binder UID 和 Android `checkSignatures` 验证调用方�
 
 源码基线是官方 [`5ef4f7f3974950cf80e1eab7e59ea97f0b6e9c0c`](https://github.com/garlic-signage/garlic-launcher/commit/5ef4f7f3974950cf80e1eab7e59ea97f0b6e9c0c)，上游版本为 `1.0.0-dev`；Player 2.x 当前对接 Launcher 1.x，两者主版本无需一致。本项目 Launcher 使用 `1.0.0-loopwall.<构建号>`，独立于播放器和管理器版本。
 
-最低 Android 7.1.1（API 25），编译 SDK 36，target SDK 29。Launcher 为纯 Java 通用 APK。Player 需要按 Android 实际可用 ABI 选 ARMv7 或 ARM64，另行确认系统 WebView、媒体解码和共享存储访问。Launcher 可在没有共享存储授权时显示主界面，Player 读取节目仍需相应权限。
+最低 Android 7.1.1（API 25），编译 SDK 36，target SDK 29。Launcher 为Kotlin 通用 APK。Player 需要按 Android 实际可用 ABI 选 ARMv7 或 ARM64，另行确认系统 WebView、媒体解码和共享存储访问。Launcher 可在没有共享存储授权时显示主界面，Player 读取节目仍需相应权限。
 
 - 系统应用入口和电视 Leanback 入口均可用，触屏与电视特性均为可选。不同遥控器、定制桌面和屏幕方向仍要逐机检查。
 - Android 8 及以上依靠默认桌面回到前台，不启动旧后台 WatchDog。系统允许打开其他应用或厂商限制 HOME 时，不能保证强行抢回前台。
@@ -67,6 +67,6 @@ Provider 继续使用 Binder UID 和 Android `checkSignatures` 验证调用方�
 
 ## 独立构建与维护
 
-构建和发布入口见 [构建说明](BUILD-RELEASE.md)，实际 CI、APK 摘要和验证边界见 [发布验证](VALIDATION.md)。Launcher 是不含本地媒体解码库的 Java 应用，可生成通用 APK；播放器仍按 ARMv7/ARM64 分包。构建产物不含 Android SDK、Gradle 缓存、测试日志或私钥。
+构建和发布入口见 [构建说明](BUILD-RELEASE.md)，实际 CI、APK 摘要和验证边界见 [发布验证](VALIDATION.md)。Launcher 是不含本地媒体解码库的 Kotlin 应用，可生成通用 APK；播放器仍按 ARMv7/ARM64 分包。构建产物不含 Android SDK、Gradle 缓存、测试日志或私钥。
 
-Launcher 与播放器各有上游状态文件、同步 PR 和构建工作流。仅合并播放器上游不会更新 Launcher；升级其中一个时要重新验证 Provider 契约和签名配对。具体规则见 [上游同步](UPSTREAM-SYNC.md)。不把依赖、构建缓存、测试浏览器数据库或个人数据提交到 Git。
+Launcher 自主维护，没有上游同步任务或默认 APK 下载地址。Android 端不需要另装 Linux 的 `garlic-daemon`。更新配套应用时验证 Provider 契约、签名与守护行为。见 [C++ 核心同步](UPSTREAM-SYNC.md)。

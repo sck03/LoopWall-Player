@@ -56,7 +56,7 @@ Actions 成品保留 90 天。正式对外分发的版本请保留 Release、标
 
 ### 本地构建与复验
 
-Player 使用 JDK 17、SDK 34、NDK 27.3.13750724，原生入口和依赖见 [Android 构建说明](../player/src/player-ui/android/README.md)。Launcher 目标 Java 17，完整测试用 JDK 21、SDK 36、Build Tools 36.0.0、Gradle 8.13、AGP 8.12.3。两个应用最低 API 25。构建脚本的本地默认版本适合开发，现场升级需显式选用更高版本。
+两个 Android 应用使用 Kotlin 2.1.20、Gradle 8.13、AGP 8.12.3、`compileSdk 36`、Build Tools 36.0.0，JVM 目标 17。Player 用 JDK 17 与 NDK 27.3.13750724，Launcher 用 JDK 21 执行包含 API 36 的完整测试。`minSdk 25` 及 C++ 的 API 25 基线继续支持 Android 7.1.2。`targetSdk 29` 保留现场共享存储及后台行为，升级目标版本需另行验证分区存储、权限、默认桌面、后台拉起和设备维护。该配置面向现场侧载。见 [Player 构建说明](../player/src/player-ui/android/README.md)。
 
 ```bash
 # 本地测试，使用独立调试签名
@@ -79,6 +79,6 @@ Windows 中文字体优先使用系统字体；Linux 建议安装 `fonts-noto-cj
 
 ## CI 维护
 
-工作流默认只读仓库；发布 job 才授予 `contents: write`，签名凭证通过 secrets 提供，不写入源码或日志。Pull Request 检查使用可信构建方式，不使用 `pull_request_target` 执行贡献者脚本。上游同步的 PR 由 `GITHUB_TOKEN` 创建时，GitHub 不会自动连锁触发普通 PR 工作流；维护者需在待审分支手动运行构建。
+构建任务只读源代码。仅发布及准备核心 PR 的任务获得相应写权限。独立的 [C++ 核心同步](UPSTREAM-SYNC.md) 流程直接把审查提交 SHA 交给只读 ARMv7 和 ARM64 构建，不依赖机器人 PR 触发其他工作流，不向审查代码提供签名凭据。
 
 维护者升级 Actions 时核对官方稳定 release 与完整 SHA；升级应用依赖后更新锁文件和许可清单，重新运行相关测试及构建。发布版本须保留相应 tag，确保下载二进制与对应源码可追溯。
