@@ -1,22 +1,15 @@
 //! The device API is deliberately typed. It never exposes arbitrary requests or player paths to the UI.
+mod enrollment;
 mod package;
 #[cfg(test)]
 mod tests;
 mod transport;
 mod vault;
 
-use crate::{
-    device,
-    model::{DeviceConfig, Project},
-};
-use ring::rand::{SecureRandom, SystemRandom};
+use crate::model::{DeviceConfig, Project};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::{
-    net::SocketAddr,
-    path::{Path, PathBuf},
-    time::Duration,
-};
+use std::path::{Path, PathBuf};
 use vault::Access;
 
 #[derive(Deserialize)]
@@ -71,73 +64,6 @@ pub enum Action {
     },
 }
 
-fn enroll(
-    root: &Path,
-    address: SocketAddr,
-    config: DeviceConfig,
-    replace: bool,
-) -> Result<Access, String> {
-    if let Ok(adb) = config.address.parse::<SocketAddr>() {
-        if adb.ip() != address.ip() {
-            return Err("ADB 地址与管理地址必须是同一台广告机".into());
-        }
-    }
-    if config.address.contains(':') {
-        device::run(
-            &config,
-            &["connect", &config.address],
-            Duration::from_secs(15),
-            false,
-        )?;
-    }
-    let mut random = zeroize::Zeroizing::new([0; 32]);
-    SystemRandom::new()
-        .fill(&mut *random)
-        .map_err(|_| "无法生成本机管理凭据")?;
-    let mut access = Access::new(String::new(), transport::hex(&*random), false);
-    let digest = access.digest();
-    let port = format!("port:i:{}", address.port());
-    let replace = format!("replace:b:{replace}");
-    let result = device::run(
-        &config,
-        &[
-            "shell",
-            "content",
-            "call",
-            "--uri",
-            "content://com.sagiadinos.garlic.player.management",
-            "--method",
-            "provision",
-            "--arg",
-            &digest,
-            "--extra",
-            &port,
-            "--extra",
-            &replace,
-        ],
-        Duration::from_secs(30),
-        true,
-    )?;
-    let answer = String::from_utf8_lossy(&result);
-    let value = answer
-        .split_once("loopwall=")
-        .and_then(|(_, s)| s.split(['}', ',', ']']).next())
-        .unwrap_or("")
-        .trim();
-    match value {
-        "paired" => return Err("该播放器已有主管理器。请先用已保存的授权登录，或由主管理器生成转移码。确认需要替换时可选择重新授权".into()),
-        "not_running" => return Err("请先启动广告机上的 LoopWall 播放器".into()),
-        "unavailable" => return Err("无法启用管理端口，请检查设备存储、证书和端口占用".into()),
-        _ if value.starts_with("port_") => return Err(format!("请将管理端口改为设备当前端口 {}", &value[5..])),
-        _ if !transport::valid_hex(value) => return Err("未收到播放器确认。请检查 ADB 授权、播放器版本和运行状态".into()),
-        _ => {}
-    }
-    // Persist the pin learned over the authorized connection even if the LAN is temporarily offline.
-    access.fingerprint = value.to_owned();
-    vault::store(root, address, &access, true)?;
-    Ok(access)
-}
-
 pub fn manage(
     root: &Path,
     endpoint: &str,
@@ -164,9 +90,7 @@ pub fn manage(
             return Ok(json!({"addresses":vault::addresses(root)}));
         }
         Action::Provision { config, replace } => {
-            let access = enroll(root, address, config, replace)?;
-            remembered = true;
-            access
+            return enrollment::provision(root, address, config, replace)
         }
         Action::Pair { fingerprint, code } => {
             vault::check_pin(root, address, &fingerprint)?;
@@ -192,7 +116,8 @@ pub fn manage(
                 Action::List => list,
                 Action::Invite => json!({"op":"invite"}),
                 Action::SetPassword { password } => {
-                    let digest = Access::by_password(access.fingerprint.clone(), password)?.digest();
+                    let digest =
+                        Access::by_password(access.fingerprint.clone(), password)?.digest();
                     json!({"op":"setPassword","digest":digest})
                 }
                 Action::DisablePassword => json!({"op":"disablePassword"}),

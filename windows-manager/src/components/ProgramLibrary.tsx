@@ -138,7 +138,7 @@ export function ProgramLibrary({visible, project, run, log, ask, confirm, onDevi
       const values = await ask("通过已授权的 ADB 开通",
         `将在 ${adb} 上启用播放器管理端口 ${address.trim()}。以后可直接连接，无需 ADB 或到屏幕前查看配对码。`,
         [{key:"replace",label:"已有主管理器时",value:"no",options:[
-          {value:"no",label:"停止，保留原管理授权"},
+          {value:"no",label:"保留原授权，核对本机已保存的设备指纹"},
           {value:"yes",label:"重新授权给本机，原主管理器将失效"},
         ]}], false,"开通并连接");
       if (!values) return;

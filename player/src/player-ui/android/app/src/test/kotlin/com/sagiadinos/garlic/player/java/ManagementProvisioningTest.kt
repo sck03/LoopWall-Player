@@ -5,6 +5,16 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class ManagementProvisioningTest {
+    @Test fun keepsWorkingPinsAndNeverRollsBackAfterKeyMigration() {
+        val original = "loopwall-management-v1"
+        val updated = "loopwall-management-tls-v2"
+        for (sdk in listOf(25, 27, 28, 36)) {
+            assertEquals(updated, managementAlias(sdk, original = false, updated = false))
+            assertEquals(updated, managementAlias(sdk, original = true, updated = true))
+            assertEquals(if (sdk <= 27) updated else original, managementAlias(sdk, original = true, updated = false))
+        }
+    }
+
     @Test fun acceptsIntegerAndAndroidSevenLongExtras() {
         for (port in listOf(1024, 19876, 65535)) {
             assertEquals(port, provisioningPort(port))

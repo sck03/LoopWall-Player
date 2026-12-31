@@ -30,11 +30,16 @@ class ManagementProvisioning : ContentProvider() {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
         val uid = Binder.getCallingUid()
         if (uid != 2000 && uid != 0) throw SecurityException("Authorized Android shell required")
-        require(method == "provision" && arg != null && ProgramFiles.digestPattern.matches(arg))
+        require(arg != null && ProgramFiles.digestPattern.matches(arg))
         @Suppress("DEPRECATION") // Bundle has no typed getter accepting both integer widths.
         val port = provisioningPort(extras?.get("port"))
         val response = try {
-            active.get()?.provision(port, arg, extras?.getBoolean("replace", false) == true) ?: "not_running"
+            val controller = active.get()
+            when (method) {
+                "confirm" -> controller?.confirm(port, arg)
+                "provision" -> controller?.provision(port, arg, extras?.getBoolean("replace", false) == true)
+                else -> throw UnsupportedOperationException()
+            } ?: "not_running"
         } catch (_: Exception) { "unavailable" }
         return Bundle().apply { putString("loopwall", response) }
     }

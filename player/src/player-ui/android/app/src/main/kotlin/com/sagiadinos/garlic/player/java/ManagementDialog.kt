@@ -17,12 +17,14 @@ class ManagementDialog(activity: Activity, private val control: ManagementContro
     private val form = Dialogs.column(ui)
     private val accent = Color.rgb(128, 222, 234)
     private val theme = android.R.style.Theme_Material_Dialog_Alert
+    private fun dp(value: Int) = Math.round(ui.resources.displayMetrics.density * value)
     private fun label() = TextView(ui).apply {
-        textSize = 15f
-        setPadding(0, 6, 0, 6)
+        textSize = 16f
+        setPadding(0, dp(4), 0, dp(4))
         form.addView(this)
     }
     private fun button(title: Int, action: () -> Unit) = Button(ui).apply {
+        minHeight = dp(48)
         setText(title)
         setOnClickListener { action() }
         form.addView(this)
@@ -30,8 +32,11 @@ class ManagementDialog(activity: Activity, private val control: ManagementContro
 
     init { label().setText(R.string.management_intro) }
     private val address = label().apply { setTextColor(accent) }
-    init { label().setText(R.string.management_port) }
+    private val portLabel = label().apply { setText(R.string.management_port) }
     private val port = EditText(ui).apply {
+        id = View.generateViewId()
+        portLabel.labelFor = id
+        minHeight = dp(48)
         isSingleLine = true
         inputType = InputType.TYPE_CLASS_NUMBER
         setText(control.port.toString())
@@ -103,11 +108,12 @@ class ManagementDialog(activity: Activity, private val control: ManagementContro
         generate.visible(open)
         generate.isEnabled = !busy
         revoke.visible(paired)
+        revoke.isEnabled = !busy
         status.visible(open)
         status.setText(if (paired) R.string.management_paired else R.string.management_unpaired)
         fingerprint.visible(open)
         if (open) fingerprint.text = ui.getString(R.string.management_fingerprint,
-            control.fingerprint.take(24).uppercase().chunked(4).joinToString(" "))
+            control.fingerprint.uppercase().chunked(8).joinToString("  "))
         pairing.visible(code.isNotEmpty())
         expiry.visible(code.isNotEmpty())
         pairing.text = if (code.isEmpty()) "" else ui.getString(R.string.management_code, code)

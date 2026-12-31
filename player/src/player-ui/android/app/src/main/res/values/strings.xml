@@ -15,7 +15,12 @@
     <string name="management_unpaired">尚未配对 · 请核对管理器显示的指纹</string>
     <string name="management_code">配对码　%1$s</string>
     <string name="management_expiry">5 分钟内有效，关闭此窗口后失效。</string>
-    <string name="management_fingerprint">设备指纹（SHA-256 前 24 位）\n%1$s</string>
+    <string name="management_fingerprint">设备指纹（SHA-256）\n%1$s</string>
+    <string name="management_storage_error">节目存储不可用，请检查广告机存储</string>
+    <string name="management_identity_error">无法初始化设备存储或 TLS 证书（%1$s）</string>
+    <string name="management_port_error">端口不可用，请检查是否被占用（%1$s）</string>
+    <string name="management_save_port_error">无法保存端口设置</string>
+    <string name="management_revoke_error">无法撤销授权，请关闭端口</string>
     <string name="management_revoke">撤销全部授权</string>
     <string name="management_warning">将撤销主管理器及固定管理密码。已存节目和定时切回将保留。</string>
     <string name="management_bad_port">端口应为 1024 到 65535 之间的整数</string>

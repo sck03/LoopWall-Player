@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Environment
 import android.os.Handler
 import android.util.Log
+import com.sagiadinos.garlic.player.R
 import java.io.File
 import java.io.IOException
 import java.net.Inet4Address
@@ -55,7 +56,7 @@ class ManagementController(
                 initialize()
                 if (prefs.getBoolean("enabled", false)) start(port)
             } catch (_: Exception) {
-                error = "节目存储不可用，请检查广告机存储"
+                error = activity.getString(R.string.management_storage_error)
             }
         }
         timer.scheduleWithFixedDelay(::tick, 1, 2, TimeUnit.SECONDS)
@@ -126,7 +127,8 @@ class ManagementController(
         } catch (failure: Exception) {
             val kind = failure.javaClass.simpleName
             Log.w("LoopWall-LAN", "LAN startup failed ($kind)")
-            error = if (identity == null) "无法初始化设备存储或 TLS 证书（$kind）" else "端口不可用，请检查是否被占用（$kind）"
+            val message = if (identity == null) R.string.management_identity_error else R.string.management_port_error
+            error = activity.getString(message, kind)
         } finally { busy = false }
     }
 
@@ -135,6 +137,14 @@ class ManagementController(
         busy = true
         control.execute { start(number) }
     }
+
+    // Read-only confirmation over an already authorized Android shell. Never grants access.
+    fun confirm(number: Int, pin: String): String = control.submit<String> {
+        val current = server
+        if (stopped || current?.open != true || state.get(ManagerAccess.AUTH).isEmpty()) return@submit "inactive"
+        if (current.port() != number) return@submit "port_" + current.port()
+        identity?.takeIf { it.recognizes(pin) }?.fingerprint ?: "mismatch"
+    }.get(20, TimeUnit.SECONDS)
 
     fun provision(number: Int, digest: String, replace: Boolean): String = control.submit<String> {
         if (stopped) return@submit "not_running"
@@ -153,7 +163,8 @@ class ManagementController(
         control.execute {
             server?.close()
             server = null
-            error = if (prefs.edit().putBoolean("enabled", false).commit()) "" else "无法保存端口设置"
+            error = if (prefs.edit().putBoolean("enabled", false).commit()) ""
+                else activity.getString(R.string.management_save_port_error)
             busy = false
         }
     }
@@ -165,7 +176,7 @@ class ManagementController(
                 server?.revoke()
                 error = ""
             } catch (_: IOException) {
-                error = "无法撤销授权，请关闭端口"
+                error = activity.getString(R.string.management_revoke_error)
             } finally { busy = false }
         }
     }
