@@ -9,7 +9,7 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import android_sign as signing
-from android_versions import build_number, history, plan
+from android_versions import DELIVERED, FIRST, build_number, history, plan
 
 LAUNCHER = "1.0.0-loopwall.1004"
 PLAYER = "2.0.0-loopwall.1084"
@@ -21,10 +21,19 @@ class Versions(unittest.TestCase):
         self.floors = history([], [], "1", "4")
 
     def test_first_pair_upgrades_field_builds(self):
-        result = plan("launcher", True, "", "", MAIN, self.floors)
+        result = plan("launcher", True, "", "", MAIN, {k: n - 1 for k, n in FIRST.items()})
         self.assertEqual((LAUNCHER, PLAYER), (result["launcher"], result["player"]))
         self.assertEqual("LoopWall-Android-L1004-P1084", result["artifact"])
         self.assertEqual(["universal", *signing.PLAYER_ABIS], json.loads(result["targets"]))
+
+    def test_nonpublic_delivery_survives_artifact_expiry(self):
+        self.assertEqual(DELIVERED, self.floors)
+        next_pair = plan("launcher", True, "", "", MAIN, self.floors)
+        for kind, version in (("launcher", LAUNCHER), ("player", PLAYER)):
+            self.assertGreaterEqual(self.floors[kind], build_number(kind, version))
+            self.assertEqual(self.floors[kind] + 1, build_number(kind, next_pair[kind]))
+            with self.assertRaises(ValueError):
+                plan(kind, False, version, "", MAIN, self.floors)
 
     def test_independent_versions_shared_between_both_workflows(self):
         release = {"draft": False, "assets": [
@@ -57,7 +66,7 @@ class Versions(unittest.TestCase):
             plan("launcher", True, "", "v", MAIN, self.floors)
         with self.assertRaises(ValueError):
             build_number("launcher", "1.0.0-loopwall.2100000001")
-        tag = "player-v" + PLAYER
+        tag = "player-v" + plan("player", False, "", "", MAIN, self.floors)["player"]
         self.assertEqual(tag, plan("player", False, "", "", "refs/tags/" + tag, self.floors)["tag"])
 
 
@@ -107,6 +116,17 @@ class Signing(unittest.TestCase):
 
     def test_accept_single_matching_v2_signer(self):
         self.assertEqual(1004, self.verify())
+
+    def test_aapt_receives_only_filename_under_non_ascii_folder(self):
+        parent = self.root / "签名验证"
+        parent.mkdir()
+        self.apk = self.apk.rename(parent / self.apk.name)
+        with patch.object(signing, "sdk_tools", return_value=self.root), \
+                patch.object(signing, "run", side_effect=[self.badging, "", self.report]) as invoke:
+            self.assertEqual(1004, signing.verify_apk(self.apk, *self.package))
+        for call in invoke.call_args_list[:2]:
+            self.assertEqual(parent, call.kwargs["cwd"])
+            self.assertEqual(self.apk.name, call.args[3])
 
     def test_reject_debug_test_wrong_package_wrong_api_and_wrong_version(self):
         for flag in ("debuggable", "testOnly"):

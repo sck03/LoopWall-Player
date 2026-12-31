@@ -35,6 +35,7 @@ fn main() {
             "install_apk",
             "attempt_device_owner",
             "set_launcher_home",
+            "control_launcher",
             "remove_test_owner",
         ]));
     tauri_build::try_build(attributes).expect("Tauri build failed");

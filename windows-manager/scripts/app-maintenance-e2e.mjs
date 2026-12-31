@@ -64,6 +64,9 @@ const state = window.__maintenance = {calls:[], offline:false, minSdk:25, abis:[
    status.homeActivity=status.launcher.packageName+'/.MainActivity';
    return {success:true,message:'已确认普通桌面',log:[]};
   }
+  if(command==='control_launcher') {
+   return {success:true,message:'模拟请求已收到 '+args.action,log:[]};
+  }
   if(command==='remove_test_owner') {
    status.deviceOwner={component:null,isLauncher:false,message:'尚未设置设备所有者'};
    return {success:true,message:'测试管理员已撤销',log:[]};
@@ -339,7 +342,7 @@ try {
   );
   await page.getByRole("button", { name: "单独尝试配置", exact: true }).click();
   await page
-    .getByRole("heading", { name: "Device Owner：暂未完成", exact: true })
+    .getByRole("heading", { name: "Device Owner · 暂未完成", exact: true })
     .waitFor();
   assert.equal(
     await page.evaluate(
@@ -393,6 +396,58 @@ try {
   report.checks.push(
     "Test owner blocks a regular APK. Cancellation does nothing. Revoking, updating and choosing ordinary HOME are separate actions with readback.",
   );
+  const controls = [
+    ["暂停自动播放", "pause"],
+    ["临时进入系统桌面", "systemHome"],
+    ["打开默认桌面设置", "homeSettings"],
+    ["恢复播放", "resume"],
+  ];
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const detect = () => button("检测设备").click();
+  for (const [name] of controls) assert.equal(await button(name).isDisabled(), true);
+  await page.evaluate(() => {
+    const { status } = window.__maintenance;
+    status.launcher.versionCode = 1004;
+    status.launcher.versionName = "v1.0.0-loopwall.1004";
+    status.deviceOwner.component = "managed.invalid/.Admin";
+  });
+  await detect();
+  await page.getByText("受管设备请按管理策略操作。", { exact: true }).waitFor();
+  for (const [name] of controls) assert.equal(await button(name).isDisabled(), true);
+  await page.evaluate(() => {
+    const { status } = window.__maintenance;
+    status.deviceOwner.component = null;
+    status.player.installed = false;
+  });
+  await detect();
+  await page.getByText(/临时进入保留默认桌面/).waitFor();
+  assert.equal(await button("恢复播放").isDisabled(), true);
+  assert.equal(await button("临时进入系统桌面").isEnabled(), true);
+  report.checks.push(
+    "Old Launcher and managed devices block ordinary controls. Resume also requires an installed Player.",
+  );
+  await page.evaluate(() => {
+    window.__maintenance.status.player.installed = true;
+    window.__maintenance.confirm = false;
+  });
+  await detect();
+  const callCount = await page.evaluate(() => window.__maintenance.calls.length);
+  for (const [name] of controls) await button(name).click();
+  assert.equal(await page.evaluate(() => window.__maintenance.calls.length), callCount);
+  await page.evaluate(() => (window.__maintenance.confirm = true));
+  for (const [name, action] of controls) {
+    await button(name).click();
+    await page.getByText("模拟请求已收到 " + action, { exact: true }).waitFor();
+    await page.getByText("当前为 LoopWall Launcher", { exact: true }).waitFor();
+  }
+  assert.deepEqual(
+    await page.evaluate((start) => window.__maintenance.calls.slice(start)
+      .map(({command, args}) => [command, args?.action ?? null]), callCount),
+    controls.flatMap(([, action]) => [["control_launcher", action], ["get_app_status", null]]),
+  );
+  report.checks.push(
+    "All four maintenance actions require confirmation, send one fixed command and read back status without setting HOME, installing or requesting Device Owner.",
+  );
   for (const viewport of [
     { width: 1480, height: 940 },
     { width: 1100, height: 700 },
@@ -441,6 +496,7 @@ try {
     "安装 / 更新到广告机",
     "单独尝试配置",
     "设为普通默认桌面",
+    ...controls.map(([name]) => name),
   ])
     assert.equal(
       await page

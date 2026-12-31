@@ -2,7 +2,7 @@
 
 LoopWall Launcher 是独立的 Android 原生应用，源码位于 [`launcher/`](../launcher/)，基于官方 Garlic Launcher 维护。它与播放器、Windows 管理器分别构建，设备管理独立于 SMIL 核心。原作者版权、AGPLv3 和对应源码入口见 [修改说明](../launcher/LOOPWALL.md)。
 
-`main` 中 Launcher 的构建号基线为 1003。日常开机播放推荐使用**普通版 + Android 默认桌面**，无需 Device Owner。[历史配套预发布](https://github.com/sck03/LoopWall-Player/releases/tag/launcher-build-2) 是 Launcher 1001 和 Player 1083，三包使用同一次临时开发证书。1001 没有 `testOnly`，不适合撤销测试，也不能覆盖本地其他签名的 1003。
+Launcher 1004 和 Player 1084 起的 GitHub 正式构建与本次现场交付使用同一长期签名。日常开机播放推荐使用**普通版 + Android 默认桌面**，无需 Device Owner。请保留原厂桌面。[历史预发布](https://github.com/sck03/LoopWall-Player/releases/tag/launcher-build-2) 的 1001 和 1083 使用另一张临时开发证书，不能用于现场升级。
 
 ## 模块职责与界面
 
@@ -20,7 +20,7 @@ Launcher 沿用 Java 17 原生 Android 界面，避免引入第二个网页引�
 
 为保留现有协议，Launcher 的应用 ID 仍为 `com.sagiadinos.garlic.launcher`，播放器仍为 `com.sagiadinos.garlic.player`。名称改为 LoopWall 不会获得官方签名；不同签名的本项目 APK 不能直接覆盖官方安装。不要在正在播放的设备上直接卸载旧应用。
 
-完整互通需要两个 APK 使用同一证书。生产构建使用长期受控的 `ANDROID_KEYSTORE_PATH`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`；CI 从 secrets 注入，不入库。配套开发构建在同一 job 内为两个产品生成一次临时证书，构建后比较证书摘要，不上传私钥。不同 CI 运行的临时证书不形成稳定升级链；此前 1082 debug 播放器也不能当作任意新 Launcher 的配套版本。
+完整互通要求两个 APK 由同一证书签名。Launcher 配套和 Player 单独构建使用同一个 GitHub 环境 `android-release`，均在独立作业中按固定证书签名。请核对最终归档的 `PAIRING.txt`，详细步骤见 [构建与发布](BUILD-RELEASE.md)。本地开发包使用调试证书，不要覆盖现场应用。
 
 | 接口 | 约定 |
 | --- | --- |
@@ -39,14 +39,18 @@ Provider 继续使用 Binder UID 和 Android `checkSignatures` 验证调用方�
 
 | 场景 | 行为 |
 | --- | --- |
-| 开机播放 | 先确认播放器入口和资源可读。在管理器 0.1.5 选择“设为普通默认桌面”，也可通过 Launcher 的“选择默认桌面”进入系统设置。保留原厂桌面。 |
-| 回到 HOME | Launcher 在前台才倒计时。离开前台时取消，回到桌面按配置重新计时，倒计时范围为 5 到 300 秒。开机可另选立即播放。 |
-| 播放异常 | 任务被系统移除并回到桌面时重新拉起。连续三次在启动后不到 10 秒就返回时暂停，排查播放器及节目后手动启动。 |
-| 主动退出 | 同签名 Player 发出退出通知，取消本次自动重启。维护后手动播放。 |
-| 受管设备 | 普通版获得 Device Owner 并运行后可设持久 HOME。严格模式和锁定任务还需要管理策略及系统支持。 |
-| 测试包 | 新版 Debug 标有 `testOnly`，跳过持久 HOME 和锁定任务。仅在受控测试中授权，先撤销并回读，再覆盖普通包。 |
+| 开机播放 | 先确认 Player 正常播放。在管理器点“设为普通默认桌面”，或在 Launcher 点“选择默认桌面”后选 LoopWall。 |
+| 返回 Launcher | 按 HOME，或在同签名 Player 菜单点“退出播放器”。正常退出通知会取消本次自动拉起。倒计时只在前台运行，延时范围 5 至 300 秒。 |
+| 暂停与恢复 | 倒计时期间点倒计时按钮暂停，维护完点“恢复播放”。暂停也会停止旧版 Android 的启动守护，本次暂停不改变下次开机设置。 |
+| 临时进入原厂桌面 | 点“临时进入系统桌面”。有多个可用系统桌面时在屏幕上选择。默认 HOME 仍是 LoopWall，按 HOME 返回后点“恢复播放”。 |
+| 长期恢复原厂桌面 | 点“选择默认桌面”，在 Android 系统设置中选择原厂桌面。用管理器“检测设备”核对 HOME。要重新开机播放，再把 LoopWall 设为默认。 |
+| 播放异常 | 系统移除播放器任务并回到桌面时可重新拉起。连续三次在启动后不到 10 秒就返回会暂停，检查播放器及节目后手动启动。 |
+| 受管设备 | 普通版获得 Device Owner 后可设持久 HOME。设备所有者或锁定任务模式下不提供普通维护切换，应按管理策略操作。 |
+| 测试包 | 新版 Debug 标有 `testOnly`，跳过持久 HOME 和锁定任务。仅在隔离测试设备上使用，测试后先撤销并回读权限。 |
 
-部分固件会在卸载其他开机助手后重置默认桌面。清理后再次检测 HOME，确认指向 `com.sagiadinos.garlic.launcher/.MainActivity`。若返回系统选择器，重新设定并核对。维护时可以在系统设置中切回原厂桌面。
+管理器 0.1.6 的“应用维护”页可通过已授权 ADB 请求同样的暂停、恢复和临时切换。Launcher 1004 的 `.Maintenance` 入口要求 Android 的 `DUMP` 权限，普通 MAIN/HOME 入口不处理维护指令。打开默认桌面设置后，需在设备上完成选择。无可用系统桌面或固件不支持时请检查系统默认应用设置，不会自动启用、卸载其他桌面。
+
+部分固件在卸载其他开机助手或更新应用后会重置默认桌面。重新检测 HOME，开机播放时应指向 `com.sagiadinos.garlic.launcher/.MainActivity`。若返回系统选择器，重新设定并核对。
 
 ## 其他 Android 设备的适配与验收
 

@@ -10,11 +10,13 @@ LoopWall 数字标牌项目，包含 **Windows 独立管理器**、**基于 Garl
 
 支持横屏、竖屏与自定义画布，图片、视频、网页和网页 ZIP，分区播放列表、日期时段编排及 SMIL 导入导出。默认工程为 **1080 × 1920 竖屏**；编排尺寸不修改广告机的系统旋转。
 
-“应用维护”可以检查和下载 APK、保留数据更新，并回读安装版本。**日常开机播放只需将普通版 Launcher 设为默认桌面**。管理器 0.1.5 默认不申请 Device Owner，可另行勾选安装后尝试。测试授权、撤销、换包顺序见 [应用维护](docs/APP-MAINTENANCE.md)。
+“应用维护”可以下载或选择 APK、保留数据更新，并回读安装版本。**日常开机播放只需将普通版 Launcher 设为默认桌面**，请保留原厂桌面。管理器 0.1.6 搭配 Launcher 1004 起，可以暂停自动播放、临时进入系统桌面和恢复播放。需要永久切换时，打开默认桌面设置，在设备上选择原厂桌面，随后重新检测。详见 [应用维护](docs/APP-MAINTENANCE.md)。
 
-## 已发布成品
+## 获取当前版本
 
-下表是历史发布。`main` 中的管理器 0.1.5、Launcher 1003 基线和新版操作流程见 [现场验证](docs/VALIDATION.md)。旧版管理器 0.1.4 默认勾选授权，日常使用请先取消。旧 Launcher 1001 虽有 Debug 字样，未声明 `testOnly`，不适合可撤销的管理测试。
+在 GitHub Actions 的 [Build Android launcher](https://github.com/sck03/LoopWall-Player/actions/workflows/build-launcher.yml) 选择 `main`，保留默认配套选项、留空版本号。下载 `LoopWall-Android-L…-P…`，按 `PAIRING.txt` 核对，安装一个符合设备架构的 Player 和通用 Launcher。两个 Android 构建入口均固定使用现场证书，未勾选 `publish` 时只生成 Actions 下载包。管理器可从 [Build Windows manager](https://github.com/sck03/LoopWall-Player/actions/workflows/build-manager.yml) 获取。
+
+本轮配套版本为 Launcher 1004、Player 1084、管理器 0.1.6。构建记录和实机验证范围见 [验证记录](docs/VALIDATION.md)。**下表是历史发布，旧 Android 包使用另一张临时证书，不能用来更新现场安装。** 管理器 0.1.4 曾默认勾选设备所有者授权，日常使用请先取消。
 
 | 程序 | 下载 | 选择说明 |
 | --- | --- | --- |
@@ -22,7 +24,7 @@ LoopWall 数字标牌项目，包含 **Windows 独立管理器**、**基于 Garl
 | Android 中文播放器 1083 | [同签名配套预发布](https://github.com/sck03/LoopWall-Player/releases/tag/launcher-build-2) | ARMv7 / ARM64 分包；现有 RK3288 使用 `armeabi-v7a` |
 | Android Launcher 1001 | [同签名配套预发布](https://github.com/sck03/LoopWall-Player/releases/tag/launcher-build-2) | 通用 APK，与同页 Player 1083 配套；查看 `PAIRING.txt` |
 
-发布页提供 SHA-256。Android 配套预发布使用同一次临时开发证书，不保证跨构建覆盖升级，也不能直接覆盖不同证书的现场或官方安装。Windows EXE 未作 Authenticode 签名。
+升级前核对同包名、同证书和递增的 `versionCode`。遇到签名不符时请保留原应用和数据。文件 SHA-256 与签名证书 SHA-256 分别用于检查文件和签名身份。Windows EXE 未作 Authenticode 签名。
 
 ## 开发与维护
 
@@ -36,7 +38,7 @@ npm run tauri dev
 
 播放器基线为官方 `master` 的 `755856e2a203fecab9d7a3f4f25f019facd63c98`（`v2.0.0-dev`），以 Git subtree 纳入 `player/`，保留上游历史和声明。Android 和 SDL 信息页提供品牌、原作者、AGPLv3 与源码入口。包名、JNI 和缓存标识保留兼容，Launcher 通过同证书验证的 Provider 联动；技术标识中仍使用 `garlic`。
 
-GitHub Actions 中分别运行 [Build Windows manager](https://github.com/sck03/LoopWall-Player/actions/workflows/build-manager.yml)、[Build Android player](https://github.com/sck03/LoopWall-Player/actions/workflows/build-player.yml) 和 [Build Android launcher](https://github.com/sck03/LoopWall-Player/actions/workflows/build-launcher.yml)，从该次运行的 Artifacts 下载。`manager-v*`、`player-v*`、`launcher-v*` 标签独立发布。Launcher 工作流可同次构建同签名的 Player 双 ABI 配套包；临时开发签名不保证跨运行覆盖升级。命令、架构、签名和环境要求见 [构建与发布](docs/BUILD-RELEASE.md)。此前独立管理器本地 v0.1.1 的摘要与原生验证见 [历史交付记录](docs/WINDOWS-MANAGER-0.1.1.md)。
+可单独运行 [Build Android player](https://github.com/sck03/LoopWall-Player/actions/workflows/build-player.yml) 生成两种 ARM 架构的正式签名包。`manager-v*`、`player-v*`、`launcher-v*` 标签分别触发对应发布。操作步骤、版本规则、签名与环境要求见 [构建与发布](docs/BUILD-RELEASE.md)。此前独立管理器本地 v0.1.1 的摘要与原生验证见 [历史交付记录](docs/WINDOWS-MANAGER-0.1.1.md)。
 
 上游每日检查，通过临时 PR 分支提交更新，人工合并后删除分支；不会自动发布或升级广告机。见 [上游同步维护](docs/UPSTREAM-SYNC.md)。项目边界、扩展方式及界面约定见 [架构与维护](docs/ARCHITECTURE.md)。
 

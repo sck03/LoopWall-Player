@@ -9,6 +9,9 @@ from pathlib import Path
 
 # The last on-site APKs were launcher 1003 and player 20001083.
 FIRST = {"launcher": 1004, "player": 1084}
+# Keep the highest builds distributed outside Releases here even after Actions
+# artifacts expire. This does not change which existing signed APKs we can verify.
+DELIVERED = {"launcher": 1004, "player": 1084}  # Actions run 52854695657
 BASE = {"launcher": "1.0.0-loopwall", "player": "2.0.0-loopwall"}
 MAX_BUILD = {"launcher": 2100000000, "player": 2079999999}
 VERSION = r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+)?\.([1-9][0-9]{0,9})"
@@ -24,7 +27,7 @@ def build_number(product, version):
 
 
 def history(releases, artifacts, repository_id, run_id):
-    floors = {product: first - 1 for product, first in FIRST.items()}
+    floors = {product: max(first - 1, DELIVERED[product]) for product, first in FIRST.items()}
     for release in releases:
         if release["draft"]:
             continue

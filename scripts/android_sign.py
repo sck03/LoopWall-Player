@@ -37,8 +37,8 @@ def signer():
     return ["java", "-jar", str(sdk_tools() / "lib/apksigner.jar")]
 
 
-def run(*args):
-    return subprocess.check_output(args, text=True, encoding="utf-8", errors="replace")
+def run(*args, cwd=None):
+    return subprocess.check_output(args, cwd=cwd, text=True, encoding="utf-8", errors="replace")
 
 
 def sha(path):
@@ -73,11 +73,13 @@ def verify_apk(path, product, version, abi, signed=True):
     require(number >= FIRST[product], "Version below field upgrade floor")
     code = number + (20000000 if product == "player" else 0)
     aapt = sdk_tools() / ("aapt.exe" if os.name == "nt" else "aapt")
-    badging = run(aapt, "dump", "badging", path)
+    # Windows aapt cannot reliably open an absolute path with Chinese directory names.
+    # Use the OS working directory and pass the ASCII artifact name to the tool.
+    badging = run(aapt, "dump", "badging", path.name, cwd=path.parent)
     expected = f"package: name='com.sagiadinos.garlic.{product}' versionCode='{code}' versionName='v{version}'"
     require(badging.splitlines()[0].startswith(expected), f"Unexpected package or version: {path.name}")
     require("sdkVersion:'25'" in badging.splitlines(), "Unexpected minimum API")
-    manifest = run(aapt, "dump", "xmltree", path, "AndroidManifest.xml")
+    manifest = run(aapt, "dump", "xmltree", path.name, "AndroidManifest.xml", cwd=path.parent)
     for line in manifest.splitlines():
         if re.search(r"A: android:(testOnly|debuggable)\b", line):
             require(line.strip().endswith("(type 0x12)0x0"), "Refusing a testOnly/debuggable APK")

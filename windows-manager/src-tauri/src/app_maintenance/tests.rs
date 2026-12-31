@@ -134,6 +134,56 @@ fn apk_inspection_reads_metadata_abi_size_and_digest() {
         .any(|w| w.contains("Package Manager")));
 }
 #[test]
+#[ignore = "set LOOPWALL_ANDROID_ARTIFACT to an extracted signed Actions archive"]
+fn inspect_signed_android_artifact_without_adb() {
+    // Exercise the Manager's binary XML and ZIP readers on the actual delivery.
+    // APK signatures are checked separately by the Android release tools.
+    let root = std::path::PathBuf::from(std::env::var_os("LOOPWALL_ANDROID_ARTIFACT").unwrap());
+    let pairing = fs::read_to_string(root.join("PAIRING.txt")).unwrap();
+    let mut count = 0;
+    for entry in fs::read_dir(&root).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|ext| ext != "apk") {
+            continue;
+        }
+        let file = path.file_name().unwrap().to_str().unwrap();
+        let launcher = file.starts_with("LoopWall-Launcher-");
+        let kind = if launcher { "launcher" } else { "player" };
+        let info = inspect_apk(path.to_str().unwrap(), kind).unwrap();
+        assert!(!info.test_only);
+        assert_eq!(info.min_sdk, 25);
+        let abi = if launcher {
+            assert!(info.abis.is_empty());
+            "universal"
+        } else {
+            assert_eq!(info.abis.len(), 1);
+            info.abis[0].as_str()
+        };
+        let version = info.version_name.strip_prefix('v').unwrap();
+        let product = if launcher { "Launcher" } else { "Player" };
+        assert_eq!(
+            file,
+            format!("LoopWall-{product}-{version}-{abi}-release.apk")
+        );
+        let expected = format!(
+            "{file}  versionCode={}  SHA256={}",
+            info.version_code, info.sha256
+        );
+        assert!(pairing.lines().any(|row| row == expected));
+        println!("{expected}");
+        count += 1;
+    }
+    assert!(count > 0);
+    assert_eq!(
+        count,
+        pairing
+            .lines()
+            .filter(|row| row.contains(".apk  versionCode="))
+            .count()
+    );
+}
+
+#[test]
 fn duplicate_zip_names_are_rejected_before_manifest_selection() {
     let temp = Temp::new();
     let path = temp.0.join("duplicate.apk");

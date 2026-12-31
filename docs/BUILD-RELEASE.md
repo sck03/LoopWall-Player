@@ -2,7 +2,7 @@
 
 管理器、播放器和 Launcher 分别构建，使用独立工作流、入口与标签，不要求 PHP、服务端或外部数据库。第三方 Actions 采用核查时最新稳定版并固定完整提交 SHA（2026-12-30：checkout 7.0.1、setup-node 7.2.0、setup-java 6.3.0、upload-artifact 7.0.2、download-artifact 8.0.2）；应用依赖继续使用锁文件，平台工具链按各模块要求选择，不使用 preview/nightly 代替稳定工具链。
 
-成品入口：[Windows 管理器 v0.1.4](https://github.com/sck03/LoopWall-Player/releases/tag/manager-v0.1.4)、[Android Player 1083 / Launcher 1001 同签名配套预发布](https://github.com/sck03/LoopWall-Player/releases/tag/launcher-build-2)。源码提交、最终标签 CI、大小、摘要及验证边界见 [发布验证记录](VALIDATION.md)。
+[验证记录](VALIDATION.md) 区分实际交付、GitHub 构建与历史发布。`launcher-build-2` 和 `player-v2.0.0-loopwall.1082` 使用旧开发证书，不能更新现有现场安装。
 
 ## Windows x64 管理器
 
@@ -26,46 +26,50 @@ $env:RUSTUP_TOOLCHAIN = 'stable-x86_64-pc-windows-gnu'
 
 0.1.5 起，管理器默认只安装，另行确认普通 HOME、安装后尝试 Device Owner 或撤销测试管理权限。新示例包含横屏、竖屏的工程和 SMIL、PNG、H.264 及离线网页，目录和 ZIP 校验都要求这些文件。详见 [应用维护](APP-MAINTENANCE.md)。
 
-## Android 播放器
+## GitHub 构建 Android 正式签名包
 
-GitHub → Actions → **Build Android player** → Run workflow，输出 ARM64 `arm64-v8a` 与 ARMv7 `armeabi-v7a`，适用于本项目优先支持的 Android 广告机。入口为 `scripts/build-player-android.sh`，平台原生入口为 `player/src/player-ui/android/build-native.sh`。依赖版本、参数及本地示例见 [Android 构建说明](../player/src/player-ui/android/README.md)。
+推荐从 [Build Android launcher](https://github.com/sck03/LoopWall-Player/actions/workflows/build-launcher.yml) 运行一次配套构建。
 
-核心为 C++23，Java 前端通过 JNI 调用；系统 MediaPlayer 播放视频，系统 WebView 显示网页。最低 API 25。选择 ABI 要依据设备 CPU 和 Android 用户空间，不能只看 CPU 宣传规格。现有 RK3288 设备通常使用 ARMv7，应以实际 `ro.product.cpu.abilist` 为准。
+1. 点击 **Run workflow**，选择 `main`。保留 `build_paired_player` 可同时生成 Launcher 通用包、Player ARMv7 和 ARM64 包。取消后只生成 Launcher。单独更新播放器时运行 [Build Android player](https://github.com/sck03/LoopWall-Player/actions/workflows/build-player.yml)。
+2. 通常留空 `version` 和配套的 `player_version`，工作流会为每个应用单独选取下一个构建号。保持 `publish` 关闭时不会创建 Release 或标签。
+3. 等 **Sign and verify field-compatible APKs** 成功，下载 `LoopWall-Android-L<Launcher 构建号>-P<Player 构建号>`。未构建的一端用 0 表示。只取该归档中的 `-release.apk`，`unsigned-*` 是未签名的中间文件，测试报告单独提供。
+4. 解压后按 `PAIRING.txt` 核对源码提交、版本、证书和各 APK 文件 SHA-256。只安装匹配设备的一种 Player。现场 RK3288 使用 `armeabi-v7a`，其他设备以 Android 实际报告的 ABI 为准。操作见 [应用维护](APP-MAINTENANCE.md)。
 
-默认生成可安装的开发 APK；可选签名 secrets 构建持续签名的 release APK。CI 临时 debug 密钥不保证不同构建间可覆盖升级。即使包名相同，本项目也没有官方签名，不能直接覆盖官方不同签名安装。不要自动卸载或清空现有播放器数据；在独立设备测试后再安排迁移。
+### 正式签名与密钥保管
 
-`player-v*` 标签触发播放器发布；它和管理器标签互不触发。构建产物、签名类别与实际源码提交须一起记录。源码入口保留本仓库与 `player/LICENSE`，二进制发布还需检查实际依赖的许可声明。
+两个入口共用 GitHub 受保护环境 [android-release](https://github.com/sck03/LoopWall-Player/settings/environments)。该环境只允许分支 `main` 以及标签 `launcher-v*`、`player-v*`。签名作业限本仓库手动运行的 main 或对应发布标签，标签提交还需在 main 的提交历史内。受信任的维护者应控制相应分支和标签的写入权限，审核工作流与签名脚本的修改。
 
-## Android Launcher 与同签名配套包
+- 四项环境 Secrets 为 `ANDROID_KEYSTORE_BASE64`（密钥库文件的单行 Base64）、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS` 和 `ANDROID_KEY_PASSWORD`。只有正式签名步骤读取它们。Gradle、原生编译、测试、发布与 Windows 打包不接收这些凭据。日常 main 上的 Player 构建只做无密钥检查。
+- 固定证书 SHA-256 为 `ed4ab22d86cf729da3dce48fcba42682e967ae916ad144fe8ed9d4a17c505f4b`。签名前核对密钥库证书，签名后重新验证 APK 的唯一签名和 v2 签名。缺失凭据、错误证书、错误 ABI 或包名、测试标记、异常文件和校验不符均会使流程停止。没有临时签名回退。
+- GitHub 无法读回已保存的密钥。独立离线保管原密钥库和口令，限制访问并验证备份可恢复。不要把密钥、口令、凭据文件或其 Base64 写进 Git、工作流参数、日志、构建产物或聊天。更换丢失的密钥会破坏既有安装的升级兼容性。
+- 包名固定为 `com.sagiadinos.garlic.launcher` 与 `com.sagiadinos.garlic.player`。文件摘要只确认下载完整性。不同官方安装或旧临时证书的同名应用不能直接覆盖，遇到冲突请保留原程序和数据。
 
-在 GitHub Actions 的 **Build Android launcher** 选择 Run workflow。默认启用 `build_paired_player`，同时构建 ARM64 和 ARMv7 Player。关闭后只构建 Launcher。下载 `LoopWall-Launcher-Android` 及独立测试报告。工作流检查 APK 数量、签名证书 SHA-256，结果随 `PAIRING.txt` 提供。
+### 版本和公开发布
 
-| 签名来源 | Launcher | 启用配套 Player 时 | 总 APK 数（仅 Launcher 时） |
-| --- | --- | --- | --- |
-| 临时开发证书 | 普通 Release 和 `testOnly` Debug | 两个 ABI 的开发版 | 4（2） |
-| 长期签名 secrets | 普通 Release | 两个 ABI 的 Release | 3（1） |
+Launcher 的 `versionCode` 为版本末尾的构建号，Player 为 20000000 加构建号。两个入口共用正式构建并发组，按全部已发布 Release 的 APK（含配套 Player）、可查询的签名构建归档及 [已交付基线](../scripts/android_versions.py) 分产品取最高号再递增。显式版本也必须更高。当前保留了 Launcher 1004 与 Player 1084，下一对最低为 `1.0.0-loopwall.1005` 和 `2.0.0-loopwall.1085`。
 
-**Release 仅代表构建类型。** 检查配套报告中的签名来源。临时证书仅在该次构建内共享，无法用于后续覆盖升级。生产证书签署的测试版不随工作流公开。
+Actions 成品保留 90 天。正式对外分发的版本请保留 Release、标签和对应源码。只通过 Actions 或离线发给设备的新版，请在归档过期前同步提高 `scripts/android_versions.py` 中的 `DELIVERED`，保留最初兼容版本 `FIRST` 以便复验旧包。离线更新过设备时先核对设备上最高构建号。
 
-独立构建示例
+- 手动勾选 `publish` 后才公开发布，`prerelease` 默认勾选（公开预发布）。需要正式公开版本时取消 `prerelease`。如已生成一次仅供验证的签名包，再运行发布会选择新的构建号。
+- 推送 `launcher-v<版本>` 或 `player-v<版本>` 标签会直接构建并公开预发布。前者同时构建配套 Player。不要用推标签的方式测试签名。
+- 发布作业重新下载并验签，在草稿中上传 APK、校验文件、配套报告、适用的许可、第三方声明、Launcher SBOM 和对应提交的源码归档，核对清单后公开。拒绝覆盖已有同名 Release 或草稿。流程不连接广告机，不安装、重启或更改默认 HOME。
+
+### 本地构建与复验
+
+Player 使用 JDK 17、SDK 34、NDK 27.3.13750724，原生入口和依赖见 [Android 构建说明](../player/src/player-ui/android/README.md)。Launcher 目标 Java 17，完整测试用 JDK 21、SDK 36、Build Tools 36.0.0、Gradle 8.13、AGP 8.12.3。两个应用最低 API 25。构建脚本的本地默认版本适合开发，现场升级需显式选用更高版本。
 
 ```bash
-export ANDROID_HOME=/absolute/path/to/android-sdk
-# 默认按 gradle.properties 的基线构建 testOnly Debug
+# 本地测试，使用独立调试签名
 bash scripts/build-launcher-android.sh
-# 普通版需要通过 ANDROID_* 环境变量提供签名信息
-bash scripts/build-launcher-android.sh --version 1.0.0-loopwall.1004 --release
-# 使用隔离测试证书，在同一次 Gradle 构建内打出普通版和测试版
-bash scripts/build-launcher-android.sh --release --also-test --output /absolute/path/to/qa
+# 生成仅供签名作业使用的中间包
+bash scripts/build-launcher-android.sh --unsigned-release --version 1.0.0-loopwall.1005
+# 按 PAIRING.txt 填入实际源码提交和版本号，未构建的一端设为空字符串
+export GITHUB_SHA=14465bbcfbfed9761048107b911d131f0c7197c9
+export LAUNCHER_VERSION=1.0.0-loopwall.1004 PLAYER_VERSION=2.0.0-loopwall.1084
+python3 scripts/android_sign.py verify /path/to/extracted-android-artifact
 ```
 
-版本在 `launcher/gradle.properties` 统一维护，当前 `buildNumber=1003`。本地默认取基线，CI 默认加本工作流的 `GITHUB_RUN_NUMBER`。标签或显式版本的最后一段数字作为 versionCode，升级前检查不低于设备版本。Player 的构建号独立。
-
-Launcher 的源代码和字节码目标为 Java 17。完整测试使用 JDK 21，JDK 17 下 Robolectric 只运行到 API 35。工作流为 Launcher、Player 分别设定 JDK 21 和 17。需要 SDK 36、build-tools 36.0.0、Gradle 8.13 和 AGP 8.12.3。脚本在 Git Bash 使用 Gradle 批处理入口。先运行单元测试、构建 APK 与 CycloneDX SBOM，再核对包名、版本、最低 API 25、原生库、签名和清单标志。普通版禁止 `debuggable` 和 `testOnly`，测试版必须声明 `testOnly`。
-
-生产签名 secrets 为 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。配置后同 job 的两模块均 release 构建。未配置时，工作流生成一次临时开发密钥供两模块共用，构建结束移除、不上传私钥。不同运行的开发密钥不能保证覆盖升级，也不能覆盖官方签名；已有 1082 debug 包不能默认与新 Launcher 配对。长期使用应由仓库所有者妥善保管同一生产证书。
-
-`launcher-v<版本>` 标签独立发布 Launcher 与配套 Player；`publish` 手动输入也可发布预发布包。发布先创建 draft，上传全部 APK、SBOM、许可、第三方声明、配对报告、对应提交的完整源码和校验文件，成功后公开。已公开同名版本拒绝覆盖。发布流程不安装设备、不设置默认 HOME 或 Device Owner；相应设备权限前提见 [Launcher 说明](LAUNCHER.md)。实际构建与硬件验证分别记录在 [VALIDATION.md](VALIDATION.md)。
+复验需 Python 3.11+、JDK 与 `ANDROID_HOME` 下的 Build Tools 36.0.0 或 34.0.0，无需私钥。复验目录应只含原签名归档文件。确需本地正式构建时，`--release` 需要受控的 `ANDROID_KEYSTORE_PATH` 及对应的两个密码和别名环境变量，并校验固定证书。Debug 始终使用独立调试签名，Launcher 的 `--also-test` 输出也不能作为正式升级包。
 
 ## SDL 桌面播放器
 

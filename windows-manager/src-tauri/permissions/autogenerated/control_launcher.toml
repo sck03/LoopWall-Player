@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-control-launcher"
+description = "Enables the control_launcher command without any pre-configured scope."
+commands.allow = ["control_launcher"]
+
+[[permission]]
+identifier = "deny-control-launcher"
+description = "Denies the control_launcher command without any pre-configured scope."
+commands.deny = ["control_launcher"]
