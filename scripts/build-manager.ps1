@@ -53,7 +53,7 @@ try {
     }
     $modes = if ($Package -eq 'Both') { @('Lite', 'Full') } else { @($Package) }
     foreach ($mode in $modes) {
-        $options = @{ KeepPrevious = $true; Zip = $true; Objdump = $Objdump; Executable = $executable }
+        $options = @{ KeepPrevious = $true; Zip = $true; Objdump = $Objdump; Executable = $executable; FrontendDist = (Join-Path $managerRoot 'dist') }
         if ($mode -eq 'Lite') { $options.WithoutWebViewRuntime = $true }
         else { $options.WebViewRuntime = $WebViewRuntime }
         & (Join-Path $managerRoot 'scripts/package.ps1') @options

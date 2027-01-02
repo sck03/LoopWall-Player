@@ -51,6 +51,29 @@ New-Item -ItemType Directory -Path (Join-Path $source 'data\empty') -Force | Out
 $preserved = $null
 $status = 'failed'
 try {
+    $dist = Join-Path $fixture 'dist'
+    $index = Join-Path $dist 'index.html'
+    $binary = Join-Path $fixture 'embedded-assets.bin'
+    $scriptTag = '<script type="module" src="/assets/index-AB_c.js"></script>'
+    Write-TestText $index ($scriptTag + '<link rel="stylesheet" href="/assets/index-DE-f.css">')
+    Write-TestText (Join-Path $dist 'assets/index-AB_c.js') 'test script'
+    Write-TestText (Join-Path $dist 'assets/index-DE-f.css') 'test style'
+    Write-TestText $binary 'prefix /assets/index-DE-f.css /assets/index-AB_c.js suffix'
+    Check 'Frontend entry paths match the staged executable' {
+        Assert-EmbeddedFrontend $binary $dist
+    }
+    Check 'Stale JS or CSS hashes are rejected case-sensitively' {
+        Write-TestText $binary '/assets/index-DE-f.css /assets/index-Ab_c.js'
+        Expect-Failure { Assert-EmbeddedFrontend $binary $dist } 'not embedded.*\.js'
+        Write-TestText $binary '/assets/index-DD-f.css /assets/index-AB_c.js'
+        Expect-Failure { Assert-EmbeddedFrontend $binary $dist } 'not embedded.*\.css'
+    }
+    Check 'An incomplete frontend build cannot pass the embedded asset check' {
+        Write-TestText $index ($scriptTag + '<link href="/assets/missing.css">')
+        Expect-Failure { Assert-EmbeddedFrontend $binary $dist } 'Missing Vite asset on disk'
+        Write-TestText $index $scriptTag
+        Expect-Failure { Assert-EmbeddedFrontend $binary $dist } 'Missing Vite JS or CSS'
+    }
     Check 'Copy preserves originals, Unicode files and empty directories with matching SHA256' {
         $script:preserved = Copy-PortableData $source $target
         if ($preserved.Files -ne 2 -or -not (Test-Path -LiteralPath (Join-Path $source 'data\device.json')) -or -not (Test-Path -LiteralPath (Join-Path $target 'data\empty') -PathType Container)) { throw 'Portable data was not completely preserved' }

@@ -55,7 +55,7 @@ export function RuntimeNotice({
       recordRuntimeConsent(window.localStorage);
       onContinue();
     } catch {
-      setError("无法保存许可确认。请检查程序旁的 data 目录是否可写后重试。");
+      setError("无法保存许可确认。请检查当前应用数据目录是否可写后重试。");
     }
   }
 
@@ -97,9 +97,9 @@ export function RuntimeNotice({
         }}
       >
         <header>
-          <div className="runtime-notice-mark"><ShieldCheck size={25} /></div>
+          <div className="runtime-notice-mark"><ShieldCheck size={25} aria-hidden="true" /></div>
           <div>
-            <span className="runtime-eyebrow">GARLIC MANAGER · MICROSOFT WEBVIEW2</span>
+            <span className="runtime-eyebrow">LoopWall Manager · Microsoft WebView2</span>
             <h1 id="runtime-notice-heading" ref={heading} tabIndex={-1}>
               运行组件许可与隐私说明
             </h1>

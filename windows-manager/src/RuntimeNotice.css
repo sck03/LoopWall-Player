@@ -6,7 +6,7 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: #142c34ed;
+  background: var(--nav, #142c34);
   overflow: auto;
 }
 .runtime-notice {
@@ -22,25 +22,29 @@
   overflow: auto;
 }
 .runtime-notice header { display: flex; align-items: center; gap: 14px; }
-.runtime-notice-mark { display: grid; place-items: center; width: 48px; height: 48px; background: #e5f4ee; color: #168a75; border-radius: 12px; }
-.runtime-eyebrow { color: #748a90; font-size: 10px; letter-spacing: 1px; }
+.runtime-notice-mark { flex: none; display: grid; place-items: center; width: 48px; height: 48px; background: #e5f4ee; color: #168a75; border-radius: 12px; }
+.runtime-eyebrow { color: #50666e; font-size: 13px; font-weight: 600; letter-spacing: .35px; }
 .runtime-notice h1 { margin: 5px 0 0; font-size: 23px; color: #1a353e; }
 .runtime-description { margin: 18px 0; font-size: 15px; line-height: 1.8; color: #50666e; }
 .runtime-privacy { padding: 14px 17px; background: #eff7f5; border: 1px solid #d7eae4; border-radius: 8px; }
 .runtime-privacy strong { font-size: 15px; color: #23544b; }
-.runtime-privacy p { margin: 7px 0 10px; font-size: 14px; line-height: 1.75; }
-.runtime-links { display: flex; gap: 22px; }
-.runtime-links button { display: inline-flex; align-items: center; gap: 5px; color: #117461; border: 0; padding: 0; background: none; text-decoration: underline; text-underline-offset: 3px; font-size: 14px; min-height: 28px; }
+.runtime-privacy p { margin: 7px 0; font-size: 15px; line-height: 1.65; }
+.runtime-links { display: flex; flex-wrap: wrap; gap: 4px 22px; }
+.runtime-links button { display: inline-flex; align-items: center; gap: 5px; color: #117461; border: 0; padding: 0; background: none; text-decoration: underline; text-underline-offset: 3px; font-size: 15px; min-height: 32px; }
 .runtime-license-label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 0 9px; }
-.runtime-license-label strong { font-size: 14px; }
-.runtime-license-label span { font-size: 12px; color: #6d818b; white-space: nowrap; }
-.runtime-license-text { flex: 1 1 250px; min-height: 150px; margin: 0; padding: 17px 20px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: "Segoe UI", sans-serif; line-height: 1.65; font-size: 14px; color: #455b64; background: #f7f9fa; border: 1px solid #e0e7eb; border-radius: 7px; }
-.runtime-version { margin: 8px 0 14px; font-size: 10px; color: #91a0a6; overflow-wrap: anywhere; }
-.runtime-consent-check { display: flex; align-items: flex-start; gap: 9px; font-size: 14px; line-height: 1.65; color: #354e56; }
-.runtime-consent-check input { margin: 3px 0 0; }
+.runtime-license-label strong { font-size: 15px; }
+.runtime-license-label span { font-size: 13px; color: #50666e; white-space: nowrap; }
+.runtime-license-text { flex: 1 1 250px; min-height: 150px; margin: 0; padding: 17px 20px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: "Segoe UI", sans-serif; line-height: 1.65; font-size: 15px; color: #374f59; background: #f7f9fa; border: 1px solid #e0e7eb; border-radius: 7px; }
+.runtime-version { margin: 8px 0 14px; font: 12px/1.5 Consolas, monospace; color: #556d76; overflow-wrap: anywhere; }
+.runtime-consent-check { display: flex; align-items: flex-start; gap: 9px; font-size: 15px; line-height: 1.65; color: #354e56; cursor: pointer; }
+.runtime-consent-check input { margin: 4px 0 0; }
+.runtime-consent-check input:focus-visible, .runtime-license-text:focus-visible {
+  outline: 2px solid var(--teal-dark, #117461);
+  outline-offset: 2px;
+}
 .runtime-notice footer { display: flex; align-items: center; justify-content: space-between; gap: 18px; border-top: 1px solid #e7ebee; padding-top: 17px; margin-top: 18px; }
-.runtime-notice footer > span { font-size: 13px; color: #6d818b; }
-.runtime-notice footer > div { display: flex; gap: 9px; }
+.runtime-notice footer > span { font-size: 14px; color: #50666e; }
+.runtime-notice footer > div { display: flex; flex-wrap: wrap; gap: 9px; }
 .runtime-error { color: #b64d54; background: #fff1f1; border-radius: 6px; padding: 9px 12px; margin: 12px 0 0; }
 @media (max-height: 760px) {
   .runtime-notice-backdrop { padding: 14px; }
@@ -48,4 +52,13 @@
   .runtime-description { margin: 11px 0; }
   .runtime-license-label { margin-top: 12px; }
   .runtime-license-text { min-height: 120px; }
+  .runtime-privacy { padding: 10px 14px; }
+  .runtime-notice footer { padding-top: 12px; margin-top: 12px; }
+}
+@media (max-width: 680px) {
+  .runtime-notice-backdrop { padding: 10px; }
+  .runtime-notice { padding: 16px; }
+  .runtime-notice h1 { font-size: 20px; }
+  .runtime-notice footer, .runtime-license-label { flex-wrap: wrap; gap: 8px; }
+  .runtime-notice footer > div { margin-left: auto; }
 }

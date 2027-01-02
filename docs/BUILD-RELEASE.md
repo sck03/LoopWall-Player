@@ -20,6 +20,8 @@ $env:RUSTUP_TOOLCHAIN = 'stable-x86_64-pc-windows-gnu'
 
 入口先校验 npm、Cargo、Tauri 与锁文件中的应用版本，再执行 `npm ci`、前端测试/构建、Cargo 锁定依赖的库测试和 `command_permissions` 权限测试、release 构建、DLL 依赖收集、便携目录和 ZIP 校验。测试使用独立 test profile，关闭调试信息和 LTO，减少测试链接时间及中间产物；成品继续使用 release 的 LTO、strip 与 abort 配置。两者都显式启用 `custom-protocol`，避免发布 EXE 尝试连接开发服务器；test 与 release 会分别保留各自需要的构建缓存，各阶段记录实际耗时。便携目录和 ZIP 均需包含离线节目库指南及数据保留说明。输出在 `windows-manager/release/`，不包含个人 `data/`。Full 的 Fixed Runtime 不裁剪内部文件；Lite 需要目标电脑已有系统 WebView2。未提供代码签名证书的 Windows EXE 没有 Authenticode 签名。
 
+启用 `custom-protocol` 时，Cargo 跟踪 `windows-manager/dist` 的变化，前端更新会触发重新嵌入。正式构建会在替换便携目录前核对 `dist/index.html` 引用的 JS、CSS 是否存在，并按大小写逐一比对 EXE 中的带哈希文件名。发现旧资源时重新运行构建入口。这个检查用于识别前端版本错配，文件完整性另由 SHA-256 清单验证。单独运行 `package.ps1` 重整已有 EXE 时，若没有 `dist` 且未指定 `-FrontendDist`，脚本会提示跳过文件名核对。
+
 日常检查可在 `windows-manager/` 执行以下命令。资源受限时可设 `CARGO_BUILD_JOBS=1`，避免 Gradle、CMake 和 Rust 同时链接。打包前关闭同一便携目录中的程序。保留真实 `data/` 的旧包需要单独核验。
 
 ```powershell

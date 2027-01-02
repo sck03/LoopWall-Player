@@ -1,4 +1,9 @@
 fn main() {
+    // generate_context! embeds Vite output when the application crate compiles.
+    if cfg!(feature = "custom-protocol") {
+        println!("cargo:rerun-if-changed=../dist");
+    }
+
     // Register custom commands in the ACL so remote preview frames cannot invoke
     // native commands merely because they live in the main editor window.
     let attributes =

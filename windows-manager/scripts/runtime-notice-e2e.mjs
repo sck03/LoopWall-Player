@@ -37,12 +37,22 @@ try {
   await notice.waitFor();
   assert.equal(await page.locator('.app-shell').count(), 0);
   assert.equal(await notice.getByRole('button', { name: '同意并继续' }).isDisabled(), true);
+  assert.match(await notice.locator('.runtime-eyebrow').innerText(), /LoopWall Manager/);
   assert.match(await notice.innerText(), /SmartScreen/);
   assert.ok((await notice.getByLabel('WebView2 完整许可条款').innerText()).length > 16000);
   await page.screenshot({ path: path.join(output, '01-first-run.png') });
   report.checks.push('Initial editor is not mounted; complete license and SmartScreen notice shown; accept disabled before checkbox.');
 
-  await notice.getByRole('button', { name: '拒绝并退出' }).click();
+  // Approximate the client area below the title bar on a 1280 × 720 desktop with a taskbar.
+  await page.setViewportSize({ width: 1280, height: 649 });
+  const decline = notice.getByRole('button', { name: '拒绝并退出' });
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await decline.evaluate(button => button === document.activeElement), true);
+  assert.ok(await notice.evaluate(panel =>
+    panel.scrollWidth <= panel.clientWidth && panel.querySelector('footer').getBoundingClientRect().bottom <= innerHeight
+  ));
+  report.checks.push('First-run actions fit a short desktop and keyboard focus stays inside the dialog.');
+  await decline.click();
   await notice.getByRole('alert').filter({ hasText: '编辑器保持关闭' }).waitFor();
   assert.equal(await page.locator('.app-shell').count(), 0);
   report.checks.push('Browser preview decline keeps the editor closed (native close is outside this headless test).');

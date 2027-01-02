@@ -15,6 +15,27 @@ function Assert-PortableDirectory([string]$Path) {
     }
 }
 
+# Tauri embeds the Vite resource table in the executable. Check the exact
+# content-hashed entry names before copying data or replacing a working package.
+function Assert-EmbeddedFrontend([string]$Executable, [string]$Dist) {
+    Assert-PortableDirectory $Dist
+    $html = [IO.File]::ReadAllText((Join-Path $Dist 'index.html'))
+    $entries = [regex]::Matches($html, '(?:src|href)=["''](?<path>/assets/[\w.-]+\.(?:js|css))["'']')
+    $paths = @($entries | ForEach-Object { $_.Groups['path'].Value })
+    if (-not ($paths -cmatch '\.js$') -or -not ($paths -cmatch '\.css$')) {
+        throw 'Missing Vite JS or CSS entry in dist/index.html. Run npm run build first.'
+    }
+    $binary = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($Executable))
+    foreach ($path in $paths) {
+        if (-not (Test-Path -LiteralPath (Join-Path $Dist $path.TrimStart('/')) -PathType Leaf)) {
+            throw "Missing Vite asset on disk: $path"
+        }
+        if (-not $binary.Contains($path)) {
+            throw "Frontend asset not embedded in the executable: $path. Rebuild the release with custom-protocol."
+        }
+    }
+}
+
 function Get-PortableDataSnapshot([string]$Root) {
     Assert-PortableDirectory $Root
     $absoluteRoot = [IO.Path]::GetFullPath($Root)

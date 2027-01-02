@@ -2,19 +2,23 @@
 
 ## 2027-01-02 三端重构复验
 
-[Player 双 ABI 构建](https://github.com/sck03/LoopWall-Player/actions/runs/53294824891)在 `7da8aaa` 通过。[Launcher 构建](https://github.com/sck03/LoopWall-Player/actions/runs/53297017308)及[Windows Lite 构建与节目库界面测试](https://github.com/sck03/LoopWall-Player/actions/runs/53297017339)在 `8ad7180` 通过。后一个提交限制了 Launcher 构建并发，并让节目库测试等待图片实际渲染。上述 Android 构建使用无签名 Release，未执行正式签名和发布。
+[Player 双 ABI 构建](https://github.com/sck03/LoopWall-Player/actions/runs/53294824891)在 `7da8aaa` 通过。[Launcher 构建](https://github.com/sck03/LoopWall-Player/actions/runs/53297017308)及[Windows Lite 构建与节目库界面测试](https://github.com/sck03/LoopWall-Player/actions/runs/53297017339)在 `8ad7180` 通过。后一个提交限制了 Launcher 构建并发，并让节目库测试等待图片实际渲染。上述 Android 构建使用无签名 Release，未执行正式签名和发布。随后的[管理器接口检查与 UCRT64 构建](https://github.com/sck03/LoopWall-Player/actions/runs/53299594403)在 `ff227fc` 通过。
 
 | 范围 | 结果 |
 | --- | --- |
 | Windows 管理器 | 50 项前端单元测试和 2 项[接口测试](../windows-manager/tests/ipc-contract.test.mjs)通过，覆盖 38 个 Tauri 命令和 19 个节目库操作。严格类型检查、生产构建通过。Rust 格式与 Clippy 检查通过，普通构建和 `custom-protocol` 各通过 107 项库测试及 1 项权限测试。两种配置不重复计数 |
-| 本机 Windows Lite | 便携目录 1,014 个文件、1,013 项摘要和 78 项原生导入检查通过，分发 ZIP 11,773,900 字节，SHA-256 为 `5cce4f1b0d82748f88c51279a3fc755fb687a4278e508dbfce6962271befc9d4`。此摘要仅用于本次本机产物 |
+| 本机 Windows Lite | 便携目录 1,014 个文件、1,013 项摘要和 78 项原生导入检查通过，分发 ZIP 11,682,231 字节，SHA-256 为 `926397c7600b623642494a2e27c42b810541e0ca35f17043fece890591b7053b`。此摘要仅用于本次本机产物 |
 | 跨端 | 用实际 Rust 后端连接本机 Kotlin TLS 服务，节目回环通过。另用历史 Player 1090 双 ABI 归档验证 APK 读取，未运行写入真实 ADB 设备的用例 |
 | Android Player | 29 项 JVM 测试通过，独立预览 Debug APK 构建通过。未在本机构建完整 ARM Player、执行视频 instrumentation 或替换现场应用 |
 | Android Launcher | Windows 上 670 项中 667 项通过，2 项要求 Unix 路径，1 项要求 `/proc`，按条件跳过。本机 Debug APK、无签名 Release APK 和 CycloneDX 直接依赖清单构建通过 |
 | C++ 核心 | Windows UCRT64 下 CTest 13 组、719 项、5380 条断言通过，包括同地址 SMIL 重载。MSYS POSIX 路径复验运行时 67 项和 HTTP、下载 38 项，和前面的测试有重叠 |
-| 构建与同步 | Android 发布脚本 15 项、上游同步 10 项、许可脚本 9 项、便携数据保护脚本通过。锁文件对应的 597 项依赖与 929 份许可文件核对通过 |
+| 构建与同步 | Android 发布脚本 15 项、上游同步 10 项、许可脚本 9 项、便携包检查 15 项通过。锁文件对应的 597 项依赖与 929 份许可文件核对通过 |
 
 使用模拟 IPC 检查管理器页面、键盘焦点、撤销、目标切换和长列表渲染，详见[桌面验证](../windows-manager/docs/VALIDATION.md)。节目库另行复验同名入库、临时播放、删除确认、恢复、缩略图请求、断线重连和坏图回退。切换设备时延迟返回的旧帧没有覆盖新画面。
+
+本机 Lite 包使用独立数据目录和隔离的系统配置路径，在 1280×720、100% 缩放的 Windows 桌面上首次启动。此前任务栏遮挡操作区。修订后两个按钮均在任务栏上方，缩至 800×420 客户区时，Shift+Tab 可滚动并聚焦“拒绝并退出”。未勾选许可，“同意并继续”保持禁用。关闭窗口后进程退出码为 0，分发目录未产生 `data/`。本次检查仅覆盖启动、布局和关闭。
+
+增量打包曾复用内嵌旧 JS 和 CSS 的 EXE。使用这份错包实测，打包脚本在替换目录前拒绝了它，原 EXE 和 ZIP 的摘要均未变化。修复后，EXE 内的 JS、CSS 入口文件名与当前构建一致，旧文件名已消失。包内 EXE 和 Cargo release 产物的 SHA-256 相同。单独重新生成 `dist` 后，启用 `custom-protocol` 的测试构建会重新编译管理器。前后两次输入不变时均命中缓存。
 
 验证未测量 Android 实播帧率、长时间内存曲线或固件行为。现场升级、权限、重启、USB 断电恢复及同机 ADB 截图仍需按[现场清单](../windows-manager/docs/DEVICE-VALIDATION.md)复验。C++ 核心测试不构成完整 SDL 桌面包验收。
 

@@ -5,7 +5,7 @@
   "identifier":"local.garlic.manager",
   "build":{"beforeDevCommand":"npm run dev","devUrl":"http://127.0.0.1:1420","beforeBuildCommand":"npm run build","frontendDist":"../dist"},
   "app":{
-    "windows":[{"label":"main","title":"LoopWall Manager · 播放编排与设备管理","width":1480,"height":940,"minWidth":1100,"minHeight":700,"center":true,"dragDropEnabled":false}],
+    "windows":[{"label":"main","title":"LoopWall Manager · 播放编排与设备管理","width":1480,"height":940,"minWidth":800,"minHeight":420,"preventOverflow":true,"center":true,"dragDropEnabled":false}],
     "security":{
       "csp":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:* https:; media-src 'self' blob: http://127.0.0.1:* https:; connect-src ipc: http://ipc.localhost http://127.0.0.1:*; frame-src http://127.0.0.1:* https: http:; font-src 'self' data:; object-src 'none'; base-uri 'self'"
     }

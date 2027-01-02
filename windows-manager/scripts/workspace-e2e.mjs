@@ -137,6 +137,18 @@ try {
   assert.equal(await page.locator('.local-storage-info code').innerText(), '程序目录/data');
   await page.getByLabel('广告机存储根目录', { exact: true }).waitFor();
   report.checks.push('Device settings distinguish local application data from the advertisement device storage root.');
+  const config = JSON.parse(await fs.readFile(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8'));
+  const main = config.app.windows.find(window => window.label === 'main');
+  assert.ok(main.preventOverflow, 'The initial native window must respect the monitor work area');
+  await page.setViewportSize({ width: main.minWidth, height: main.minHeight });
+  await page.locator('nav').getByRole('button', { name: /播放排期/ }).click();
+  const schedule = page.locator('.schedule-page');
+  await schedule.locator('.empty').waitFor();
+  await settle();
+  assert.ok(await schedule.evaluate(panel =>
+    panel.scrollHeight <= panel.clientHeight + 1 && panel.scrollWidth <= panel.clientWidth + 1
+  ), 'The outer page should scroll without clipping the empty schedule or its instructions');
+  report.checks.push('Schedule fits the minimum native window with the instructions reachable.');
   assert.deepEqual(report.pageErrors, []);
   report.status = 'passed';
 } catch (error) {

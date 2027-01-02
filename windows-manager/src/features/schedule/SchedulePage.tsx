@@ -68,8 +68,8 @@ export function SchedulePage({ work }: { work: Workspace }) {
               <div className="schedule-row">
                 <span>{assetIcon(asset?.kind ?? "web")}</span>
                 <div>
-                  <b>{asset?.name || "缺失素材"}</b>
-                  <small>
+                  <b title={asset?.name}>{asset?.name || "缺失素材"}</b>
+                  <small title={region.name}>
                     {region.name} · {prettyTime(item.duration)}
                   </small>
                 </div>

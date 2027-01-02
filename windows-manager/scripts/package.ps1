@@ -5,7 +5,8 @@ param(
     [string]$Objdump,
     [switch]$WithoutWebViewRuntime,
     [switch]$Zip,
-    [switch]$KeepPrevious
+    [switch]$KeepPrevious,
+    [string]$FrontendDist
 )
 $ErrorActionPreference = 'Stop'
 if (-not $Objdump) {
@@ -79,7 +80,14 @@ $committed = $false
 $preservedData = $null
 try {
     if (Test-Path -LiteralPath $destination) { Assert-PortableClosed $destination }
-    Copy-Item -LiteralPath $Executable -Destination (Join-Path $stage 'LoopWall-Manager.exe')
+    $stagedExe = Join-Path $stage 'LoopWall-Manager.exe'
+    Copy-Item -LiteralPath $Executable -Destination $stagedExe
+    if (-not $FrontendDist) {
+        $defaultDist = Join-Path $projectRoot 'dist'
+        if (Test-Path -LiteralPath $defaultDist) { $FrontendDist = $defaultDist }
+    }
+    if ($FrontendDist) { Assert-EmbeddedFrontend $stagedExe (Resolve-Path -LiteralPath $FrontendDist).Path }
+    else { Write-Warning 'Repackaging without dist. Embedded frontend entry names were not checked.' }
     foreach ($dir in @('tools', 'examples', 'licenses')) { Copy-Tree (Join-Path $projectRoot $dir) (Join-Path $stage $dir) }
     if (-not $WithoutWebViewRuntime) { Copy-Tree $WebViewRuntime (Join-Path $stage 'webview2') }
     $packageMetadata = [ordered]@{
@@ -108,7 +116,7 @@ try {
     $records = New-Object System.Collections.Generic.List[object]
     $queue = New-Object 'System.Collections.Generic.Queue[string]'
     $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-    $queue.Enqueue((Join-Path $stage 'LoopWall-Manager.exe'))
+    $queue.Enqueue($stagedExe)
     Get-ChildItem -LiteralPath (Join-Path $stage 'tools') -File | Where-Object { $_.Extension -in @('.dll', '.exe') } | ForEach-Object { $queue.Enqueue($_.FullName) }
     $windowsDlls = @('advapi32.dll','avrt.dll','bcrypt.dll','bcryptprimitives.dll','cabinet.dll','cfgmgr32.dll','clbcatq.dll','combase.dll','comctl32.dll','comdlg32.dll','crypt32.dll','cryptbase.dll','cryptsp.dll','d2d1.dll','d3d11.dll','d3d12.dll','d3dcompiler_47.dll','dbghelp.dll','devobj.dll','dinput8.dll','dnsapi.dll','dwmapi.dll','dwrite.dll','dxgi.dll','gdi32.dll','gdi32full.dll','hid.dll','imm32.dll','iphlpapi.dll','kernel32.dll','kernelbase.dll','mmdevapi.dll','mpr.dll','msimg32.dll','msvcrt.dll','mswsock.dll','ncrypt.dll','netapi32.dll','normaliz.dll','ntdll.dll','ole32.dll','oleacc.dll','oleaut32.dll','opengl32.dll','powrprof.dll','profapi.dll','propsys.dll','psapi.dll','rpcrt4.dll','rsaenh.dll','secur32.dll','setupapi.dll','shcore.dll','shell32.dll','shlwapi.dll','sspicli.dll','ucrtbase.dll','urlmon.dll','user32.dll','userenv.dll','usp10.dll','uxtheme.dll','version.dll','win32u.dll','windowscodecs.dll','winhttp.dll','wininet.dll','winmm.dll','winspool.drv','wintrust.dll','wlanapi.dll','ws2_32.dll','wtsapi32.dll')
     while ($queue.Count -gt 0) {

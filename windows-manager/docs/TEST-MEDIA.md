@@ -59,4 +59,4 @@ video:50kB audio:0kB subtitle:0kB other streams:0kB
 
 `portrait.garlic.json` 与 `landscape.garlic.json` 均使用相对素材路径 `assets/test-h264.mp4`。打开工程时由管理工具按工程所在目录解析路径。主区域按“欢迎画面 6 秒 → H.264 视频 4 秒”循环，另一独立区域持续显示离线网页时钟。视频使用区域的 `slice` 适配方式，可在可视化编辑器改成 `meet` 以显示完整画面。
 
-两种工程和对应的 `.smil` 使用相同素材。欢迎图为 PNG，避免依赖 Android 原生图片解码器读取 SVG。视频、欢迎图和离线时钟已在 LoopWall Player 1083 上实播。个别主区切换采样短黑，源视频解码未见黑帧。详见 [实机验证](DEVICE-VALIDATION.md)。
+两种工程和对应的 `.smil` 使用相同素材。欢迎图为 PNG，避免依赖 Android 原生图片解码器读取 SVG。视频、旧版欢迎图和离线时钟已在 LoopWall Player 1083 上实播。当前欢迎图更新了管理器名称，保留 1080 × 1500 像素和 PNG 格式，尚未在现场复测。维护时可对生成的 PNG 做无损压缩，复核解码后的 RGB 像素一致。个别主区切换采样短黑，源视频解码未见黑帧。详见 [实机验证](DEVICE-VALIDATION.md)。
