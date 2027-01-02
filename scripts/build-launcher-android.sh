@@ -89,7 +89,28 @@ if [[ $also_test == true ]]; then tasks+=(assembleGarlicLauncherDebug); fi
     MINGW*|MSYS*) wrapper=(./gradlew.bat) ;;
     *) wrapper=(bash ./gradlew) ;;
   esac
-  "${wrapper[@]}" --no-daemon --console=plain "-PlauncherVersion=$base_version" "-PbuildNumber=$build_number" "${tasks[@]}"
+  arguments=(--no-daemon --console=plain "-PlauncherVersion=$base_version" "-PbuildNumber=$build_number")
+  if [[ ${GITHUB_ACTIONS:-} == true && $unsigned == true ]]; then
+    # Bound parallel lint, Kotlin and unit-test workers on shared runners.
+    # Annotate the failing stage without publishing command output or environment values.
+    "${wrapper[@]}" "${arguments[@]}" --max-workers=2 "${tasks[@]}" 2>&1 | awk '
+      { print; fflush() }
+      /^> Task :[[:alnum:]_:.-]+ FAILED/ { task = $3 }
+      /Could not resolve|Could not GET|Could not HEAD|Could not download/ { reason = "dependency resolution" }
+      /Too Many Requests|status code 429/ { reason = "artifact repository rate limit" }
+      /[Tt]imed out|Connection reset/ { reason = "connection timeout or reset" }
+      /Compilation error|^e: file:/ { reason = "compilation" }
+      /There were failing tests/ { reason = "unit tests" }
+      /daemon disappeared|OutOfMemoryError/ { reason = "Gradle process stopped or out of memory" }
+      /BUILD FAILED|FAILURE: Build failed/ { failed = 1 }
+      END {
+        if (failed) printf "::error file=launcher/build.gradle::Launcher %s failed (%s). See the Gradle step for details.\\n",
+          task ? task : "configuration", reason ? reason : "Gradle"
+      }
+    '
+  else
+    "${wrapper[@]}" "${arguments[@]}" "${tasks[@]}"
+  fi
 )
 apksigner="$sdk/build-tools/36.0.0/apksigner"
 [[ -x $apksigner ]] || apksigner="$sdk/build-tools/36.0.0/apksigner.bat"

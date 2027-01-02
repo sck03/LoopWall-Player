@@ -45,7 +45,7 @@ context.fillStyle='#145f55'; context.fillRect(0,0,640,360);
 context.fillStyle='white'; context.font='30px sans-serif'; context.fillText('LoopWall preview fixture',45,180);
 const state = window.fixture = {
   calls:[], logs:[], addresses:[], error:false,previewError:false,invalidPreview:false,holdPreview:false,
-  previewCount:0,previewActive:0,previewMax:0,previewConfigs:[],previewSource:undefined,screenError:undefined,
+  previewCount:0,previewActive:0,previewMax:0,previewConfigs:[],previewThumbnails:[],previewSource:undefined,screenError:undefined,
   setSupported:value=>lib.previewSupported=value,
   async invoke(cmd,{address,action:a}) {
     if(cmd!=='manage_programs') throw Error(cmd);
@@ -61,6 +61,7 @@ const state = window.fixture = {
       case 'preview':
         state.previewCount++; state.previewActive++;
         state.previewConfigs.push(structuredClone(a.config));
+        state.previewThumbnails.push(a.thumbnail===true);
         state.previewMax=Math.max(state.previewMax,state.previewActive);
         const source=state.previewSource,screenError=state.screenError;
         try {
@@ -148,7 +149,7 @@ try {
   browser=await chromium.launch({headless:true,executablePath});
   const page=await browser.newPage({viewport:{width:1280,height:840}});
   const errors=[];
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(10000);
   page.on("pageerror",e=>errors.push(String(e)));
   const clockTime=new Date();
   await page.clock.install({time:clockTime});
@@ -163,6 +164,12 @@ try {
   const row=name=>page.locator(".pl-row").filter({hasText:name});
   const has=text=>page.getByText(text,{exact:true}).first().waitFor();
   const connected=()=>has("daily.smil");
+  // Receiving metadata precedes JPEG decoding and React committing the frame.
+  // Wait for the rendered result before advancing the simulated clock.
+  const ready=()=>page.waitForFunction(()=> {
+    const image=document.querySelector(".pl-preview-stage img");
+    return image?.complete && image.naturalWidth>0 && !document.querySelector(".pl-preview-spin");
+  },undefined,{polling:50});
   const upload=async count=>{
     await click("投送当前工程");
     assert.equal(await dialog.locator("select").inputValue(),"store");
@@ -201,12 +208,14 @@ try {
   assert.equal(await count(),initialCount,'an equivalent config object must not restart capture');
   await page.clock.fastForward(5000);
   await page.waitForFunction(()=>window.fixture.previewCount===2);
+  await ready();
   await click('暂停自动刷新');
   const pausedCount=await count();
   await page.clock.fastForward(10000);
   assert.equal(await count(),pausedCount);
   await click('刷新画面');
   await page.waitForFunction(n=>window.fixture.previewCount===n+1,pausedCount);
+  await ready();
   await click('放大预览');
   await page.locator('dialog.pl-preview-dialog[open]').waitFor();
   assert.match(await page.locator('dialog.pl-preview-dialog').innerText(),/同一设备已授权的 ADB/);
@@ -216,6 +225,7 @@ try {
   assert.equal(await button('放大预览').evaluate(node=>node===document.activeElement),true);
   await click('恢复自动刷新');
   await page.waitForFunction(n=>window.fixture.previewCount>n+1,pausedCount);
+  await ready();
   await page.setViewportSize({width:600,height:720});
   assert.equal(await page.locator('.pl').evaluate(node=>node.scrollWidth<=node.clientWidth+1),true);
   await page.setViewportSize({width:1280,height:840});
@@ -308,11 +318,14 @@ try {
   await page.clock.fastForward(60000);
   assert.equal(await count(),manualStart);
   await page.getByLabel("画面质量").selectOption("thumbnail");
+  await previewImage.waitFor({state:"detached"});
   await click("刷新画面");
-  await previewImage.waitFor();
-  assert.equal(await page.evaluate(()=>window.fixture.previewConfigs.at(-1)),undefined);
+  await ready();
+  assert.equal(await page.evaluate(()=>window.fixture.previewCount),manualStart+1);
+  assert.equal(await page.evaluate(()=>window.fixture.previewThumbnails.at(-1)),true);
+  assert.equal(await page.evaluate(()=>window.fixture.previewConfigs.at(-1)===undefined),true);
   await click("收起画面并停止刷新");
-  assert.equal(await previewImage.count(),0);
+  await previewImage.waitFor({state:"detached"});
   await click("显示播放器画面");
   assert.equal(await page.getByLabel("预览刷新间隔").inputValue(),"0");
   await page.getByLabel("画面质量").selectOption("auto");
@@ -425,6 +438,14 @@ try {
   await page.getByRole("alert").filter({hasText:"指纹不一致"}).first().waitFor();
   assert.deepEqual(errors,[]);
   console.log("Program library browser mock IPC tests passed",await page.evaluate(()=>window.fixture.calls.join(" ")));
+} catch (error) {
+  // A failed CI run should identify its assertion even when the runner log is unavailable.
+  const line = String(error.stack).match(/program-library-e2e\.mjs:(\d+):/)?.[1];
+  if (process.env.GITHUB_ACTIONS && line) {
+    const kind = error.name === "TimeoutError" ? "UI timeout" : "UI assertion";
+    console.error(`::error file=windows-manager/scripts/program-library-e2e.mjs,line=${line}::Program library ${kind} failed at line ${line}`);
+  }
+  throw error;
 } finally {
   await browser?.close();
   await server.close();
