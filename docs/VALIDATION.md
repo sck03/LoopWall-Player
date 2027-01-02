@@ -6,7 +6,7 @@
 
 | 范围 | 结果 |
 | --- | --- |
-| Windows 管理器 | 50 项前端测试、严格类型检查、生产构建通过。Rust 格式与 Clippy 检查通过，普通构建和 `custom-protocol` 各通过 107 项库测试及 1 项权限测试。两种配置不重复计数 |
+| Windows 管理器 | 50 项前端单元测试和 2 项[接口测试](../windows-manager/tests/ipc-contract.test.mjs)通过，覆盖 38 个 Tauri 命令和 19 个节目库操作。严格类型检查、生产构建通过。Rust 格式与 Clippy 检查通过，普通构建和 `custom-protocol` 各通过 107 项库测试及 1 项权限测试。两种配置不重复计数 |
 | 本机 Windows Lite | 便携目录 1,014 个文件、1,013 项摘要和 78 项原生导入检查通过，分发 ZIP 11,773,900 字节，SHA-256 为 `5cce4f1b0d82748f88c51279a3fc755fb687a4278e508dbfce6962271befc9d4`。此摘要仅用于本次本机产物 |
 | 跨端 | 用实际 Rust 后端连接本机 Kotlin TLS 服务，节目回环通过。另用历史 Player 1090 双 ABI 归档验证 APK 读取，未运行写入真实 ADB 设备的用例 |
 | Android Player | 29 项 JVM 测试通过，独立预览 Debug APK 构建通过。未在本机构建完整 ARM Player、执行视频 instrumentation 或替换现场应用 |

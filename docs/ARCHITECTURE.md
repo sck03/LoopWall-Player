@@ -67,7 +67,7 @@ Android 和 SDL 的中文化放在各自显示层；不翻译配置键、协议�
 
 Launcher 主界面和配置页使用原生系统中文字体、18sp 基本文字、48dp 以上触摸控件与可滚动布局，不锁定方向；密码、数值选择和许可说明分别封装。首次运行不执行 root、设备所有者配置、官方下载或跨包缓存删除。设备控制能力由 Android 权限及固件决定，界面应清楚显示前提与失败原因。
 
-[应用维护](APP-MAINTENANCE.md) 的安装、普通桌面与管理关系各自回读结果。测试管理权限须先撤销再换普通版。新增 Tauri 命令时同时维护 `build.rs`、`lib.rs`、生成的命令权限和 `capabilities/main.json`，运行 `tests/command_permissions.rs` 防止命令注册后界面无权调用。APK 临时副本和下载保存在便携数据目录，发布包排除个人数据。
+[应用维护](APP-MAINTENANCE.md) 的安装、普通桌面与管理关系各自回读结果。测试管理权限须先撤销再换普通版。新增 Tauri 命令时同时维护 `build.rs`、`lib.rs`、生成的命令权限和 `capabilities/main.json`，运行 Rust 权限测试与[管理器接口测试](../windows-manager/CONTRACT.md#扩展和复验)，核对界面调用、参数名、命令清单和授权范围。APK 临时副本和下载保存在便携数据目录，发布包排除个人数据。
 
 ## 扩展与兼容
 
