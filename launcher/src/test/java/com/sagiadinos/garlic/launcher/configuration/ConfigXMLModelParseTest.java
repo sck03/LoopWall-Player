@@ -1,7 +1,6 @@
 package com.sagiadinos.garlic.launcher.configuration;
 
 import android.content.Context;
-import android.os.Environment;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -12,8 +11,6 @@ import org.robolectric.annotation.Config;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -373,66 +370,10 @@ public class ConfigXMLModelParseTest
         assertEquals("https://cms.test/index.smil?a=1&b=2", MyMainConfiguration.getSmilIndex());
     }
 
-    @Test
-    public void storeConfigXmlForPlayerWritesEscapedServerUrl() throws IOException
-    {
-        MyMainConfiguration.storeSmilIndex("https://cms.test/index.smil?a=1&b=2");
-
-        MyModel.storeConfigXmlForPlayer();
-
-        String written = read(configForPlayer());
-        assertTrue(written.contains("<prop name=\"content.bootFromServer\" value=\"true\"/>"));
-        assertTrue(written.contains("<prop name=\"content.serverUrl\" value=\"https://cms.test/index.smil?a=1&amp;b=2\"/>"));
-    }
-
-    @Test
-    public void storeConfigXmlForPlayerDoesNotEscapeTwice() throws IOException
-    {
-        MyMainConfiguration.storeSmilIndex("https://cms.test/index.smil?a=1&amp;b=2");
-
-        MyModel.storeConfigXmlForPlayer();
-
-        assertTrue(read(configForPlayer()).contains("value=\"https://cms.test/index.smil?a=1&amp;b=2\""));
-    }
-
-    @Test
-    public void storeConfigXmlForPlayerOverwritesExistingFile() throws IOException
-    {
-        MyMainConfiguration.storeSmilIndex("https://first.test/");
-        MyModel.storeConfigXmlForPlayer();
-        MyMainConfiguration.storeSmilIndex("https://second.test/");
-
-        MyModel.storeConfigXmlForPlayer();
-
-        String written = read(configForPlayer());
-        assertTrue(written.contains("https://second.test/"));
-        assertFalse(written.contains("https://first.test/"));
-    }
-
-    /**
-     * What the launcher writes for the player, it must read again.
-     */
-    @Test
-    public void storedConfigCanBeParsedAgain() throws IOException
-    {
-        MyMainConfiguration.storeSmilIndex("https://cms.test/index.smil?a=1&b=2");
-        MyModel.storeConfigXmlForPlayer();
-        MyMainConfiguration.storeSmilIndex("overwritten");
-
-        MyModel.parseConfigXml(MyModel.readConfigXml(configForPlayer()));
-
-        assertEquals("https://cms.test/index.smil?a=1&b=2", MyMainConfiguration.getSmilIndex());
-    }
-
     private void assertVolume(String name, String value, int expected)
     {
         MyModel.parseConfigXml(config(prop(name, value)));
         assertEquals(name, expected, MyModel.getVolume());
-    }
-
-    private File configForPlayer()
-    {
-        return new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "config.xml");
     }
 
     private static String config(String props)
@@ -443,10 +384,5 @@ public class ConfigXMLModelParseTest
     private static String prop(String name, String value)
     {
         return "<prop name=\"" + name + "\" value=\"" + value + "\"/>";
-    }
-
-    private static String read(File file) throws IOException
-    {
-        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
     }
 }

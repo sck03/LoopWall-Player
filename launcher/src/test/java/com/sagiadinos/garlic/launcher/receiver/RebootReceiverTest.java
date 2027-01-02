@@ -105,7 +105,7 @@ class RebootReceiverTest
         {
             new RebootReceiver().onReceive(ContextMocked, IntentMocked);
 
-            report.verify(() -> TaskExecutionReport.append("", "completed"), times(1));
+            report.verify(() -> TaskExecutionReport.append("", "aborted"), times(1));
         }
     }
 

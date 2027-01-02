@@ -23,7 +23,8 @@ class ProgramLibrary(
         @Throws(Exception::class) fun select(uri: String)
     }
 
-    private data class Entry(val id: String, val file: File, val managed: Boolean) {
+    private data class Entry(val id: String, val file: File, val metadata: JSONObject? = null) {
+        val managed get() = metadata != null
         val available get() = file.isFile && file.canRead() && file.canonicalFile == file
     }
 
@@ -31,24 +32,55 @@ class ProgramLibrary(
     private fun key(id: String) = "program.$id"
     private fun hidden(id: String) = state.get("hidden.$id").isNotEmpty()
 
+    /** Parse once per catalog view. Never return a partial record to the manager. */
+    private fun metadata(id: String): JSONObject? {
+        val saved = state.get(key(id))
+        if (saved.isEmpty()) return null
+        return try {
+            JSONObject(saved).takeIf {
+                it.getString("id") == id && it.getString("name").isNotBlank() &&
+                    it.getLong("bytes") >= 0L && it.getLong("createdAt") > 0L &&
+                    it.getInt("count") in 1..ProgramFiles.MAX_FILES
+            }
+        } catch (_: org.json.JSONException) {
+            null
+        }
+    }
+
+    init {
+        // A process can stop after the directory rename but before SharedPreferences.commit().
+        val directories = storage.root.listFiles() ?: throw IOException("节目存储不可用")
+        for (dir in directories) {
+            if (!ProgramFiles.idPattern.matches(dir.name)) continue
+            if (metadata(dir.name) != null) continue
+            val recovered = try {
+                storage.recover(dir)
+            } catch (_: Exception) {
+                // Keep unverified data outside the live catalog for manual recovery.
+                continue
+            }
+            register(recovered)
+        }
+    }
+
     private fun entries(): List<Entry> {
         val result = mutableListOf<Entry>()
         val programs = storage.root.listFiles() ?: throw IOException("节目存储不可用")
         for (dir in programs) {
             val id = dir.name
-            if (!ProgramFiles.idPattern.matches(id) || state.get(key(id)).isEmpty() ||
-                !dir.isDirectory || dir.canonicalFile != dir) continue
-            result.add(Entry(id, dir.resolve("index.smil"), true))
+            if (!ProgramFiles.idPattern.matches(id) || !dir.isDirectory || dir.canonicalFile != dir) continue
+            val details = metadata(id) ?: continue
+            result.add(Entry(id, dir.resolve("index.smil"), details))
         }
         // Older deployments can share media. Never purge anything in the shared directory.
         for (file in legacy.canonicalFile.listFiles().orEmpty()) {
             if (file.extension.equals("smil", true) && file.isFile && file.canRead() && file.canonicalFile == file)
-                result.add(Entry("old-" + ProgramFiles.hash(file.name), file, false))
+                result.add(Entry("old-" + ProgramFiles.hash(file.name), file))
         }
         return result
     }
 
-    private fun find(id: String) = entries().firstOrNull { it.id == id } ?: throw IOException("节目不存在，请刷新设备列表")
+    private fun find(id: String, catalog: List<Entry> = entries()) = catalog.firstOrNull { it.id == id } ?: throw IOException("节目不存在，请刷新设备列表")
 
     private fun normalized(uri: String): String {
         var path = if (uri.startsWith("file:")) {
@@ -73,12 +105,8 @@ class ProgramLibrary(
 
     @Synchronized fun register(metadata: JSONObject) {
         val id = metadata.getString("id")
-        try {
-            state.set(key(id), metadata.toString())
-        } catch (error: IOException) {
-            ProgramFiles.erase(storage.root.checked(id))
-            throw error
-        }
+        ensure(ProgramFiles.idPattern.matches(id), "节目编号无效")
+        state.set(key(id), metadata.toString())
     }
 
     @Synchronized fun snapshot(): JSONObject {
@@ -88,7 +116,7 @@ class ProgramLibrary(
         val programs = JSONArray()
         for (entry in entries()) {
             val file = entry.file
-            val item = if (entry.managed) JSONObject(state.get(key(entry.id))) else
+            val item = entry.metadata ?:
                 JSONObject().put("id", entry.id).put("name", file.name).put("bytes", file.length())
                     .put("count", 1).put("createdAt", file.lastModified())
             item.put("index", ProgramFiles.devicePath(file)).put("managed", entry.managed)
@@ -121,14 +149,15 @@ class ProgramLibrary(
     }
 
     @Synchronized fun play(id: String, until: Long) {
-        val next = find(id)
+        val catalog = entries()
+        val next = find(id, catalog)
         checkPlayable(next)
         val uri = player.current()
         val previous = plan(uri)
         val nextPlan = if (until != 0L) {
             ensure(until > System.currentTimeMillis(), "临时播放结束时间已过，请检查设备时钟")
             val path = normalized(uri)
-            val before = entries().firstOrNull { it.file.path == path && it.id != id }
+            val before = catalog.firstOrNull { it.file.path == path && it.id != id }
                 ?: throw IOException("临时播放前请先选择另一个可恢复的本机节目")
             checkPlayable(before)
             val target = previous?.getString("target") ?: before.id
@@ -182,8 +211,9 @@ class ProgramLibrary(
         state.set("hidden.$id", "")
     }
 
-    @Synchronized fun files(id: String): JSONArray {
-        val entry = find(id)
+    @Synchronized fun files(id: String): JSONArray = files(find(id))
+
+    private fun files(entry: Entry): JSONArray {
         if (entry.managed) return storage.list(checkNotNull(entry.file.parentFile))
         val length = entry.file.length()
         ensure(length <= ProgramFiles.MAX_JSON, "旧节目入口过大")
@@ -193,7 +223,7 @@ class ProgramLibrary(
 
     @Synchronized fun resolve(id: String, path: String): File {
         val entry = find(id)
-        val files = files(id)
+        val files = files(entry)
         repeat(files.length()) { i ->
             val item = files.getJSONObject(i)
             if (path == item.getString("path")) {

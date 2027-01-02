@@ -113,10 +113,13 @@ public class ConfigApplierTest
     }
 
     @Test
-    public void brokenXmlDoesNotThrow()
+    public void invalidXmlCannotPartiallyApplySettings()
     {
-        MyApplier.apply("<configuration><userPref><prop name=");
-
+        MyMainConfiguration.storePlayerName("Before");
+        assertThrows(IOException.class, () -> MyApplier.apply("<configuration><userPref>" +
+                "<prop name=\"volume\" value=\"5\"/><prop name=\"info.playerName\" value=\"After\"/><prop name="));
+        assertEquals("Before", MyMainConfiguration.getPlayerName());
         assertEquals(100, MyMainConfiguration.getVolume());
+        assertThrows(IOException.class, () -> MyApplier.apply("<unexpected/>"));
     }
 }

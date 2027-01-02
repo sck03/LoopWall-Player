@@ -117,43 +117,6 @@ class ConfigXMLModelTest
         assertEquals("", createModel().readConfigXml(config));
     }
 
-    @Test
-    void copy(@TempDir File tmp) throws IOException
-    {
-        byte[] content = new byte[5000];
-        for (int i = 0; i < content.length; i++)
-            content[i] = (byte) i;
-        File source      = new File(tmp, "source.xml");
-        File destination = new File(tmp, "destination.xml");
-        Files.write(source.toPath(), content);
-
-        createModel().copy(source, destination);
-
-        assertArrayEquals(content, Files.readAllBytes(destination.toPath()));
-    }
-
-    @Test
-    void copyOverwritesDestination(@TempDir File tmp) throws IOException
-    {
-        File source      = new File(tmp, "source.xml");
-        File destination = new File(tmp, "destination.xml");
-        Files.write(source.toPath(), "new".getBytes(StandardCharsets.UTF_8));
-        Files.write(destination.toPath(), "old and longer".getBytes(StandardCharsets.UTF_8));
-
-        createModel().copy(source, destination);
-
-        assertEquals("new", new String(Files.readAllBytes(destination.toPath()), StandardCharsets.UTF_8));
-    }
-
-    @Test
-    void copyMissingSourceThrows(@TempDir File tmp)
-    {
-        File destination = new File(tmp, "destination.xml");
-
-        assertThrows(FileNotFoundException.class, () -> createModel().copy(new File(tmp, "missing.xml"), destination));
-        assertFalse(destination.exists());
-    }
-
     ConfigXMLModel createModel()
     {
         NetworkDataMocked       = mock(NetworkData.class);

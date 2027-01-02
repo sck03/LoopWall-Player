@@ -23,11 +23,13 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Environment
+import com.sagiadinos.garlic.launcher.services.TransferJobService
 import android.util.Log
 import com.sagiadinos.garlic.launcher.configuration.MainConfiguration
 import com.sagiadinos.garlic.launcher.configuration.SharedPreferencesModel
 import com.sagiadinos.garlic.launcher.helper.DeviceOwner
 import com.sagiadinos.garlic.launcher.helper.Installer
+import com.sagiadinos.garlic.launcher.helper.copyTransferTo
 import com.sagiadinos.garlic.launcher.helper.ShellExecute
 import com.sagiadinos.garlic.launcher.helper.SignatureVerifier
 import com.sagiadinos.garlic.launcher.helper.TaskExecutionReport
@@ -38,14 +40,18 @@ class InstallAppReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action != "com.sagiadinos.garlic.launcher.receiver.InstallAppReceiver" ||
             context.packageName != DeviceOwner.LAUNCHER_PACKAGE_NAME) return
-        val config = MainConfiguration(SharedPreferencesModel(context))
-        val installer = Installer(context)
         val path = intent.getStringExtra("apk_path")
         val task = intent.getStringExtra("task_id").orEmpty()
         if (path == null) {
             TaskExecutionReport.append(task, "aborted")
             return
         }
+        TransferJobService.enqueue(context, TransferJobService.APK, path, task)
+    }
+
+    fun install(context: Context, path: String, task: String) {
+        val config = MainConfiguration(SharedPreferencesModel(context))
+        val installer = Installer(context)
         val source = File(path)
         val copy = File(context.cacheDir, "install/install.apk")
         try {
@@ -56,6 +62,7 @@ class InstallAppReceiver : BroadcastReceiver() {
                 TaskExecutionReport.append(task, "aborted")
                 return
             }
+            if (Thread.currentThread().isInterrupted) throw IOException("Installation cancelled")
             if (config.isDeviceRooted()) {
                 val ok = installer.installViaRootedShell(ShellExecute(Runtime.getRuntime()), copy.absolutePath)
                 TaskExecutionReport.append(task, if (ok) "completed" else "aborted")
@@ -74,9 +81,9 @@ class InstallAppReceiver : BroadcastReceiver() {
         val dir = target.parentFile ?: throw IOException("Missing destination directory")
         if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Cannot create private install folder")
         try {
-            source.inputStream().use { input -> target.outputStream().use { input.copyTo(it, 16384) } }
+            source.inputStream().use { input -> target.outputStream().use { input.copyTransferTo(it) } }
         } catch (error: IOException) {
-            if (!config.isDeviceRooted() || !copyFromPlayer(source, target)) throw error
+            if (Thread.currentThread().isInterrupted || !config.isDeviceRooted() || !copyFromPlayer(source, target)) throw error
         }
     }
 

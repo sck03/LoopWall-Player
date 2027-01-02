@@ -34,6 +34,7 @@ struct Package {
     items: Vec<Item>,
     sources: Vec<Source>,
     total: u64,
+    warnings: Vec<String>,
 }
 
 pub(super) fn valid_path(path: &str) -> bool {
@@ -157,22 +158,19 @@ fn prepare(
             if !valid_path(&path) || !paths.insert(path.to_lowercase()) {
                 return Err(format!("素材路径过长、重复或无效 {path}"));
             }
-            let sha256 = copy_exact(
-                local(&file.local, file.size)?,
-                io::sink(),
-                file.size,
-                |_| {},
-            )?;
             total = total.checked_add(file.size).ok_or("节目过大")?;
             items.push(Item {
                 path,
                 size: file.size,
-                sha256,
+                sha256: String::new(),
             });
             sources.push(Source::Local(file.local));
         }
     }
-    let xml = smil::compile_project(&project)?.xml;
+    let smil::CompileResult { xml, warnings } = smil::compile_project(&project)?;
+    for message in &warnings {
+        progress(format!("编排提示 · {message}"));
+    }
     smil::validate_xml(&xml)?;
     if xml.len() > MAX_SMIL {
         return Err("节目 SMIL 超过 1 MiB，请减少播放项".into());
@@ -192,7 +190,19 @@ fn prepare(
         items,
         sources,
         total,
+        warnings,
     })
+}
+
+/// Resolve the same file set, device paths and SMIL as an upload, without
+/// opening a connection or reading every byte of the user's media twice.
+pub(super) fn check(
+    project: Project,
+    root: &str,
+    progress: &impl Fn(String),
+) -> Result<Value, String> {
+    let plan = prepare(project, root, progress)?;
+    Ok(json!({"count":plan.items.len(),"bytes":plan.total,"warnings":plan.warnings}))
 }
 
 pub fn upload(
@@ -205,7 +215,14 @@ pub fn upload(
     let root = list["library"]["root"]
         .as_str()
         .ok_or("未找到设备节目目录")?;
-    let package = prepare(project, root, progress)?;
+    let mut package = prepare(project, root, progress)?;
+    for (item, source) in package.items.iter_mut().zip(&package.sources) {
+        if let Source::Local(path) = source {
+            device::check_cancel()?;
+            progress(format!("正在校验 · {}", item.path));
+            item.sha256 = copy_exact(local(path, item.size)?, io::sink(), item.size, |_| {})?;
+        }
+    }
     let request =
         json!({"op":"upload", "name": package.name, "id":package.id, "files":package.items});
     let (mut channel, ready) = transport::begin(address, access, request)?;
@@ -243,6 +260,7 @@ pub fn upload(
     progress("正在等待播放器校验并保存节目".into());
     let mut reply = transport::receive(&mut channel)?;
     reply["uploaded"] = json!(package.id);
+    reply["warnings"] = json!(package.warnings);
     Ok(reply)
 }
 

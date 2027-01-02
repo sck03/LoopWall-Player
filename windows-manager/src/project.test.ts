@@ -38,7 +38,7 @@ describe("canvas orientation", () => {
       [0, 1080],
       [1920, NaN],
       [1920, 17.2],
-      [17000, 1080],
+      [32769, 1080],
     ])
       expect(() => resizeProject(newProject(), w, h)).toThrow();
   });
@@ -53,6 +53,19 @@ describe("schedule preview", () => {
     endTime: "02:00",
     priority: 1,
   };
+  it("anchors a 24-hour slot at its actual start", () => {
+    const slot = {
+      ...base,
+      startDate: "2027-01-04",
+      endDate: "2027-01-04",
+      startTime: "08:00",
+      endTime: "08:00",
+    };
+    expect(scheduleActive(slot, new Date(2027, 0, 4, 7))).toBe(false);
+    expect(scheduleActive(slot, new Date(2027, 0, 4, 8))).toBe(true);
+    expect(scheduleActive(slot, new Date(2027, 0, 5, 7))).toBe(true);
+    expect(scheduleActive(slot, new Date(2027, 0, 5, 8))).toBe(false);
+  });
   it("uses previous day for the after-midnight portion", () => {
     expect(scheduleActive(base, new Date(2026, 11, 28, 23, 30))).toBe(true);
     expect(scheduleActive(base, new Date(2026, 11, 29, 1, 30))).toBe(true);

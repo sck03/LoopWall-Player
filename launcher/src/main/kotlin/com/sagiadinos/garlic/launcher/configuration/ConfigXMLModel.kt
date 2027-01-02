@@ -19,7 +19,6 @@
 
 package com.sagiadinos.garlic.launcher.configuration
 
-import android.os.Environment
 import android.util.Log
 import java.io.File
 import java.io.IOException
@@ -45,36 +44,46 @@ class ConfigXMLModel(private val network: NetworkData, private val config: MainC
     fun hasBrightness() = brightnessProvided
 
     @Throws(IOException::class)
-    fun readConfigXml(file: File) = file.readText()
+    fun readConfigXml(file: File): String {
+        if (file.length() > MAX_XML) throw IOException("Configuration exceeds 2 MiB")
+        return file.readText()
+    }
 
-    fun parseConfigXml(xml: String) {
+    fun parseConfigXml(xml: String): Boolean {
+        if (xml.isBlank() || xml.length > MAX_XML || xml.contains("<!DOCTYPE", ignoreCase = true)) return false
+        var root = false
+        var playerName: String? = null
+        var contentUrl: String? = null
         try {
             val parser = XmlPullParserFactory.newInstance().apply { isNamespaceAware = true }.newPullParser()
             parser.setInput(StringReader(xml))
             while (parser.eventType != XmlPullParser.END_DOCUMENT) {
-                if (parser.eventType == XmlPullParser.START_TAG && parser.name == "prop") parseProp(parser)
+                if (parser.eventType == XmlPullParser.START_TAG) {
+                    if (parser.depth == 1) {
+                        if (root || parser.name != "configuration") return false
+                        root = true
+                    } else if (parser.name == "prop") {
+                        val value = parser.getAttributeValue(null, "value")
+                        when (parser.getAttributeValue(null, "name")) {
+                            "content.serverUrl" -> if (value != null) contentUrl = value
+                            "info.playerName" -> if (value != null) playerName = value
+                            else -> parseProp(parser)
+                        }
+                    }
+                }
                 parser.next()
             }
         } catch (error: XmlPullParserException) {
-            Log.e(TAG, error.message.orEmpty())
+            Log.e(TAG, "Invalid configuration XML")
+            return false
         } catch (error: IOException) {
-            Log.e(TAG, error.message.orEmpty())
+            Log.e(TAG, "Cannot read configuration XML")
+            return false
         }
-    }
-
-    @Throws(IOException::class)
-    fun copy(src: File, dst: File) {
-        src.inputStream().use { input -> dst.outputStream().use { input.copyTo(it) } }
-    }
-
-    @Suppress("DEPRECATION")
-    fun storeConfigXmlForPlayer() {
-        try {
-            val file = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "config.xml")
-            file.writeText(generateConfigXML())
-        } catch (error: IOException) {
-            Log.e(TAG, error.message.orEmpty())
-        }
+        if (!root) return false
+        contentUrl?.let(config::storeSmilIndex)
+        playerName?.let(config::storePlayerName)
+        return true
     }
 
     private fun parseProp(parser: XmlPullParser) {
@@ -106,19 +115,11 @@ class ConfigXMLModel(private val network: NetworkData, private val config: MainC
             "standby_mode" -> standbyMode = value
             "schedule.reboot.time" -> rebootTime = value
             "schedule.reboot.days" -> rebootDays = value.lowercase().trim().split(' ').toSet()
-            "content.serverUrl" -> config.storeSmilIndex(value)
-            "info.playerName" -> config.storePlayerName(value)
         }
     }
 
-    private fun generateConfigXML(): String {
-        val url = config.getSmilIndex().orEmpty().replace("&amp;", "&").replace("&", "&amp;")
-            .replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
-        return "<configuration>\n\t<userPref>\n" +
-            "\t\t<prop name=\"content.bootFromServer\" value=\"true\"/>\n" +
-            "\t\t<prop name=\"content.serverUrl\" value=\"$url\"/>\n" +
-            "\t</userPref>\n</configuration>"
+    private companion object {
+        const val TAG = "config_xml"
+        const val MAX_XML = 2 * 1024 * 1024
     }
-
-    private companion object { const val TAG = "config_xml" }
 }

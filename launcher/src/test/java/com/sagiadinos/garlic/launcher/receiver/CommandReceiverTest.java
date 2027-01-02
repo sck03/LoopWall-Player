@@ -111,7 +111,7 @@ class CommandReceiverTest
     }
 
     @Test
-    void rebootReportsTaskCompleted()
+    void unavailableRebootReportsAborted()
     {
         Intent IntentMocked = createIntent(ACTION, "reboot");
         when(IntentMocked.getStringExtra("task_id")).thenReturn("task-4711");
@@ -122,7 +122,7 @@ class CommandReceiverTest
         {
             new CommandReceiver().onReceive(ContextMocked, IntentMocked);
 
-            report.verify(() -> TaskExecutionReport.append("task-4711", "completed"), times(1));
+            report.verify(() -> TaskExecutionReport.append("task-4711", "aborted"), times(1));
             verifyRebootOnlyInRelease(owner);
         }
     }
@@ -139,7 +139,7 @@ class CommandReceiverTest
         {
             new CommandReceiver().onReceive(ContextMocked, IntentMocked);
 
-            report.verify(() -> TaskExecutionReport.append("", "completed"), times(1));
+            report.verify(() -> TaskExecutionReport.append("", "aborted"), times(1));
             verifyRebootOnlyInRelease(owner);
         }
     }
@@ -160,7 +160,7 @@ class CommandReceiverTest
         {
             new CommandReceiver().onReceive(ContextMocked, IntentMocked);
 
-            report.verify(() -> TaskExecutionReport.append("t1", "completed"), times(1));
+            report.verify(() -> TaskExecutionReport.append("t1", "aborted"), times(1));
         }
     }
 
@@ -174,6 +174,7 @@ class CommandReceiverTest
 
         when(ContextMocked.getSystemService(Context.POWER_SERVICE)).thenReturn(PowerManagerMocked);
         when(ContextMocked.getSystemService(Context.DEVICE_POLICY_SERVICE)).thenReturn(DpmMocked);
+        when(DpmMocked.isAdminActive(any())).thenReturn(true);
         when(DpmMocked.setKeyguardDisabled(any(), eq(true))).thenReturn(true);
         when(PowerManagerMocked.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Launcher:WakeLockTag")).thenReturn(WakeLockMocked);
 
@@ -199,6 +200,7 @@ class CommandReceiverTest
         when(ContextMocked.getSystemService(Context.POWER_SERVICE)).thenReturn(PowerManagerMocked);
         DevicePolicyManager DpmMocked        = mock(DevicePolicyManager.class);
         when(ContextMocked.getSystemService(Context.DEVICE_POLICY_SERVICE)).thenReturn(DpmMocked);
+        when(DpmMocked.isAdminActive(any())).thenReturn(true);
         when(DpmMocked.setKeyguardDisabled(any(), eq(true))).thenReturn(true);
         when(PowerManagerMocked.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Launcher:WakeLockTag")).thenReturn(WakeLockMocked);
         when(PowerManagerMocked.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP,
@@ -305,7 +307,7 @@ class CommandReceiverTest
     }
 
     @Test
-    void deepStandbyWithoutSecondsUsesZero()
+    void deepStandbyWithoutSecondsIsRejected()
     {
         Intent IntentMocked = createIntent(ACTION, "deep_standby");
         when(IntentMocked.getStringExtra("seconds_to_wakeup")).thenReturn(null);
@@ -316,8 +318,7 @@ class CommandReceiverTest
         {
             new CommandReceiver().onReceive(ContextMocked, IntentMocked);
 
-            verify(StandbyMocked, times(1)).setSecondsToWakup(0);
-            verify(StandbyMocked, times(1)).executeStandby();
+            verifyNoInteractions(StandbyMocked);
         }
     }
 
@@ -336,11 +337,8 @@ class CommandReceiverTest
         }
     }
 
-    /**
-     * A not numeric value is handled like a missing one.
-     */
     @Test
-    void deepStandbyWithNonNumericSecondsUsesZero()
+    void deepStandbyWithNonNumericSecondsIsRejected()
     {
         Intent IntentMocked = createIntent(ACTION, "deep_standby");
         when(IntentMocked.getStringExtra("seconds_to_wakeup")).thenReturn("one hour");
@@ -352,8 +350,7 @@ class CommandReceiverTest
         {
             new CommandReceiver().onReceive(ContextMocked, IntentMocked);
 
-            verify(StandbyMocked, times(1)).setSecondsToWakup(0);
-            verify(StandbyMocked, times(1)).executeStandby();
+            verifyNoInteractions(StandbyMocked);
             log.verify(() -> Log.w(anyString(), anyString()), times(1));
         }
     }

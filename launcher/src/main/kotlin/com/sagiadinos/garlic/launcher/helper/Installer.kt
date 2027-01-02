@@ -43,37 +43,26 @@ class Installer(private val context: Context) {
     @Throws(IOException::class)
     fun installPackage(taskId: String?, path: String) {
         val name = getAppNameFromPkgName(context, path)
-        if (name.isEmpty()) return
+        if (name.isEmpty()) throw IOException("Cannot read APK package name")
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(name)
         val id = installer.createSession(params)
-        val callback = object : PackageInstaller.SessionCallback() {
-            override fun onCreated(sessionId: Int) = Unit
-            override fun onBadgingChanged(sessionId: Int) = Unit
-            override fun onActiveChanged(sessionId: Int, active: Boolean) = Unit
-            override fun onProgressChanged(sessionId: Int, progress: Float) = Unit
-            override fun onFinished(sessionId: Int, success: Boolean) {
-                if (sessionId != id) return
-                installer.unregisterSessionCallback(this)
-                TaskExecutionReport.append(taskId, if (success) "completed" else "aborted")
-            }
-        }
-        installer.registerSessionCallback(callback)
         try {
             installer.openSession(id).use { session ->
                 File(path).inputStream().use { input ->
                     session.openWrite(name, 0, -1).use { output ->
-                        input.copyTo(output, 16384)
+                        input.copyTransferTo(output)
                         session.fsync(output)
                     }
                 }
                 val result = Intent("com.sagiadinos.garlic.launcher.ACTION_UPDATE")
-                result.setPackage(context.packageName)
+                result.setClass(context, com.sagiadinos.garlic.launcher.receiver.InstallResultReceiver::class.java)
+                result.putExtra("task_id", taskId.orEmpty())
                 val pending = PendingIntent.getBroadcast(context, id, result, statusIntentFlags())
+                if (Thread.currentThread().isInterrupted) throw IOException("Installation interrupted")
                 session.commit(pending.intentSender)
             }
         } catch (error: Exception) {
-            installer.unregisterSessionCallback(callback)
             runCatching { installer.abandonSession(id) }
             throw error
         }

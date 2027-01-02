@@ -14,7 +14,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
@@ -94,12 +93,12 @@ class InstallerTest
     }
 
     @Test
-    void installPackageWithoutParsableApkDoesNothing() throws IOException
+    void installPackageRejectsUnreadableApk() throws IOException
     {
         PackageManager PackageManagerMocked = mockPackageManager();
         when(PackageManagerMocked.getPackageArchiveInfo("/path/app.apk", 0)).thenReturn(null);
 
-        new Installer(ContextMocked).installPackage("t1", "/path/app.apk");
+        assertThrows(IOException.class, () -> new Installer(ContextMocked).installPackage("t1", "/path/app.apk"));
 
         verify(PackageInstallerMocked, never()).createSession(any());
     }
@@ -142,46 +141,20 @@ class InstallerTest
             assertEquals(1, intents.constructed().size());
         }
     }
-
     @Test
-    void installPackageReportsResultOfSession(@TempDir File tmp) throws IOException
+    void explicitReceiverReportsFinalResultEvenAfterProcessRestart()
     {
-        File apk = new File(tmp, "player.apk");
-        Files.write(apk.toPath(), new byte[]{1, 2, 3});
-        PackageManager PackageManagerMocked = mockPackageManager();
-        mockArchivePackage(PackageManagerMocked, apk.getAbsolutePath(), DeviceOwner.PLAYER_PACKAGE_NAME);
-        PackageInstaller.Session SessionMocked = mock(PackageInstaller.Session.class);
-        when(PackageInstallerMocked.createSession(any())).thenReturn(7);
-        when(PackageInstallerMocked.openSession(7)).thenReturn(SessionMocked);
-        when(SessionMocked.openWrite(anyString(), anyLong(), anyLong())).thenReturn(new ByteArrayOutputStream());
-
-        try (MockedConstruction<PackageInstaller.SessionParams> ignoredParams = mockConstruction(PackageInstaller.SessionParams.class);
-             MockedConstruction<Intent> ignoredIntents = mockConstruction(Intent.class);
-             MockedStatic<PendingIntent> pending = mockStatic(PendingIntent.class);
-             MockedStatic<TaskExecutionReport> report = mockStatic(TaskExecutionReport.class))
-        {
-            pending.when(() -> PendingIntent.getBroadcast(any(), anyInt(), any(), anyInt())).thenReturn(mock(PendingIntent.class));
-
-            new Installer(ContextMocked).installPackage("task-5", apk.getAbsolutePath());
-
-            ArgumentCaptor<PackageInstaller.SessionCallback> callback = ArgumentCaptor.forClass(PackageInstaller.SessionCallback.class);
-            verify(PackageInstallerMocked, times(1)).registerSessionCallback(callback.capture());
-
-            // progress events report nothing
-            callback.getValue().onCreated(7);
-            callback.getValue().onBadgingChanged(7);
-            callback.getValue().onActiveChanged(7, true);
-            callback.getValue().onProgressChanged(7, 0.5f);
-            callback.getValue().onFinished(8, true);
-            verify(PackageInstallerMocked, never()).unregisterSessionCallback(any());
-            report.verifyNoInteractions();
-
-            callback.getValue().onFinished(7, true);
-            verify(PackageInstallerMocked).unregisterSessionCallback(callback.getValue());
-            report.verify(() -> TaskExecutionReport.append("task-5", "completed"), times(1));
-
-            callback.getValue().onFinished(7, false);
-            report.verify(() -> TaskExecutionReport.append("task-5", "aborted"), times(1));
+        Intent result = mock(Intent.class);
+        when(result.getAction()).thenReturn("com.sagiadinos.garlic.launcher.ACTION_UPDATE");
+        when(result.getStringExtra("task_id")).thenReturn("t5");
+        when(result.getIntExtra(eq(PackageInstaller.EXTRA_STATUS), anyInt()))
+                .thenReturn(PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE);
+        try (MockedStatic<TaskExecutionReport> report = mockStatic(TaskExecutionReport.class)) {
+            var receiver = new com.sagiadinos.garlic.launcher.receiver.InstallResultReceiver();
+            receiver.onReceive(ContextMocked, result);
+            report.verify(() -> TaskExecutionReport.append("t5", "completed"));
+            receiver.onReceive(ContextMocked, result);
+            report.verify(() -> TaskExecutionReport.append("t5", "aborted"));
         }
     }
 

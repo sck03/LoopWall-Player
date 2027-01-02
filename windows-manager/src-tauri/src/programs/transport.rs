@@ -257,8 +257,17 @@ pub fn begin(
     authenticated(address, access, request, Operation::Task)
 }
 
-pub fn preview(address: SocketAddr, access: &Access) -> Result<(Channel, Value), String> {
-    authenticated(address, access, json!({"op":"preview"}), Operation::Preview)
+pub fn preview(
+    address: SocketAddr,
+    access: &Access,
+    thumbnail: bool,
+) -> Result<(Channel, Value), String> {
+    let request = if thumbnail {
+        json!({"op":"preview","thumbnail":true})
+    } else {
+        json!({"op":"preview"})
+    };
+    authenticated(address, access, request, Operation::Preview)
 }
 
 pub fn request(address: SocketAddr, access: &Access, message: Value) -> Result<Value, String> {

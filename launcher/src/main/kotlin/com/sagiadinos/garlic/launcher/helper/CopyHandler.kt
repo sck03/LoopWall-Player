@@ -22,32 +22,62 @@ import android.os.StatFs
 import java.io.File
 import java.io.IOException
 
+internal fun java.io.InputStream.copyTransferTo(output: java.io.OutputStream, buffer: ByteArray = ByteArray(64 * 1024)): Long {
+    var written = 0L
+    while (true) {
+        if (Thread.currentThread().isInterrupted) throw java.io.InterruptedIOException("Transfer cancelled")
+        val count = read(buffer)
+        if (count < 0) return written
+        output.write(buffer, 0, count)
+        written += count
+    }
+}
+
 class CopyHandler {
     @Throws(IOException::class)
     fun copy(source: File, destination: File) {
         val parent = destination.absoluteFile.parentFile ?: throw IOException("Missing destination directory")
         val stat = StatFs(parent.absolutePath)
-        val size = source.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        // Android mounts may have a /sdcard alias. Resolve the parent once, reject links inside the source.
+        val root = source.absoluteFile.parentFile?.canonicalFile?.resolve(source.name) ?: throw IOException("Invalid source")
+        val size = root.walkTopDown().onEnter { dir ->
+            if (Thread.currentThread().isInterrupted || dir.canonicalFile != dir.absoluteFile)
+                throw IOException("Unreadable or interrupted copy")
+            true
+        }.onFail { _, failure -> throw failure }.filter { it.isFile }.sumOf { it.length() }
         if (size > stat.blockSizeLong * stat.availableBlocksLong) {
             throw IOException("${destination.absolutePath} has not enough space.")
         }
-        copyEntry(source, destination)
+        copyEntry(root, destination, ByteArray(64 * 1024))
     }
 
-    private fun copyEntry(source: File, destination: File) {
+    private fun copyEntry(source: File, destination: File, buffer: ByteArray) {
+        if (Thread.currentThread().isInterrupted || source.canonicalFile != source.absoluteFile)
+            throw IOException("Invalid or interrupted transfer")
         if (!source.isDirectory) {
-            source.inputStream().use { input -> destination.outputStream().use { input.copyTo(it) } }
+            val expected = source.length()
+            source.inputStream().use { input ->
+                destination.outputStream().use { output ->
+                    val written = input.copyTransferTo(output, buffer)
+                    if (written != expected) throw IOException("File changed during copy")
+                    output.fd.sync()
+                }
+            }
             return
         }
         if (!destination.exists() && !destination.mkdir()) {
             throw IOException("${destination.absolutePath} could not be created.")
         }
         val files = source.listFiles() ?: throw IOException("${source.absolutePath} could not be read.")
-        for (file in files) copyEntry(file, destination.resolve(file.name))
+        for (file in files) copyEntry(file, destination.resolve(file.name), buffer)
     }
 
     @Throws(IOException::class)
     fun removeRecursively(file: File) {
-        if (file.exists() && !file.deleteRecursively()) throw IOException("${file.absolutePath} could not be deleted.")
+        if (file.isDirectory && file.canonicalFile == file.absoluteFile) {
+            val entries = file.listFiles() ?: throw IOException("Cannot read staging directory")
+            entries.forEach(::removeRecursively)
+        }
+        if (!file.delete() && file.exists()) throw IOException("${file.absolutePath} could not be deleted.")
     }
 }

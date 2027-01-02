@@ -18,11 +18,18 @@
 #ifndef GARLIC_CORE_TESTS_RAW_HTTP_HPP
 #define GARLIC_CORE_TESTS_RAW_HTTP_HPP
 
+#ifdef _WIN32
+#include <winsock2.h>
+#else
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
+#endif
+
+#include <algorithm>
+#include <charconv>
 
 #include <cstdint>
 #include <string>
@@ -30,26 +37,43 @@
 namespace garlic::core::tests
 {
     /// Sends a raw HTTP request to 127.0.0.1 and returns the raw response (blocking: call it from its own thread).
-    /// POSIX only.
     inline std::string sendRaw(std::uint16_t port, const std::string &request)
     {
-        int     fd = ::socket(AF_INET, SOCK_STREAM, 0);
-        timeval limit{10, 0}; // a server that never answers fails the test instead of hanging it
-        ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof(limit));
+#ifdef _WIN32
+        WSADATA data{};
+        if (::WSAStartup(MAKEWORD(2, 2), &data) != 0)
+            return "socket initialization failed";
+        struct Session { ~Session() { ::WSACleanup(); } } session;
+        const SOCKET fd = ::socket(AF_INET, SOCK_STREAM, 0);
+        if (fd == INVALID_SOCKET)
+            return "socket failed";
+        struct Socket { SOCKET value; ~Socket() { ::closesocket(value); } } socket{fd};
+        const DWORD limit = 10000;
+        constexpr int flags = 0;
+#else
+        const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+        if (fd < 0)
+            return "socket failed";
+        struct Socket { int value; ~Socket() { ::close(value); } } socket{fd};
+        const timeval limit{10, 0};
+        constexpr int flags = MSG_NOSIGNAL;
+#endif
+        const auto *timeout = reinterpret_cast<const char *>(&limit);
+        if (::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, timeout, sizeof(limit)) != 0 ||
+            ::setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, timeout, sizeof(limit)) != 0)
+            return "socket timeout setup failed";
         sockaddr_in address{};
         address.sin_family      = AF_INET;
         address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
         address.sin_port        = htons(port);
         if (::connect(fd, reinterpret_cast<sockaddr *>(&address), sizeof(address)) != 0)
-        {
-            ::close(fd);
             return "connect failed";
-        }
 
         std::size_t sent = 0;
         while (sent < request.size())
         {
-            ssize_t n = ::send(fd, request.data() + sent, request.size() - sent, MSG_NOSIGNAL);
+            const auto chunk = static_cast<int>(std::min<std::size_t>(request.size() - sent, 65536));
+            const auto n = ::send(fd, request.data() + sent, chunk, flags);
             if (n <= 0)
                 break;
             sent += static_cast<std::size_t>(n);
@@ -57,17 +81,25 @@ namespace garlic::core::tests
 
         std::string response;
         char        buffer[4096];
-        ssize_t     n;
-        while ((n = ::recv(fd, buffer, sizeof(buffer), 0)) > 0)
+        for (;;)
+        {
+            const auto n = ::recv(fd, buffer, sizeof(buffer), 0);
+            if (n <= 0)
+                break;
             response.append(buffer, static_cast<std::size_t>(n));
-        ::close(fd);
+        }
         return response;
     }
 
     inline int statusOf(const std::string &response)
     {
-        auto space = response.find(' ');
-        return space == std::string::npos ? 0 : std::stoi(response.substr(space + 1, 3));
+        const auto space = response.find(' ');
+        if (space == std::string::npos || response.size() - space < 4)
+            return 0;
+        const auto *first = response.data() + space + 1;
+        int status = 0;
+        const auto result = std::from_chars(first, first + 3, status);
+        return result.ec == std::errc{} && result.ptr == first + 3 ? status : 0;
     }
 
     inline std::string bodyOf(const std::string &response)

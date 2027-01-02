@@ -81,17 +81,6 @@ class HomeLauncherManagerTest
 
     }
 
-    @Test
-    void restoreHomeActivity()
-    {
-        HomeLauncherManager MyTestClass = createClass();
-
-        DeviceOwnerMocked       = mock(DeviceOwner.class);
-        MyTestClass.restoreHomeActivity(DeviceOwnerMocked);
-
-        verify(DeviceOwnerMocked, times(1)).clearMainPackageFromPersistent();
-    }
-
 
     HomeLauncherManager createClass()
     {

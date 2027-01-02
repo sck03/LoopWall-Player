@@ -22,7 +22,6 @@
 
 #include <chrono>
 #include <functional>
-#include <map>
 #include <optional>
 #include <set>
 #include <string_view>
@@ -67,7 +66,7 @@ namespace player
             /// The element begins; remaining is asked only for deep (PlayerRuntimeApi::remainingTime).
             void begin(int instance, std::string_view standby_mode, const Remaining &remaining);
 
-            /// The element ends: the screen goes on again if begin() switched it off. Unknown instances: nothing.
+            /// Wake only at the end of the last overlapping partial standby.
             void end(int instance);
 
             /// An element runs: the window draws black over everything but menu and dialogs
@@ -76,7 +75,7 @@ namespace player
         private:
             ScreenControl      *control = nullptr;
             std::set<int>       covering; // instances of running elements
-            std::map<int, bool> active;   // instance → the screen was switched off
+            std::set<int>       active;   // partial standby intervals still holding the display off
     };
 }
 

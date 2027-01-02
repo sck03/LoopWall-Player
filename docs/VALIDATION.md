@@ -1,5 +1,21 @@
 # 构建与发布验证
 
+## 2027-01-02 三端重构本地复验
+
+本节对应本次源码与隔离夹具。历史发布、现场交付和这次的开发构建分别记录。
+
+| 范围 | 结果 |
+| --- | --- |
+| Windows 管理器 | 50 项前端测试、严格类型检查、生产构建通过。Rust 格式与 Clippy 检查通过，普通构建和 `custom-protocol` 各通过 107 项库测试及 1 项权限测试。两种配置不重复计数 |
+| 本机 Windows Lite | 便携目录 1,014 个文件、1,013 项摘要和 78 项原生导入检查通过，分发 ZIP 11,773,900 字节，SHA-256 为 `5cce4f1b0d82748f88c51279a3fc755fb687a4278e508dbfce6962271befc9d4`。此摘要仅用于本次本机产物 |
+| 跨端 | 用实际 Rust 后端连接本机 Kotlin TLS 服务，节目回环通过。另用历史 Player 1090 双 ABI 归档验证 APK 读取，未运行写入真实 ADB 设备的用例 |
+| Android Player | 29 项 JVM 测试通过，独立预览 Debug APK 构建通过。未在本机构建完整 ARM Player、执行视频 instrumentation 或替换现场应用 |
+| Android Launcher | Windows 上 670 项中 667 项通过，2 项要求 Unix 路径，1 项要求 `/proc`，按条件跳过。测试用 Debug APK 构建通过 |
+| C++ 核心 | Windows UCRT64 下 CTest 13 组、719 项、5380 条断言通过，包括同地址 SMIL 重载。MSYS POSIX 路径复验运行时 67 项和 HTTP、下载 38 项，和前面的测试有重叠 |
+| 构建与同步 | Android 发布脚本 15 项、上游同步 10 项、许可脚本 9 项、便携数据保护脚本通过。锁文件对应的 597 项依赖与 929 份许可文件核对通过 |
+
+使用模拟 IPC 检查管理器页面、键盘焦点、撤销、目标切换和长列表渲染，详见[桌面验证](../windows-manager/docs/VALIDATION.md)。验证未测量 Android 实播帧率、长时间内存曲线或固件行为。现场升级、权限、重启、USB 断电恢复及同机 ADB 截图仍需按[现场清单](../windows-manager/docs/DEVICE-VALIDATION.md)复验。C++ 核心测试不构成完整 SDL 桌面包验收。
+
 ## 2026-12-31 LoopWall Manager 0.3.0 与 Player 1090
 
 ### ADB 真实屏幕修复：本地检查与现场待验

@@ -33,12 +33,6 @@ class DeviceOwner(
     private val manager: DevicePolicyManager?, private val admin: ComponentName, private val activity: ComponentName,
     private val filter: IntentFilter,
 ) {
-    fun makeDeviceOwner(shell: ShellExecute): Boolean {
-        val success = shell.executeAsRoot("dpm set-device-owner $LAUNCHER_PACKAGE_NAME/.receiver.AdminReceiver")
-        if (!success) Log.e(TAG, shell.getErrorText())
-        return success
-    }
-
     fun activateRestrictions() { for (key in restrictions) manager?.addUserRestriction(admin, key) }
     fun deactivateRestrictions() { for (key in restrictions) manager?.clearUserRestriction(admin, key) }
 
@@ -59,10 +53,6 @@ class DeviceOwner(
         filter.addCategory(Intent.CATEGORY_DEFAULT)
         filter.addCategory(Intent.CATEGORY_HOME)
         manager?.addPersistentPreferredActivity(admin, filter, activity)
-    }
-
-    fun clearMainPackageFromPersistent() {
-        if (isDeviceOwner()) manager?.clearPackagePersistentPreferredActivities(admin, LAUNCHER_PACKAGE_NAME)
     }
 
     @Suppress("DEPRECATION")
@@ -103,8 +93,14 @@ class DeviceOwner(
             }
         }
 
-        @JvmStatic fun reboot(dpm: DevicePolicyManager?, admin: ComponentName) {
-            if (dpm?.isDeviceOwnerApp(LAUNCHER_PACKAGE_NAME) == true) dpm.reboot(admin)
+        @JvmStatic fun reboot(dpm: DevicePolicyManager?, admin: ComponentName): Boolean {
+            return try {
+                if (dpm?.isDeviceOwnerApp(LAUNCHER_PACKAGE_NAME) != true) return false
+                dpm.reboot(admin)
+                true
+            } catch (_: RuntimeException) {
+                false
+            }
         }
     }
 }

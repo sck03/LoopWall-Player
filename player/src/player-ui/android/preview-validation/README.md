@@ -1,6 +1,6 @@
 # 独立 Android 视频画面预览验证
 
-这是可丢弃的 instrumentation 测试应用，包名为 `com.loopwall.previewvalidation`，不会覆盖 Player，也不会启动 JNI/SMIL 引擎、Launcher、管理端口或读取现场节目。生产构建不引用此目录。Gradle 仅在 `build/generated` 复制当前生产的画面采集、Media 和 Stage 等源码；无声 H.264 素材直接取自仓库 `windows-manager/examples/assets/test-h264.mp4`，不重复入库。素材来源见管理器的 `docs/TEST-MEDIA.md`。
+这是可丢弃的 instrumentation 测试应用，包名为 `com.loopwall.previewvalidation`，不会覆盖 Player，也不会启动 JNI/SMIL 引擎、Launcher、管理端口或读取现场节目。生产构建不引用此目录。Gradle 仅在 `build/generated` 复制当前生产的画面采集、Media、Stage、PlaybackPass 和 ImageRequest 等源码；无声 H.264 素材直接取自仓库 `windows-manager/examples/assets/test-h264.mp4`，不重复入库。素材来源见管理器的 `docs/TEST-MEDIA.md`。
 
 仅在独立模拟器运行。明确指定 `emulator-*` 序列号，禁止以现场广告机或任何默认 ADB 目标执行这些命令。API 25（现场 Android 7.1 对应）与一个现代 API 各运行一次更有价值；模拟器需要解锁且测试 Activity 保持可见。
 

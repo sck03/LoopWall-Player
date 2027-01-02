@@ -205,7 +205,7 @@ pub fn addresses(root: &Path) -> Vec<SocketAddr> {
             (path(root, profile.address) == entry.path()).then_some((time, profile.address))
         })
         .collect();
-    list.sort_by(|a, b| b.0.cmp(&a.0));
+    list.sort_by_key(|entry| std::cmp::Reverse(entry.0));
     list.into_iter().map(|(_, address)| address).collect()
 }
 

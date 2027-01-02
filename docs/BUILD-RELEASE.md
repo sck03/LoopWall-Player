@@ -20,6 +20,22 @@ $env:RUSTUP_TOOLCHAIN = 'stable-x86_64-pc-windows-gnu'
 
 入口先校验 npm、Cargo、Tauri 与锁文件中的应用版本，再执行 `npm ci`、前端测试/构建、Cargo 锁定依赖的库测试和 `command_permissions` 权限测试、release 构建、DLL 依赖收集、便携目录和 ZIP 校验。测试使用独立 test profile，关闭调试信息和 LTO，减少测试链接时间及中间产物；成品继续使用 release 的 LTO、strip 与 abort 配置。两者都显式启用 `custom-protocol`，避免发布 EXE 尝试连接开发服务器；test 与 release 会分别保留各自需要的构建缓存，各阶段记录实际耗时。便携目录和 ZIP 均需包含离线节目库指南及数据保留说明。输出在 `windows-manager/release/`，不包含个人 `data/`。Full 的 Fixed Runtime 不裁剪内部文件；Lite 需要目标电脑已有系统 WebView2。未提供代码签名证书的 Windows EXE 没有 Authenticode 签名。
 
+日常检查可在 `windows-manager/` 执行以下命令。资源受限时可设 `CARGO_BUILD_JOBS=1`，避免 Gradle、CMake 和 Rust 同时链接。打包前关闭同一便携目录中的程序。保留真实 `data/` 的旧包需要单独核验。
+
+```powershell
+npm ci
+npm test -- --maxWorkers=1
+npm run build
+node scripts/verify-version.mjs
+node --test scripts/verify-licenses.node-test.mjs
+./scripts/package-data.test.ps1
+Push-Location src-tauri
+cargo fmt --all -- --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+Pop-Location
+```
+
 0.3.0 起，应用名为 **LoopWall Manager**，构建 EXE 为 `loopwall-manager.exe`，便携目录内命名为 `LoopWall-Manager.exe`。分发目录及 ZIP 分别使用 `LoopWall-Manager-Windows-x64`、`LoopWall-Manager-Windows-x64-Lite`。图标源在 `windows-manager/public/loopwall-mark.svg`，运行 `windows-manager/scripts/generate-icon.ps1` 可生成配套 PNG 和多尺寸 ICO。保留稳定应用身份和个人数据格式；旧 Garlic 名称目录不会自动搬入新目录，升级前按[迁移说明](../windows-manager/docs/PORTABLE-DATA.md)备份并复制完整 `data`。打包验证只接受新分发命名，历史下载仍使用各自发布时的名称和摘要。
 
 公开发布前，确认 `package.json`、Cargo 与 Tauri 版本一致，再推送匹配的 `manager-v<版本>` 标签。工作流构建 Both，全部校验通过后发布该标签的 GitHub Release。日常提交 `main` 不自动发布。历史本地 v0.1.1 包的大小与摘要见[交付记录](WINDOWS-MANAGER-0.1.1.md)。新构建工具链或随包文档变化会产生新的摘要，应按当次构建核验。
@@ -70,6 +86,10 @@ export GITHUB_SHA=964373a73e1e63fbc5885c2ade8776a61da5f536
 export LAUNCHER_VERSION=1.0.0-loopwall.1009 PLAYER_VERSION=2.0.0-loopwall.1089
 python3 scripts/android_sign.py verify /path/to/extracted-android-artifact
 ```
+
+仅复验 JVM 行为时，在 `launcher/` 运行 `./gradlew testGarlicLauncherDebugUnitTest assembleGarlicLauncherDebug`。在 `player/src/player-ui/android/` 运行 `./gradlew testDebugUnitTest :app:printLoopbackClasspath`，将输出的测试类路径赋给 `LOOPWALL_TEST_CLASSPATH`，在管理器 `src-tauri/` 运行 `cargo test --locked --lib programs::tests::kotlin_library_roundtrip -- --ignored --exact`。回环使用本地 JVM，无需连接广告机。Windows 可用 Gradle 8.13 对应的 `gradle.bat` 或 Wrapper 主类。
+
+[独立画面验证工程](../player/src/player-ui/android/preview-validation/README.md)使用生产采集与媒体代码，独立包名，用 `-p preview-validation assembleDebug` 验证编译。修改生产源码依赖时同步检查该工程的 `copyProductionSources`。该 APK 不含正式 Player 的 JNI 启动流程，构建成功后仍需独立模拟器或目标硬件复验。
 
 正式构建固定使用 Build Tools 36.0.0。离线复验需要 Python 3.11+、JDK 和 `ANDROID_HOME`，无需私钥。复验工具优先选择 Build Tools 36.0.0，可兼容 34.0.0。仅已签名的历史 Player 1084–1086 接受 `compileSdk 34`，新包两个应用都校验 `compileSdk 36`。复验目录应只含原签名归档文件。确需本地正式构建时，`--release` 需要受控的 `ANDROID_KEYSTORE_PATH` 及对应的两个密码和别名环境变量，并校验固定证书。Debug 始终使用独立调试签名，Launcher 的 `--also-test` 输出也不能作为正式升级包。
 

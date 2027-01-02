@@ -20,7 +20,6 @@ package com.sagiadinos.garlic.player.java
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.media.MediaPlayer
@@ -79,7 +78,7 @@ abstract class Media(
         private set
     private var fadingView: View? = null
     private var wiping: Wipe? = null
-    private var done = false
+    internal val progressPass = PlaybackPass()
 
     abstract fun view(): View?
     abstract fun start()
@@ -179,47 +178,37 @@ abstract class Media(
         reports.pictureShown()
     }
 
-    fun finished() {
-        if (primary && !done) {
-            done = true
-            reports.finished(id)
-        }
+    fun finished(pass: Long = progressPass.generation) {
+        if (primary && progressPass.finish(pass)) reports.finished(id)
     }
 
-    fun failed(error: Int, why: String) {
+    fun failed(error: Int, why: String, pass: Long = progressPass.generation) {
         Log.w(TAG, "media failed: $label: $why")
-        if (primary && !done) {
-            done = true
-            reports.failed(id, error, why)
-        }
+        if (primary && progressPass.finish(pass)) reports.failed(id, error, why)
     }
 
-    class Image(
+    internal class Image(
         context: Context, id: Long, label: String, primary: Boolean, reports: Reports,
-        private val source: String, fit: String, align: String,
+        private val source: String, private val fit: String, align: String, private val bounds: PixelBounds,
     ) : Media(id, "image", label, primary, reports) {
         private val image = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_XY }
         private val frame = FitFrame(context, fit, align).apply { addView(image) }
-
+        private val request = ImageRequest()
         override fun view() = frame
 
         override fun start() {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            val path = if (source.startsWith("file://")) Uri.parse(source).path else source
-            BitmapFactory.decodeFile(path, bounds)
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return failed(OPEN, "cannot load image")
-            val screen = frame.resources.displayMetrics
-            var sample = 1
-            while (bounds.outWidth / (sample * 2) >= screen.widthPixels &&
-                bounds.outHeight / (sample * 2) >= screen.heightPixels) sample *= 2
-            val options = BitmapFactory.Options().apply { inSampleSize = sample }
-            val bitmap = BitmapFactory.decodeFile(path, options) ?: return failed(OPEN, "cannot decode image")
-            image.setImageBitmap(bitmap)
-            frame.setContentSize(bounds.outWidth, bounds.outHeight)
-            firstPicture()
+            request.load(source, bounds, fit) { decoded ->
+                if (decoded == null) return@load failed(OPEN, "cannot decode image")
+                image.setImageBitmap(decoded.bitmap)
+                frame.setContentSize(decoded.width, decoded.height)
+                firstPicture()
+            }
         }
 
-        override fun stop() = image.setImageDrawable(null)
+        override fun stop() {
+            request.cancel()
+            image.setImageDrawable(null)
+        }
     }
 
     class AudioVideo(
@@ -236,6 +225,7 @@ abstract class Media(
         private var prepared = false
         private var freezing: (() -> Unit)? = null
         private val ui = Handler(Looper.getMainLooper())
+        private val firstFrame = Runnable { if (player != null && prepared && !paused) firstPicture() }
 
         override fun view() = frame
 
@@ -249,36 +239,59 @@ abstract class Media(
         }
 
         override fun start() {
+            try {
+                openPlayer()
+            } catch (error: IOException) {
+                failPlayer(OPEN, "cannot open: ${error.message}")
+            } catch (error: RuntimeException) {
+                failPlayer(OPEN, "cannot open: ${error.message}")
+            }
+        }
+
+        private fun openPlayer() {
             val mp = MediaPlayer()
             player = mp
             prepared = false
             mp.setOnPreparedListener {
                 if (player !== it) return@setOnPreparedListener
                 prepared = true
-                if (!paused) it.start()
-                ui.postDelayed({ if (player === mp) firstPicture() }, FIRST_FRAME_MS)
+                if (!paused) playPrepared()
             }
             mp.setOnInfoListener { current, what, _ ->
                 if (current === player && what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) firstPicture()
                 false
             }
-            mp.setOnCompletionListener { if (it === player) finished() }
-            mp.setOnErrorListener { current, what, extra ->
-                if (current === player) failed(if (prepared) PLAYBACK else OPEN, "MediaPlayer error $what $extra")
-                true
-            }
+            observeEnd(mp, progressPass.generation)
             mp.setOnVideoSizeChangedListener { _, width, height ->
-                if (width > 0 && height > 0) frame?.setContentSize(width, height)
+                if (player === mp && width > 0 && height > 0) frame?.setContentSize(width, height)
             }
             surface?.holder?.takeIf { it.surface.isValid }?.let(mp::setDisplay)
             mp.setVolume(volume, volume)
+            mp.setDataSource(context, uri(source))
+            mp.prepareAsync()
+        }
+
+        private fun failPlayer(code: Int, message: String) {
+            val pass = progressPass.generation
+            stop()
+            failed(code, message, pass)
+        }
+
+        // A decoder can enter the error state between any two surface or lifecycle callbacks.
+        private inline fun withPlayer(action: (MediaPlayer) -> Unit) {
+            val mp = player ?: return
             try {
-                mp.setDataSource(context, uri(source))
-                mp.prepareAsync()
-            } catch (error: IOException) {
-                failed(OPEN, "cannot open: ${error.message}")
+                action(mp)
             } catch (error: RuntimeException) {
-                failed(OPEN, "cannot open: ${error.message}")
+                if (mp === player) failPlayer(if (prepared) PLAYBACK else OPEN, error.message ?: "decoder stopped")
+            }
+        }
+
+        private fun playPrepared() = withPlayer {
+            it.start()
+            if (!picture) {
+                ui.removeCallbacks(firstFrame)
+                ui.postDelayed(firstFrame, FIRST_FRAME_MS)
             }
         }
 
@@ -286,15 +299,32 @@ abstract class Media(
             val first = !picture && !frozen
             super.firstPicture()
             if (!first || !primary || !fadesToColor()) return
-            val mp = player ?: return
-            val length = mp.duration
-            if (length > 0) reports.timeLeft(id, length.toLong() - mp.currentPosition)
+            withPlayer { mp ->
+                val length = mp.duration
+                if (length > 0) reports.timeLeft(id, length.toLong() - mp.currentPosition)
+            }
+        }
+
+        private fun observeEnd(mp: MediaPlayer, pass: Long) {
+            mp.setOnCompletionListener { if (it === player) finished(pass) }
+            mp.setOnErrorListener { current, what, extra ->
+                if (current === player && progressPass.generation == pass) {
+                    failPlayer(if (prepared) PLAYBACK else OPEN, "MediaPlayer error $what $extra")
+                }
+                true
+            }
         }
 
         override fun stop() {
-            player?.release()
+            val old = player
             player = null
+            ui.removeCallbacks(firstFrame)
             prepared = false
+            try {
+                old?.release()
+            } catch (error: RuntimeException) {
+                Log.w(TAG, "Decoder release failed", error)
+            }
             val done = freezing
             freezing = null
             done?.invoke()
@@ -315,19 +345,23 @@ abstract class Media(
             try {
                 PixelCopy.request(surface, copy, { result ->
                     ui.removeCallbacks(timeout)
-                    if (freezing == null) return@request
-                    if (result != PixelCopy.SUCCESS) return@request withoutStill()
+                    if (freezing !== done || result != PixelCopy.SUCCESS) {
+                        copy.recycle()
+                        if (freezing === done) withoutStill()
+                        return@request
+                    }
                     frame.addView(still(context, copy))
                     // Let the still image draw before releasing the decoder and removing the surface.
                     ui.postDelayed({
-                        if (freezing != null) {
+                        if (freezing === done) {
                             frame.removeView(surface)
                             stop()
                         }
                     }, STILL_DRAWN_MS)
                 }, ui)
-            } catch (_: IllegalArgumentException) {
+            } catch (_: RuntimeException) {
                 ui.removeCallbacks(timeout)
+                copy.recycle()
                 withoutStill()
             }
         }
@@ -341,23 +375,28 @@ abstract class Media(
 
         override fun pause() {
             super.pause()
-            player?.takeIf { prepared && it.isPlaying }?.pause()
+            ui.removeCallbacks(firstFrame)
+            if (prepared) withPlayer { if (it.isPlaying) it.pause() }
         }
 
         override fun resume() {
             super.resume()
-            if (prepared) player?.start()
+            if (prepared) playPrepared()
         }
 
         override fun replay() {
-            val mp = player ?: return
-            if (!prepared) return
-            mp.seekTo(0)
-            if (!paused) mp.start()
+            val pass = progressPass.next()
+            if (player == null) return start()
+            withPlayer { mp ->
+                observeEnd(mp, pass)
+                if (!prepared) return
+                mp.seekTo(0)
+                if (!paused) playPrepared()
+            }
         }
 
-        override fun surfaceCreated(holder: SurfaceHolder) { player?.setDisplay(holder) }
-        override fun surfaceDestroyed(holder: SurfaceHolder) { player?.setDisplay(null) }
+        override fun surfaceCreated(holder: SurfaceHolder) = withPlayer { it.setDisplay(holder) }
+        override fun surfaceDestroyed(holder: SurfaceHolder) = withPlayer { it.setDisplay(null) }
         override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
 
         private companion object {

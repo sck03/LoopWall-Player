@@ -163,7 +163,7 @@ class InstallAppReceiverTest
 
             report.verify(() -> TaskExecutionReport.append("t1", "aborted"), times(1));
             assertEquals(0, verifier.constructed().size());
-            verifyNoInteractions(installer.constructed().get(0));
+            assertTrue(installer.constructed().isEmpty());
         }
     }
 
@@ -191,7 +191,7 @@ class InstallAppReceiverTest
              MockedStatic<TaskExecutionReport> report = mockStatic(TaskExecutionReport.class);
              MockedStatic<Log> ignoredLog = mockStatic(Log.class))
         {
-            new InstallAppReceiver().onReceive(ContextMocked, IntentMocked);
+            new InstallAppReceiver().install(ContextMocked, IntentMocked.getStringExtra("apk_path"), IntentMocked.getStringExtra("task_id"));
 
             report.verify(() -> TaskExecutionReport.append("t1", "aborted"), times(1));
             assertEquals(0, verifier.constructed().size());
@@ -204,14 +204,14 @@ class InstallAppReceiverTest
     void foreignSignatureIsRejectedAndCachedApkDeleted() throws IOException
     {
         File apk            = createApk(PLAYER_CACHE);
-        Intent IntentMocked = createIntent(ACTION, apk.getAbsolutePath(), "t1");
+
 
         try (MockedConstruction<Installer> installer = mockConstruction(Installer.class);
              MockedConstruction<SignatureVerifier> verifier = mockVerifier(false);
              MockedStatic<TaskExecutionReport> report = mockStatic(TaskExecutionReport.class);
              MockedStatic<Log> ignoredLog = mockStatic(Log.class))
         {
-            new InstallAppReceiver().onReceive(ContextMocked, IntentMocked);
+            new InstallAppReceiver().install(ContextMocked, apk.getAbsolutePath(), "t1");
 
             assertEquals(1, verifier.constructed().size());
             assertEquals(List.of(PackageManagerMocked, LAUNCHER_PACKAGE), verifierArguments);
@@ -227,14 +227,14 @@ class InstallAppReceiverTest
     void foreignSignatureOutsideCacheIsNotDeleted() throws IOException
     {
         File apk            = createApk("usb");
-        Intent IntentMocked = createIntent(ACTION, apk.getAbsolutePath(), "t1");
+
 
         try (MockedConstruction<Installer> ignored = mockConstruction(Installer.class);
              MockedConstruction<SignatureVerifier> ignoredVerifier = mockVerifier(false);
              MockedStatic<TaskExecutionReport> ignoredReport = mockStatic(TaskExecutionReport.class);
              MockedStatic<Log> ignoredLog = mockStatic(Log.class))
         {
-            new InstallAppReceiver().onReceive(ContextMocked, IntentMocked);
+            new InstallAppReceiver().install(ContextMocked, apk.getAbsolutePath(), "t1");
 
             assertTrue(apk.exists());
             assertFalse(private_copy.exists());
@@ -278,14 +278,14 @@ class InstallAppReceiverTest
 
     private boolean rejectAndReturnIfDeleted(String apk_path, File expected)
     {
-        Intent IntentMocked = createIntent(ACTION, apk_path, "t1");
+
 
         try (MockedConstruction<Installer> ignored = mockConstruction(Installer.class);
              MockedConstruction<SignatureVerifier> ignoredVerifier = mockVerifier(false);
              MockedStatic<TaskExecutionReport> ignoredReport = mockStatic(TaskExecutionReport.class);
              MockedStatic<Log> ignoredLog = mockStatic(Log.class))
         {
-            new InstallAppReceiver().onReceive(ContextMocked, IntentMocked);
+            new InstallAppReceiver().install(ContextMocked, apk_path, "t1");
         }
         return !expected.exists();
     }
@@ -294,7 +294,7 @@ class InstallAppReceiverTest
     void notRootedInstallsPrivateCopyViaPackageInstaller() throws IOException
     {
         File apk            = createApk(PLAYER_CACHE);
-        Intent IntentMocked = createIntent(ACTION, apk.getAbsolutePath(), "t1");
+
         List<String> installedContent = new ArrayList<>();
 
         try (MockedConstruction<Installer> installer = mockConstruction(Installer.class, (mock, context) ->
@@ -303,7 +303,7 @@ class InstallAppReceiverTest
              MockedConstruction<SignatureVerifier> verifier = mockVerifier(true);
              MockedStatic<TaskExecutionReport> report = mockStatic(TaskExecutionReport.class))
         {
-            new InstallAppReceiver().onReceive(ContextMocked, IntentMocked);
+            new InstallAppReceiver().install(ContextMocked, apk.getAbsolutePath(), "t1");
 
             Installer InstallerMocked = installer.constructed().get(0);
             verify(verifier.constructed().get(0), times(1)).isSignedLikeReference(private_copy.getAbsolutePath());
@@ -325,7 +325,7 @@ class InstallAppReceiverTest
     void swappedSourceAfterCopyDoesNotReachInstaller() throws IOException
     {
         File apk            = createApk("usb");
-        Intent IntentMocked = createIntent(ACTION, apk.getAbsolutePath(), "t1");
+
         List<String> installedContent = new ArrayList<>();
 
         try (MockedConstruction<Installer> ignored = mockConstruction(Installer.class, (mock, context) ->
@@ -339,7 +339,7 @@ class InstallAppReceiverTest
                      }));
              MockedStatic<TaskExecutionReport> ignoredReport = mockStatic(TaskExecutionReport.class))
         {
-            new InstallAppReceiver().onReceive(ContextMocked, IntentMocked);
+            new InstallAppReceiver().install(ContextMocked, apk.getAbsolutePath(), "t1");
 
             assertEquals(List.of(APK_CONTENT), verifiedContent);
             assertEquals(List.of(APK_CONTENT), installedContent);
@@ -351,7 +351,7 @@ class InstallAppReceiverTest
     void notRootedInstallFailureReportsAborted() throws IOException
     {
         File apk            = createApk(PLAYER_CACHE);
-        Intent IntentMocked = createIntent(ACTION, apk.getAbsolutePath(), "t1");
+
 
         try (MockedConstruction<Installer> ignored = mockConstruction(Installer.class,
                      (mock, context) -> doThrow(new IOException("fail")).when(mock).installPackage(anyString(), anyString()));
@@ -359,7 +359,7 @@ class InstallAppReceiverTest
              MockedStatic<Log> log = mockStatic(Log.class);
              MockedStatic<TaskExecutionReport> report = mockStatic(TaskExecutionReport.class))
         {
-            new InstallAppReceiver().onReceive(ContextMocked, IntentMocked);
+            new InstallAppReceiver().install(ContextMocked, apk.getAbsolutePath(), "t1");
 
             log.verify(() -> Log.w("InstallAppReceiver", "Package update failed: fail"));
             report.verify(() -> TaskExecutionReport.append("t1", "aborted"), times(1));
@@ -373,7 +373,7 @@ class InstallAppReceiverTest
     {
         Prefs.edit().putBoolean("is_device_rooted", true).commit();
         File apk            = createApk(PLAYER_CACHE);
-        Intent IntentMocked = createIntent(ACTION, apk.getAbsolutePath(), "t1");
+
 
         try (MockedConstruction<Installer> installer = mockConstruction(Installer.class,
                      (mock, context) -> when(mock.installViaRootedShell(any(ShellExecute.class), anyString())).thenReturn(true));
@@ -381,7 +381,7 @@ class InstallAppReceiverTest
              MockedConstruction<ShellExecute> ignoredShell = mockConstruction(ShellExecute.class);
              MockedStatic<TaskExecutionReport> report = mockStatic(TaskExecutionReport.class))
         {
-            new InstallAppReceiver().onReceive(ContextMocked, IntentMocked);
+            new InstallAppReceiver().install(ContextMocked, apk.getAbsolutePath(), "t1");
 
             Installer InstallerMocked = installer.constructed().get(0);
             verify(InstallerMocked, times(1)).installViaRootedShell(any(ShellExecute.class), eq(private_copy.getAbsolutePath()));
@@ -397,7 +397,7 @@ class InstallAppReceiverTest
     {
         Prefs.edit().putBoolean("is_device_rooted", true).commit();
         File apk            = createApk(PLAYER_CACHE);
-        Intent IntentMocked = createIntent(ACTION, apk.getAbsolutePath(), "t1");
+
 
         try (MockedConstruction<Installer> ignored = mockConstruction(Installer.class,
                      (mock, context) -> when(mock.installViaRootedShell(any(ShellExecute.class), anyString())).thenReturn(false));
@@ -405,7 +405,7 @@ class InstallAppReceiverTest
              MockedConstruction<ShellExecute> ignoredShell = mockConstruction(ShellExecute.class);
              MockedStatic<TaskExecutionReport> report = mockStatic(TaskExecutionReport.class))
         {
-            new InstallAppReceiver().onReceive(ContextMocked, IntentMocked);
+            new InstallAppReceiver().install(ContextMocked, apk.getAbsolutePath(), "t1");
 
             report.verify(() -> TaskExecutionReport.append("t1", "aborted"), times(1));
             assertFalse(apk.exists());
@@ -419,7 +419,7 @@ class InstallAppReceiverTest
         assertTrue(private_copy.getParentFile().mkdirs());
         write(private_copy, "left over from an earlier run with more content");
         File apk            = createApk("usb");
-        Intent IntentMocked = createIntent(ACTION, apk.getAbsolutePath(), "t1");
+
 
         try (MockedConstruction<Installer> ignored = mockConstruction(Installer.class);
              MockedConstruction<SignatureVerifier> ignoredVerifier = mockConstruction(SignatureVerifier.class, (mock, context) ->
@@ -429,7 +429,7 @@ class InstallAppReceiverTest
                      }));
              MockedStatic<TaskExecutionReport> ignoredReport = mockStatic(TaskExecutionReport.class))
         {
-            new InstallAppReceiver().onReceive(ContextMocked, IntentMocked);
+            new InstallAppReceiver().install(ContextMocked, apk.getAbsolutePath(), "t1");
 
             assertEquals(List.of(APK_CONTENT), verifiedContent);
         }
@@ -459,7 +459,7 @@ class InstallAppReceiverTest
              MockedStatic<TaskExecutionReport> report = mockStatic(TaskExecutionReport.class);
              MockedStatic<Log> ignoredLog = mockStatic(Log.class))
         {
-            new InstallAppReceiver().onReceive(ContextMocked, createIntent(ACTION, apk_path, "t1"));
+            new InstallAppReceiver().install(ContextMocked, apk_path, "t1");
 
             assertEquals(List.of("[ -f '" + apk_path + "' ] && cat '" + apk_path + "' > '" + private_copy.getAbsolutePath() + "'"), commands);
             assertEquals(List.of(APK_CONTENT), verifiedContent);
@@ -509,7 +509,7 @@ class InstallAppReceiverTest
              MockedStatic<TaskExecutionReport> report = mockStatic(TaskExecutionReport.class);
              MockedStatic<Log> ignoredLog = mockStatic(Log.class))
         {
-            new InstallAppReceiver().onReceive(ContextMocked, createIntent(ACTION, apk_path, "t1"));
+            new InstallAppReceiver().install(ContextMocked, apk_path, "t1");
 
             report.verify(() -> TaskExecutionReport.append("t1", "aborted"), times(1));
             assertEquals(0, verifier.constructed().size());

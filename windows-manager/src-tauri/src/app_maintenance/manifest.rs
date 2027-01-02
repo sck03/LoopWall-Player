@@ -24,8 +24,7 @@ pub(super) fn parse_manifest(bytes: &[u8]) -> Result<Manifest, String> {
     if text_start
         .iter()
         .copied()
-        .skip_while(u8::is_ascii_whitespace)
-        .next()
+        .find(|byte| !byte.is_ascii_whitespace())
         == Some(b'<')
     {
         return parse_text_manifest(bytes);
@@ -181,8 +180,10 @@ fn string_pool(chunk: &[u8], header: usize) -> Result<Vec<String>, String> {
                 return Err("manifest UTF-16 缺少终止符".into());
             }
             let units: Vec<_> = raw
-                .chunks_exact(2)
-                .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|pair| u16::from_le_bytes(*pair))
                 .collect();
             String::from_utf16(&units).map_err(|_| "manifest UTF-16 无效")?
         };

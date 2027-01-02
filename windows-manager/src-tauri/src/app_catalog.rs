@@ -293,6 +293,7 @@ pub fn download_android_asset(
         {
             return Err("下载文件类型或大小校验失败".into());
         }
+        crate::device::check_cancel()?;
         fs::rename(&partial.0, &destination)
             .map_err(|error| format!("无法保存已校验的 APK：{error}"))?;
     }
@@ -404,6 +405,11 @@ fn run_transport(
     let err = thread::spawn(move || read_bounded(&mut stderr, 16 * 1024));
     let started = Instant::now();
     let status = loop {
+        if let Err(reason) = crate::device::check_cancel() {
+            let _ = child.kill();
+            let _ = child.wait();
+            break Err(reason);
+        }
         match child.try_wait() {
             Ok(Some(status)) => break Ok(status),
             Ok(None) if started.elapsed() < timeout => thread::sleep(Duration::from_millis(50)),
@@ -686,7 +692,7 @@ mod tests {
         };
         let item = catalog_release(&release).unwrap();
         assert_eq!(item.assets.len(), 2);
-        assert!(filter_releases(&[item.clone()], false).is_empty());
+        assert!(filter_releases(std::slice::from_ref(&item), false).is_empty());
         assert_eq!(filter_releases(&[item], true).len(), 1);
         release.draft = true;
         assert!(catalog_release(&release).is_none());

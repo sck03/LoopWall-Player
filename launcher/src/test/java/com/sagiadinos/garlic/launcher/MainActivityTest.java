@@ -737,18 +737,6 @@ public class MainActivityTest
     }
 
     @Test
-    public void setPlayerStatus()
-    {
-        MainActivity activity = Robolectric.buildActivity(MainActivity.class).setup().get();
-
-        activity.setPlayerStatus(MainActivity.PlayerState.PLAYING);
-        assertTrue(activity.isPlayerPlaying());
-
-        activity.setPlayerStatus(MainActivity.PlayerState.WAITING);
-        assertFalse(activity.isPlayerPlaying());
-    }
-
-    @Test
     public void restartUpdatesServiceModeButton()
     {
         becomeDeviceOwner();

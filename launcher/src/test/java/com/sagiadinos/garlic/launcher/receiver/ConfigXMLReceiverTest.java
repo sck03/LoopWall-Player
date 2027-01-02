@@ -96,16 +96,40 @@ class ConfigXMLReceiverTest
     }
 
     @Test
+    void validPathIsEnqueuedWithoutReadingStorageOnTheReceiverThread()
+    {
+        Intent input = createIntent(CONFIG_PATH, "pending");
+        try (var extras = mockConstruction(android.os.PersistableBundle.class);
+             var component = mockConstruction(android.content.ComponentName.class);
+             var job = mockConstruction(android.app.job.JobInfo.Builder.class, (builder, options) -> {
+                 when(builder.setExtras(any())).thenReturn(builder);
+                 when(builder.setMinimumLatency(0L)).thenReturn(builder);
+                 when(builder.build()).thenReturn(mock(android.app.job.JobInfo.class));
+             }))
+        {
+            var scheduler = mock(android.app.job.JobScheduler.class);
+            when(ContextMocked.getSystemService(Context.JOB_SCHEDULER_SERVICE)).thenReturn(scheduler);
+            when(scheduler.schedule(any())).thenReturn(android.app.job.JobScheduler.RESULT_SUCCESS);
+            new ConfigXMLReceiver().onReceive(ContextMocked, input);
+            verify(scheduler).schedule(any());
+            verify(extras.constructed().get(0)).putString("task", "pending");
+            verify(extras.constructed().get(0)).putString("path", CONFIG_PATH);
+            verify(extras.constructed().get(0)).putString("kind", "config");
+            verify(ContextMocked, never()).sendBroadcast(any());
+        }
+    }
+
+    @Test
     void validConfigStoresValuesAndSendsReboot() throws IOException
     {
-        Intent IntentMocked = createIntent(CONFIG_PATH, "task-1");
+        String task = "task-1";
 
         try (MockedConstruction<ConfigXMLModel> model = mockConfigXMLModel(80, true, 60, true);
              MockedConstruction<SystemSettings> ignoredSettings = mockConstruction(SystemSettings.class);
              MockedConstruction<Intent> intents = mockIntents();
              MockedConstruction<WiFi> wifi = mockConstruction(WiFi.class))
         {
-            new ConfigXMLReceiver().onReceive(ContextMocked, IntentMocked);
+            new ConfigXMLReceiver().applyConfig(ContextMocked, CONFIG_PATH, task);
 
             ConfigXMLModel ModelMocked = model.constructed().get(0);
             verify(ModelMocked, times(1)).readConfigXml(new File(CONFIG_PATH));
@@ -126,12 +150,12 @@ class ConfigXMLReceiverTest
     @Test
     void validConfigWithoutTaskIdSendsEmptyTaskId() throws IOException
     {
-        Intent IntentMocked = createIntent(CONFIG_PATH, null);
+        String task = "";
 
         try (MockedConstruction<ConfigXMLModel> ignored = mockConfigXMLModel(0, 0);
              MockedConstruction<Intent> intents = mockIntents())
         {
-            new ConfigXMLReceiver().onReceive(ContextMocked, IntentMocked);
+            new ConfigXMLReceiver().applyConfig(ContextMocked, CONFIG_PATH, task);
 
             verify(intents.constructed().get(0), times(1)).putExtra("task_id", "");
         }
@@ -141,7 +165,7 @@ class ConfigXMLReceiverTest
     @SuppressWarnings("deprecation") // mocks the deprecated WifiConfiguration that WiFi uses
     void configWithSsidConnectsWiFi() throws IOException
     {
-        Intent IntentMocked          = createIntent(CONFIG_PATH, "task-1");
+        String task = "task-1";
         WifiManager WifiManagerMocked = mock(WifiManager.class);
         when(ContextMocked.getSystemService(Context.WIFI_SERVICE)).thenReturn(WifiManagerMocked);
 
@@ -153,7 +177,7 @@ class ConfigXMLReceiverTest
                      (mock, context) -> assertEquals(WifiManagerMocked, context.arguments().get(0)));
              MockedConstruction<Intent> ignoredIntents = mockIntents())
         {
-            new ConfigXMLReceiver().onReceive(ContextMocked, IntentMocked);
+            new ConfigXMLReceiver().applyConfig(ContextMocked, CONFIG_PATH, task);
 
             assertEquals(1, wifi.constructed().size());
             WiFi WiFiMocked = wifi.constructed().get(0);
@@ -166,13 +190,13 @@ class ConfigXMLReceiverTest
     @Test
     void volumeAndBrightnessFromConfigAreApplied()
     {
-        Intent IntentMocked = createIntent(CONFIG_PATH, "task-1");
+        String task = "task-1";
 
         try (MockedConstruction<ConfigXMLModel> ignored = mockConfigXMLModel(80, true, 60, true);
              MockedConstruction<SystemSettings> settings = mockConstruction(SystemSettings.class);
              MockedConstruction<Intent> ignoredIntents = mockIntents())
         {
-            new ConfigXMLReceiver().onReceive(ContextMocked, IntentMocked);
+            new ConfigXMLReceiver().applyConfig(ContextMocked, CONFIG_PATH, task);
 
             SystemSettings SettingsMocked = settings.constructed().get(0);
             verify(SettingsMocked, times(1)).configMasterVolume(80);
@@ -187,13 +211,13 @@ class ConfigXMLReceiverTest
     @Test
     void missingVolumeAndBrightnessAreNotApplied()
     {
-        Intent IntentMocked = createIntent(CONFIG_PATH, "task-1");
+        String task = "task-1";
 
         try (MockedConstruction<ConfigXMLModel> ignored = mockConfigXMLModel(100, false, 100, false);
              MockedConstruction<SystemSettings> settings = mockConstruction(SystemSettings.class);
              MockedConstruction<Intent> ignoredIntents = mockIntents())
         {
-            new ConfigXMLReceiver().onReceive(ContextMocked, IntentMocked);
+            new ConfigXMLReceiver().applyConfig(ContextMocked, CONFIG_PATH, task);
 
             SystemSettings SettingsMocked = settings.constructed().get(0);
             verify(SettingsMocked, never()).configMasterVolume(anyInt());
@@ -207,13 +231,13 @@ class ConfigXMLReceiverTest
     @Test
     void onlyVolumeFromConfigIsApplied()
     {
-        Intent IntentMocked = createIntent(CONFIG_PATH, "task-1");
+        String task = "task-1";
 
         try (MockedConstruction<ConfigXMLModel> ignored = mockConfigXMLModel(30, true, 100, false);
              MockedConstruction<SystemSettings> settings = mockConstruction(SystemSettings.class);
              MockedConstruction<Intent> ignoredIntents = mockIntents())
         {
-            new ConfigXMLReceiver().onReceive(ContextMocked, IntentMocked);
+            new ConfigXMLReceiver().applyConfig(ContextMocked, CONFIG_PATH, task);
 
             SystemSettings SettingsMocked = settings.constructed().get(0);
             verify(SettingsMocked, times(1)).configMasterVolume(30);
@@ -224,7 +248,7 @@ class ConfigXMLReceiverTest
     @Test
     void unreadableConfigReportsAborted() throws IOException
     {
-        Intent IntentMocked = createIntent(CONFIG_PATH, "task-2");
+        String task = "task-2";
 
         try (MockedConstruction<ConfigXMLModel> ignored = mockConstruction(ConfigXMLModel.class,
                      (mock, context) -> when(mock.readConfigXml(any(File.class))).thenThrow(new IOException("not found")));
@@ -232,7 +256,7 @@ class ConfigXMLReceiverTest
              MockedStatic<Log> ignoredLog = mockStatic(Log.class);
              MockedConstruction<Intent> ignoredIntents = mockIntents())
         {
-            new ConfigXMLReceiver().onReceive(ContextMocked, IntentMocked);
+            new ConfigXMLReceiver().applyConfig(ContextMocked, CONFIG_PATH, task);
 
             report.verify(() -> TaskExecutionReport.append("task-2", "aborted"), times(1));
             assertEquals(0, sentActions.size());
@@ -259,6 +283,7 @@ class ConfigXMLReceiverTest
     {
         return mockConstruction(ConfigXMLModel.class, (mock, context) -> {
             when(mock.readConfigXml(any(File.class))).thenReturn("<xml/>");
+            when(mock.parseConfigXml("<xml/>")).thenReturn(true);
             when(mock.getVolume()).thenReturn(volume);
             when(mock.getBrightness()).thenReturn(brightness);
             when(mock.hasVolume()).thenReturn(has_volume);

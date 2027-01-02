@@ -613,7 +613,6 @@ pub fn import_smil(xml: &str) -> Result<Project, String> {
     }
     project.smil_mode = "preserve".into();
     project.imported_xml = Some(xml.into());
-    project.raw_smil = Some(xml.into());
     Ok(project)
 }
 
@@ -621,8 +620,10 @@ pub fn import_smil(xml: &str) -> Result<Project, String> {
 mod tests {
     use super::*;
     fn fixture() -> Project {
-        let mut p = Project::default();
-        p.name = "中文 <画面> & \"quoted\"".into();
+        let mut p = Project {
+            name: "中文 <画面> & \"quoted\"".into(),
+            ..Project::default()
+        };
         p.assets.push(Asset {
             id: "a".into(),
             name: "网页 & 图片".into(),

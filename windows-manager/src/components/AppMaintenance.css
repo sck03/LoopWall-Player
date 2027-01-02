@@ -1,7 +1,7 @@
 .maintenance-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 20px;
+  gap: 14px;
   align-items: start;
 }
 .maintenance-grid .panel {
@@ -11,12 +11,12 @@
   grid-column: 1 / -1;
 }
 .maintenance-grid .panel-heading {
-  min-height: 66px;
+  min-height: 52px;
   gap: 12px;
   flex-wrap: wrap;
 }
 .maintenance-body {
-  padding: 22px;
+  padding: 14px 16px;
 }
 .maintenance-body h3 {
   margin: 0 0 14px;
@@ -277,7 +277,14 @@
   font-size: 13px;
   line-height: 1.8;
 }
-@media (max-width: 1250px) {
+.maintenance-group { margin-top:10px; border-top:1px solid var(--line); }
+.maintenance-group summary { font-size:15px; color:#325661; padding:12px 0 4px; font-weight:600; }
+.maintenance-group.advanced-controls summary { color:#875315; }
+.maintenance-group[open] summary { margin-bottom:12px; }
+.maintenance-group .maintenance-owner { flex-wrap:wrap; gap:12px; }
+.maintenance-grid .maintenance-target { margin-bottom:10px; }
+.maintenance-apps .maintenance-app { padding:12px; }
+@media (max-width: 1080px) {
   .maintenance-grid {
     grid-template-columns: minmax(0, 1fr);
   }

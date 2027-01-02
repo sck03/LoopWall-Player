@@ -1,6 +1,6 @@
 # LoopWall Launcher modifications
 
-Last modified on 2026-12-31 (Asia/Shanghai).
+Last modified on 2027-01-02 (Asia/Shanghai).
 
 This is an independently maintained derivative of [Garlic Launcher](https://github.com/garlic-signage/garlic-launcher)
 by Nikolaos Sagiadinos, imported as a Git subtree at upstream commit
@@ -31,6 +31,13 @@ respects deliberate exits, and supports TV entry points. Android 8 and later
 do not start the legacy background watchdog. The debug variant declares
 testOnly and avoids persistent HOME and lock task. Revoke test management
 and verify the result before replacing the test build with the ordinary APK.
+
+The January 2027 changes move removable-media copies, configuration files and
+installation work to a serial Android job service. USB programs are validated
+before and after copying. The previous directory is kept for recovery. The
+installer waits for the system result, and the provider reports unsupported
+controls and invalid configuration. Legacy cache deletion and unused setup
+helpers have been removed.
 
 The Windows manager remains separate from the launcher and the SMIL core.
 An Android 7.1.2 device was tested with the ordinary HOME after removing

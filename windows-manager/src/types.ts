@@ -90,6 +90,7 @@ export interface RemoteEntry {
 export interface DeployResult {
   log: string[];
   smilPath: string;
+  applicationError?: string;
 }
 export const defaultDevice: DeviceConfig = {
   adbPath: "",

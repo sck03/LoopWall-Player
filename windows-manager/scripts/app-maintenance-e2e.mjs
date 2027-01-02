@@ -75,7 +75,7 @@ const state = window.__maintenance = {calls:[], offline:false, minSdk:25, abis:[
   throw new Error('Unexpected fixture command '+command);
  }
 };
-function Harness(){const [busy,setBusy]=useState(false);return <main style={{padding:24}}><p>前端测试夹具 · 不连接广告机</p><AppMaintenance config={{address:'fixture.invalid:5555',adbPath:'',root:'/sdcard/garlic-player',smilPath:'/sdcard/garlic-player/test.smil',packageName:status.player.packageName,activity:''}} busy={busy} run={async(label,fn)=>{setBusy(true);try{return await fn();}catch{return undefined;}finally{setBusy(false);}}} log={()=>{}} confirm={async()=>state.confirm} onDeviceSettings={()=>{}} /></main>}
+function Harness(){const [busy,setBusy]=useState(false);return <main style={{padding:24}}><p>前端测试夹具 · 不连接广告机</p><AppMaintenance visible config={{address:'fixture.invalid:5555',adbPath:'',root:'/sdcard/garlic-player',smilPath:'/sdcard/garlic-player/test.smil',packageName:status.player.packageName,activity:''}} busy={busy} run={async(label,fn)=>{setBusy(true);try{return await fn();}catch{return undefined;}finally{setBusy(false);}}} log={()=>{}} confirm={async()=>state.confirm} onDeviceSettings={()=>{}} /></main>}
 createRoot(document.getElementById('root')).render(<Harness/>);
 `,
 );
@@ -88,10 +88,10 @@ await build({
       enforce: "pre",
       resolveId(source, importer) {
         if (
-          source === "../api" &&
+          source === "../../api" &&
           importer
             ?.replaceAll("\\", "/")
-            .endsWith("/components/AppMaintenance.tsx")
+            .endsWith("/features/maintenance/useMaintenance.ts")
         )
           return mockApi;
       },
@@ -335,6 +335,14 @@ try {
   report.checks.push(
     "Launcher defaults to install only. Provisioning is opt-in and a denial is distinct from installation success.",
   );
+  const openControls = async () => {
+    for (const name of ["默认桌面与播放控制","高级管理权限 · 设备所有者"]) {
+      const toggle = page.getByText(name,{exact:true});
+      assert.equal(await toggle.evaluate(element => element.parentElement.open), false);
+      await toggle.click();
+    }
+  };
+  await openControls();
   const installsBefore = await page.evaluate(
     () =>
       window.__maintenance.calls.filter((c) => c.command === "install_apk")
@@ -489,6 +497,7 @@ try {
   await page
     .getByText("请使用 Windows 桌面程序操作设备", { exact: true })
     .waitFor();
+  await openControls();
   for (const label of [
     "检测设备",
     "检查更新",

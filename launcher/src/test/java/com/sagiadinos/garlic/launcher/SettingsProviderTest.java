@@ -314,8 +314,15 @@ class SettingsProviderTest
                 AUTHORITY + "/service_password", 2,
                 AUTHORITY + "/uuid", 3,
                 AUTHORITY + "/launcher_version", 4,
-                AUTHORITY + "/player_name", 5
+                AUTHORITY + "/player_name", 5,
+                AUTHORITY + "/thermal_capability", 6
         ), registeredUris);
+    }
+
+    @Test
+    void advertisesNoVendorThermalSensors()
+    {
+        assertQueryResult("thermal_capability", null, "none");
     }
 
     @Test

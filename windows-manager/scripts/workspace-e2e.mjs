@@ -132,6 +132,7 @@ try {
   report.checks.push('At 25%, 50% and 100%, pointer drags map to correct project pixels and undo restores coordinates.');
 
   await page.locator('nav').getByRole('button', { name: /设备文件/ }).click();
+  await page.getByRole('button',{ name:'高级设置',exact:true }).click();
   await page.getByText('本机数据目录', { exact: true }).waitFor();
   assert.equal(await page.locator('.local-storage-info code').innerText(), '程序目录/data');
   await page.getByLabel('广告机存储根目录', { exact: true }).waitFor();

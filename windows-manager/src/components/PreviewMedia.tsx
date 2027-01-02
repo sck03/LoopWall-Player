@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { durationMs, nextPass, remainingMs } from "../timing";
 import { AlertTriangle, Layers3, LoaderCircle } from "lucide-react";
 import { call } from "../api";
 import { scheduleActive } from "../project";
@@ -9,10 +10,12 @@ export function PreviewMedia({
   playing = true,
   fit = "meet",
   onEnded,
+  loop = false,
 }: {
   asset?: Asset;
   playing?: boolean;
   fit?: string;
+  loop?: boolean;
   onEnded?: () => void;
 }) {
   const [url, setUrl] = useState(""),
@@ -23,6 +26,10 @@ export function PreviewMedia({
     setUrl("");
     setError("");
     if (!asset) return;
+    if (!asset.source) {
+      setError("此素材仅有设备路径。关联本机源文件后可预览。");
+      return;
+    }
     if (/^https?:\/\//i.test(asset.source)) {
       setUrl(asset.source);
       return;
@@ -68,8 +75,7 @@ export function PreviewMedia({
         <span>正在加载资源…</span>
       </div>
     );
-  const objectFit =
-    fit === "slice" ? "cover" : fit === "fill" ? "fill" : "contain";
+  const objectFit = fit === "slice" ? "cover" : fit === "fill" ? "fill" : "contain";
   return asset.kind === "image" ? (
     <img
       src={url}
@@ -82,13 +88,12 @@ export function PreviewMedia({
       ref={video}
       src={url}
       controls
+      loop={loop}
       autoPlay={playing}
       playsInline
       onEnded={onEnded}
       style={{ objectFit }}
-      onError={() =>
-        setError("视频无法播放。请检查源文件及 WebView2 的编码支持。")
-      }
+      onError={() => setError("视频无法播放。请检查源文件及 WebView2 的编码支持。")}
     />
   ) : (
     <iframe
@@ -106,52 +111,62 @@ export function SimulatedRegion({
   playing,
 }: {
   region: Region;
-  assets: Asset[];
+  assets: ReadonlyMap<string, Asset>;
   playing: boolean;
 }) {
-  const [index, setIndex] = useState(0);
-  const [videoPass, setVideoPass] = useState(0);
+  const [{ index, pass }, advance] = useState({ index: 0, pass: 0 });
   const [now, setNow] = useState(() => new Date());
+  const timed = useMemo(() => region.items.some((i) => i.schedule), [region.items]);
   useEffect(() => {
-    if (!playing) return;
-    const timer = setInterval(() => setNow(new Date()), 1000);
+    if (!playing || !timed) return;
+    const tick = () => setNow(new Date());
+    tick();
+    const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
-  }, [playing]);
-  const scheduled = region.items
-    .filter((i) => i.schedule && scheduleActive(i.schedule, now))
-    .sort((a, b) => (b.schedule?.priority || 0) - (a.schedule?.priority || 0));
-  const pool = scheduled.length
-    ? [scheduled[0]]
-    : region.items.filter((i) => !i.schedule);
-  const signature = pool.map((i) => i.id).join(",");
+  }, [playing, timed]);
+  const minute = Math.floor(now.getTime() / 60000);
+  const scheduled = useMemo(() => {
+    const date = new Date(minute * 60000);
+    let best: Region["items"][number] | undefined;
+    for (const item of region.items) {
+      if (
+        item.schedule &&
+        scheduleActive(item.schedule, date) &&
+        (!best || item.schedule.priority > best.schedule!.priority)
+      )
+        best = item;
+    }
+    return best;
+  }, [region.items, minute]);
+  const pool = useMemo(
+    () => (scheduled ? [scheduled] : region.items.filter((i) => !i.schedule)),
+    [scheduled, region.items],
+  );
   const finished =
-    region.repeat !== "indefinite" &&
-    !scheduled.length &&
-    index >= pool.length * (Number(region.repeat) || 1);
+    region.repeat !== "indefinite" && !scheduled && index >= pool.length * (Number(region.repeat) || 1);
   const item = finished ? undefined : pool[index % Math.max(1, pool.length)];
   useEffect(() => {
-    setIndex(0);
-    setVideoPass(0);
-  }, [signature]);
+    advance({ index: 0, pass: 0 });
+  }, [pool]);
+  const remaining = useRef({ key: "", ms: 0 });
+  const key = `${item?.id}-${index}-${pass}-${item?.duration}`;
   useEffect(() => {
-    if (
-      !playing ||
-      !item ||
-      item.duration === "indefinite" ||
-      item.repeat === "indefinite" ||
-      item.duration === "media" ||
-      !item.duration
-    )
-      return;
-    const n = parseFloat(item.duration);
-    if (!Number.isFinite(n) || n <= 0) return;
-    const repeats = Number(item.repeat) || 1;
-    const timer = setTimeout(
-      () => setIndex((v) => v + 1),
-      Math.min(n * repeats * 1000, 2147483647),
-    );
-    return () => clearTimeout(timer);
-  }, [playing, index, item?.id, item?.duration, item?.repeat, signature]);
+    const duration = item && durationMs(item.duration);
+    if (!item || !duration || !playing) return;
+    const delay = remaining.current.key === key ? remaining.current.ms : duration;
+    const start = performance.now();
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      const left = remainingMs(delay, start, performance.now());
+      if (left <= 0) advance(nextPass(item, index, pass));
+      else timer = setTimeout(schedule, Math.min(2147483647, Math.ceil(left)));
+    };
+    timer = setTimeout(schedule, Math.min(2147483647, Math.ceil(delay)));
+    return () => {
+      clearTimeout(timer);
+      remaining.current = { key, ms: remainingMs(delay, start, performance.now()) };
+    };
+  }, [playing, item, index, pass, key]);
   return (
     <div
       className="sim-region"
@@ -164,22 +179,14 @@ export function SimulatedRegion({
       }}
     >
       <PreviewMedia
-        key={`${item?.id || "empty"}-${index}-${videoPass}`}
-        asset={assets.find((a) => a.id === item?.assetId)}
+        key={key}
+        asset={item && assets.get(item.assetId)}
         playing={playing}
         fit={region.fit}
+        loop={item?.duration === "indefinite" || (!!item?.duration && item.duration !== "media")}
         onEnded={() => {
-          if (item?.duration === "media" || !item?.duration) {
-            if (
-              item?.repeat === "indefinite" ||
-              videoPass + 1 < (Number(item?.repeat) || 1)
-            )
-              setVideoPass((v) => v + 1);
-            else {
-              setVideoPass(0);
-              setIndex((v) => v + 1);
-            }
-          }
+          if (item && playing && (item.duration === "media" || !item.duration))
+            advance(nextPass(item, index, pass));
         }}
       />
     </div>

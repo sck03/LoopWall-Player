@@ -49,7 +49,6 @@ class NativeCore(
     fun setDisplayOperatingHours(hours: Int) = setDisplayOperatingHours(handle, hours)
     fun setTemperatureCpuFallback(celsius: Int) = setTemperatureCpuFallback(handle, celsius)
     fun cachesCleared() = cachesCleared(handle)
-    fun playIndex(uri: String) = playIndex(handle, uri)
     fun applyConfiguration(path: String): Boolean = applyConfiguration(handle, path)
     fun settings(): String = settings(handle)
     fun changeSettings(json: String): String? = changeSettings(handle, json).ifEmpty { null }
@@ -118,7 +117,6 @@ class NativeCore(
         @JvmStatic private external fun setTemperatureCpuFallback(handle: Long, celsius: Int)
         @JvmStatic private external fun setThrottlingFallback(handle: Long, throttling: Int)
         @JvmStatic private external fun cachesCleared(handle: Long)
-        @JvmStatic private external fun playIndex(handle: Long, uri: String)
         @JvmStatic private external fun applyConfiguration(handle: Long, path: String): Boolean
         @JvmStatic private external fun settings(handle: Long): String
         @JvmStatic private external fun changeSettings(handle: Long, json: String): String

@@ -34,10 +34,15 @@ class GarlicLauncher(
     private val context: Context,
     private val calls: Executor,
     private val warning: Consumer<String>?,
-) : LauncherInterface {
+) : LauncherInterface, AutoCloseable {
+    private var ownsQueue = false
     @JvmOverloads
     constructor(context: Context, warning: Consumer<String>? = null) :
-        this(context, Executors.newSingleThreadExecutor(), warning)
+        this(context, Executors.newSingleThreadExecutor(), warning) { ownsQueue = true }
+
+    override fun close() {
+        if (ownsQueue) (calls as java.util.concurrent.ExecutorService).shutdown()
+    }
 
     private val provider = Uri.parse("content://$PACKAGE_NAME.SettingsProvider")
     private val update = UpdateApk(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS))
@@ -49,9 +54,11 @@ class GarlicLauncher(
             warning?.accept(result.message())
         }
     }
-    private var contentUrl = ""
-    private var playerName = ""
-    private var brightness: Int? = null
+    private val settings = LauncherSettings(calls, ::applyConfig) { name ->
+        val message = "SettingsProvider 未确认配置 $name，可稍后重试"
+        Log.w(TAG, message)
+        warning?.accept(message)
+    }
     private var uuid = ""
     private var version = ""
     @Volatile private var temperature: Int? = null
@@ -68,14 +75,19 @@ class GarlicLauncher(
     override fun getLauncherName() = "garlic"
 
     override fun fetchDeviceInformation() {
-        contentUrl = askProvider("smil_content_url")
-        playerName = askProvider("player_name")
+        settings.seed(CONTENT_URL, askProvider("smil_content_url"))
+        settings.seed(PLAYER_NAME, askProvider("player_name"))
+        if (!thermalUnknown && askProvider("thermal_capability") == "none") {
+            temperatureUnknown = true
+            throttleUnknown = true
+            thermalUnknown = true
+        }
         uuid = askProvider("uuid")
         version = askProvider("launcher_version")
     }
 
-    override fun getContentUrlFromLauncher() = contentUrl
-    override fun getPlayerNameFromLauncher() = playerName
+    override fun getContentUrlFromLauncher() = settings.read(CONTENT_URL)
+    override fun getPlayerNameFromLauncher() = settings.read(PLAYER_NAME)
     override fun getUUIDFromLauncher() = uuid
     override fun getLauncherVersion() = version
     override fun getDisplayHardware(): Array<String>? = null
@@ -143,41 +155,20 @@ class GarlicLauncher(
 
     override fun closedCorrectly() = client.playerClosed()
 
-    override fun setBrightness(percent: Int) {
-        if (brightness == percent) return
-        brightness = percent
-        applyConfig("display.brightness", percent.toString())
-    }
+    override fun setBrightness(percent: Int) = settings.set("display.brightness", percent.toString())
+    override fun setPlayerName(name: String) = settings.set(PLAYER_NAME, name)
+    override fun setContentUrl(url: String) = settings.set(CONTENT_URL, url)
 
-    override fun setPlayerName(name: String) {
-        if (name.isEmpty() || name == playerName) return
-        playerName = name
-        applyConfig("info.playerName", name)
-    }
-
-    override fun setContentUrl(url: String) {
-        if (url.isEmpty() || url == contentUrl) return
-        contentUrl = url
-        applyConfig("content.serverUrl", url)
-    }
-
-    private fun applyConfig(name: String, value: String) {
+    private fun applyConfig(name: String, value: String): Boolean {
         val escaped = value.replace("&", "&amp;").replace("<", "&lt;")
             .replace(">", "&gt;").replace("\"", "&quot;")
         val xml = """<configuration xmlns="http://schemas.adfotain.org/config-1.0"><userPref><prop name="$name" value="$escaped"/></userPref></configuration>"""
-        calls.execute {
-            try {
-                val result = callProvider("apply_config", xml, null)
-                if (result != "accepted") Log.w(TAG, "SettingsProvider: $name not taken: $result")
-            } catch (error: RuntimeException) {
-                Log.w(TAG, "SettingsProvider: $name not sent", error)
-            }
-        }
+        return callProvider("apply_config", xml, null) == "accepted"
     }
 
     private fun callProvider(method: String, argument: String, extras: Map<String, String>?): String? {
         val data = extras?.let { map -> Bundle().apply { map.forEach { (k, v) -> putString(k, v) } } }
-        return context.contentResolver.call(provider, method, argument, data)?.get("result") as? String
+        return context.contentResolver.call(provider, method, argument, data)?.getString("result")
     }
 
     private fun askProvider(key: String): String {
@@ -195,5 +186,7 @@ class GarlicLauncher(
     companion object {
         const val PACKAGE_NAME = "com.sagiadinos.garlic.launcher"
         private const val TAG = "GarlicLauncher"
+        private const val PLAYER_NAME = "info.playerName"
+        private const val CONTENT_URL = "content.serverUrl"
     }
 }

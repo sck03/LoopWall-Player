@@ -110,7 +110,7 @@ class UsbConnectionReceiverTest
 
         when(MyTestClass.createIntent("com.sagiadinos.garlic.launcher.receiver.ConfigXMLReceiver")).thenReturn(BroadCastIntentMock);
 
-        MyTestClass.onReceive(ContextMocked, IntentMocked);
+        MyTestClass.importMount(ContextMocked, "//path/to/usb-mount");
 
         verify(FileMock, times(1)).getAbsolutePath();
         verify(BroadCastIntentMock, times(1)).putExtra("config_path", "//path/to/usb-mount/config.xml");
@@ -131,7 +131,7 @@ class UsbConnectionReceiverTest
 
         when(MyTestClass.createIntent("com.sagiadinos.garlic.launcher.receiver.InstallAppReceiver")).thenReturn(BroadCastIntentMock);
 
-        MyTestClass.onReceive(ContextMocked, IntentMocked);
+        MyTestClass.importMount(ContextMocked, "//path/to/usb-mount");
 
         verify(FileMock, times(1)).getAbsolutePath();
         verify(BroadCastIntentMock, times(1)).putExtra("apk_path", "//path/to/usb-mount/garlic-player.apk");
@@ -147,7 +147,7 @@ class UsbConnectionReceiverTest
         when(IntentMocked.getData()).thenReturn(UriMock);
         when(UriMock.getPath()).thenReturn("//path/to/usb-mount");
 
-        MyTestClass.onReceive(ContextMocked, IntentMocked);
+        MyTestClass.importMount(ContextMocked, "//path/to/usb-mount");
         return MyTestClass;
     }
 

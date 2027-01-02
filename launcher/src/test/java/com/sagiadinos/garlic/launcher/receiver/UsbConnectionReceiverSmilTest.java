@@ -2,166 +2,125 @@ package com.sagiadinos.garlic.launcher.receiver;
 
 import android.content.Context;
 import android.content.Intent;
-import android.net.Uri;
-import android.util.Log;
-import android.widget.Toast;
-
+import android.os.StatFs;
 import com.sagiadinos.garlic.launcher.configuration.MainConfiguration;
 import com.sagiadinos.garlic.launcher.helper.CopyHandler;
-
+import com.sagiadinos.garlic.launcher.helper.UsbProgramStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.mockito.MockedStatic;
-
-import java.io.File;
+import org.mockito.MockedConstruction;
+import java.nio.charset.StandardCharsets;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+class UsbConnectionReceiverSmilTest {
+    @TempDir Path tmp;
+    Path source, live;
+    Context context;
+    MainConfiguration settings;
+    UsbConnectionReceiver receiver;
+    Intent change;
 
-/**
- * A stick with a SMIL/ directory: the content is copied to the device and
- * garlic-player gets the new index via
- * "com.sagiadinos.garlic.player.java.SmilIndexReceiver" (extra "smil_index_path").
- * It has priority over config.xml and garlic-player.apk.
- */
-class UsbConnectionReceiverSmilTest
-{
-    private static final String SMIL_ACTION   = "com.sagiadinos.garlic.player.java.SmilIndexReceiver";
-    private static final String CONFIG_ACTION = "com.sagiadinos.garlic.launcher.receiver.ConfigXMLReceiver";
-
-    @TempDir
-    File tmp;
-
-    File stick;
-    File destination;
-    Context ContextMocked;
-    CopyHandler CopyHandlerMocked;
-    MainConfiguration MainConfigurationMocked;
-    Intent SmilIntentMocked;
-    Intent ConfigIntentMocked;
-    UsbConnectionReceiver MyTestClass;
-
-    @BeforeEach
-    void setUp()
-    {
-        stick       = new File(tmp, "stick");
-        destination = new File(tmp, "files/SMIL");
-        assertTrue(stick.mkdirs());
-
-        ContextMocked           = mock(Context.class);
-        CopyHandlerMocked       = mock(CopyHandler.class);
-        MainConfigurationMocked = mock(MainConfiguration.class);
-        SmilIntentMocked        = mock(Intent.class);
-        ConfigIntentMocked      = mock(Intent.class);
-        when(ContextMocked.getExternalFilesDir("/SMIL")).thenReturn(destination);
-
-        MyTestClass = spy(new UsbConnectionReceiver());
-        doReturn(CopyHandlerMocked).when(MyTestClass).createCopyHandler();
-        doReturn(MainConfigurationMocked).when(MyTestClass).createMainConfiguration();
-        doReturn(SmilIntentMocked).when(MyTestClass).createIntent(SMIL_ACTION);
-        doReturn(ConfigIntentMocked).when(MyTestClass).createIntent(CONFIG_ACTION);
+    private static void write(Path path, String text) throws IOException {
+        Files.write(path, text.getBytes(StandardCharsets.UTF_8));
     }
 
-    @Test
-    void smilDirIsCopiedAndPlayerInformed() throws IOException
-    {
-        File smil = createDir("SMIL");
-
-        MyTestClass.onReceive(ContextMocked, mountIntent());
-
-        verify(CopyHandlerMocked, times(1)).removeRecursively(destination);
-        verify(CopyHandlerMocked, times(1)).copy(smil, destination);
-        verify(MainConfigurationMocked, times(1)).storeSmilIndex(destination + "/index.smil");
-        verify(SmilIntentMocked, times(1)).putExtra("smil_index_path", destination.getAbsolutePath() + "/index.smil");
-        verify(ContextMocked, times(1)).sendBroadcast(SmilIntentMocked);
+    private static String read(Path path) throws IOException {
+        return new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
     }
 
-    @Test
-    void smilDirHasPriorityOverConfigXml() throws IOException
-    {
-        createDir("SMIL");
-        createFile("config.xml");
-
-        MyTestClass.onReceive(ContextMocked, mountIntent());
-
-        verify(ContextMocked, times(1)).sendBroadcast(SmilIntentMocked);
-        verify(ContextMocked, never()).sendBroadcast(ConfigIntentMocked);
+    @BeforeEach void setUp() throws IOException {
+        source = Files.createDirectories(tmp.resolve("stick/SMIL"));
+        live = Files.createDirectories(tmp.resolve("files/SMIL"));
+        write(live.resolve("index.smil"), "<smil><!--old--></smil>");
+        write(source.resolve("index.smil"), "<smil><!--new--></smil>");
+        write(source.resolveSibling("config.xml"), "<configuration/>");
+        context = mock(Context.class);
+        settings = mock(MainConfiguration.class);
+        change = mock(Intent.class);
+        when(context.getExternalFilesDir("/SMIL")).thenReturn(live.toFile());
+        receiver = spy(new UsbConnectionReceiver());
+        doReturn(settings).when(receiver).createMainConfiguration();
+        doReturn(change).when(receiver).createIntent("com.sagiadinos.garlic.player.java.SmilIndexReceiver");
     }
 
-    @Test
-    void withoutSmilDirNothingIsCopied() throws IOException
-    {
-        createFile("config.xml");
-
-        MyTestClass.onReceive(ContextMocked, mountIntent());
-
-        verify(CopyHandlerMocked, never()).copy(any(), any());
-        verify(MainConfigurationMocked, never()).storeSmilIndex(anyString());
-        verify(ContextMocked, times(1)).sendBroadcast(ConfigIntentMocked);
+    private MockedConstruction<StatFs> space(long blocks) {
+        return mockConstruction(StatFs.class, (stat, ignored) -> {
+            when(stat.getBlockSizeLong()).thenReturn(1024L);
+            when(stat.getAvailableBlocksLong()).thenReturn(blocks);
+        });
     }
 
-    /**
-     * Not enough space or another copy error: a toast, and the stick is
-     * examined further for config.xml.
-     */
-    @Test
-    void copyErrorShowsToastAndContinuesWithConfigXml() throws IOException
-    {
-        createDir("SMIL");
-        createFile("config.xml");
-        doThrow(new IOException("not enough space")).when(CopyHandlerMocked).copy(any(), any());
-        Toast ToastMocked = mock(Toast.class);
+    private void mount() { receiver.importMount(context, source.getParent().toString()); }
 
-        try (MockedStatic<Toast> toast = mockStatic(Toast.class);
-             MockedStatic<Log> ignoredLog = mockStatic(Log.class))
-        {
-            toast.when(() -> Toast.makeText(eq(ContextMocked), anyString(), anyInt())).thenReturn(ToastMocked);
-
-            MyTestClass.onReceive(ContextMocked, mountIntent());
-
-            toast.verify(() -> Toast.makeText(ContextMocked, "Error: not enough space", Toast.LENGTH_LONG), times(1));
-            verify(ToastMocked, times(1)).show();
-            verify(MainConfigurationMocked, never()).storeSmilIndex(anyString());
-            verify(ContextMocked, never()).sendBroadcast(SmilIntentMocked);
-            verify(ContextMocked, times(1)).sendBroadcast(ConfigIntentMocked);
-        }
+    @Test void validatedProgramWinsAndLastGenerationSurvives() throws IOException {
+        try (var disk = space(4096)) { mount(); }
+        String index = live.resolve("index.smil").toFile().getAbsolutePath();
+        verify(settings).storeSmilIndex(index);
+        verify(change).putExtra("smil_index_path", index);
+        verify(context).sendBroadcast(change);
+        verify(receiver, never()).createIntent("com.sagiadinos.garlic.launcher.receiver.ConfigXMLReceiver");
+        assertTrue(read(live.resolve("index.smil")).contains("new"));
+        assertTrue(read(live.resolveSibling(".loopwall-usb-previous/index.smil")).contains("old"));
     }
 
-    private Intent mountIntent()
-    {
-        Intent IntentMocked = mock(Intent.class);
-        Uri UriMocked       = mock(Uri.class);
-        when(IntentMocked.getAction()).thenReturn(Intent.ACTION_MEDIA_MOUNTED);
-        when(IntentMocked.getData()).thenReturn(UriMocked);
-        when(UriMocked.getPath()).thenReturn(stick.getAbsolutePath());
-        return IntentMocked;
+    private void unchangedOnFailure() throws IOException {
+        assertThrows(IOException.class, this::mount);
+        verify(settings, never()).storeSmilIndex(any());
+        verify(context, never()).sendBroadcast(any());
+        assertTrue(read(live.resolve("index.smil")).contains("old"));
     }
 
-    private File createDir(String name)
-    {
-        File dir = new File(stick, name);
-        assertTrue(dir.mkdirs());
-        return dir;
+    @Test void outOfSpaceNeverRemovesPreviousProgramOrFallsThrough() throws IOException {
+        try (var disk = space(0)) { unchangedOnFailure(); }
     }
 
-    private File createFile(String name) throws IOException
-    {
-        File file = new File(stick, name);
-        assertTrue(file.createNewFile());
-        return file;
+    @Test void missingEntryNeverSwitches() throws IOException {
+        Files.delete(source.resolve("index.smil"));
+        unchangedOnFailure();
+    }
+
+    @Test void brokenEntryNeverSwitches() throws IOException {
+        write(source.resolve("index.smil"), "<smil><body>");
+        unchangedOnFailure();
+    }
+
+    @Test void missingLocalMediaNeverSwitches() throws IOException {
+        write(source.resolve("index.smil"), "<smil><body><img src=\"missing.jpg\"/></body></smil>");
+        unchangedOnFailure();
+    }
+
+    @Test void encodedFileNamesAndLiteralPlusAreResolvedBeforePublishing() throws IOException {
+        write(source.resolve("index.smil"), "<smil><body><img src=\"a+b%20c.jpg?rev=2\"/></body></smil>");
+        unchangedOnFailure();
+        write(source.resolve("a+b c.jpg"), "image");
+        try (var disk = space(4096)) { mount(); }
+        assertEquals("image", read(live.resolve("a+b c.jpg")));
+    }
+
+    @Test void siblingFileCannotStandInForMissingLocalDependency() throws IOException {
+        write(source.resolve("index.smil"), "<smil><body><ref src=\"../config.xml\"/></body></smil>");
+        unchangedOnFailure();
+    }
+
+    @Test void notificationFailureRollsBackFilesAndSettings() throws IOException {
+        when(settings.getSmilIndex()).thenReturn("previous");
+        doThrow(new IllegalStateException()).when(context).sendBroadcast(change);
+        try (var disk = space(4096)) { assertThrows(IOException.class, this::mount); }
+        verify(settings).storeSmilIndex("previous");
+        assertTrue(read(live.resolve("index.smil")).contains("old"));
+    }
+
+    @Test void interruptedRenameRestoresLastKnownGoodDirectory() throws IOException {
+        Files.move(live, live.resolveSibling(".loopwall-usb-previous"));
+        Files.createDirectories(live);
+        Files.createDirectories(live.resolveSibling(".loopwall-usb-pending"));
+        new UsbProgramStore(live.toFile(), new CopyHandler()).recover();
+        assertTrue(read(live.resolve("index.smil")).contains("old"));
+        assertFalse(Files.exists(live.resolveSibling(".loopwall-usb-pending")));
     }
 }

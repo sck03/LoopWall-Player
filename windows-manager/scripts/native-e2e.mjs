@@ -237,7 +237,7 @@ try {
 
   await step('Local webpage preview resolves relative CSS and script', 'ui+backend', async () => {
     await navigate('素材资源');
-    await page.locator('.asset-card').filter({ hasText: '离线网页验证' }).click();
+    await page.locator('.source-row').filter({ hasText: '离线网页验证' }).click();
     await page.getByRole('button', { name: '预览内容', exact: true }).click();
     const frame = page.frameLocator('.preview-content iframe');
     await frame.getByText('相对资源脚本已加载', { exact: true }).waitFor();
@@ -265,7 +265,7 @@ try {
   });
 
   await step('Image preview decodes the actual local asset', 'ui+backend', async () => {
-    await page.locator('.asset-card').filter({ hasText: '验证图片.svg' }).click();
+    await page.locator('.source-row').filter({ hasText: '验证图片.svg' }).click();
     await page.getByRole('button', { name: '预览内容', exact: true }).click();
     await page.locator('.preview-content img').waitFor();
     await page.waitForFunction(() => { const image = document.querySelector('.preview-content img'); return image?.complete && image.naturalWidth > 0; });
@@ -275,7 +275,7 @@ try {
   });
 
   await step('Native H.264 video metadata, playback and seek', 'ui+backend+native-media', async () => {
-    await page.locator('.asset-card').filter({ hasText: '原创 H.264 测试视频' }).click();
+    await page.locator('.source-row').filter({ hasText: '原创 H.264 测试视频' }).click();
     await page.getByRole('button', { name: '预览内容', exact: true }).click();
     const video = page.locator('.preview-content video');
     await video.waitFor();
@@ -303,7 +303,7 @@ try {
     await screenshot('05b-native-video-preview');
     await page.getByRole('button', { name: '关闭预览', exact: true }).click();
     // Preserve subsequent playlist test's intended image selection.
-    await page.locator('.asset-card').filter({ hasText: '验证图片.svg' }).click();
+    await page.locator('.source-row').filter({ hasText: '验证图片.svg' }).click();
     return { ...metadata, progressedTo, soughtTo, audioTrack: 'none (source fixture)', source: 'original 4s H.264 Baseline fixture' };
   });
 
@@ -321,12 +321,12 @@ try {
     await fields.locator('.weekdays').getByRole('button', { name: '一', exact: true }).click();
     await fields.locator('.weekdays').getByRole('button', { name: '三', exact: true }).click();
     await fields.getByLabel('重叠时的优先级（高数值优先）', { exact: true }).fill('20');
-    await fields.getByText('此时段跨午夜，结束于次日。', { exact: true }).waitFor();
+    await fields.getByText('跨午夜，结束于次日。日期与星期按开始日计算。', { exact: true }).waitFor();
     await navigate('播放排期');
-    const row = page.locator('.schedule-table tbody tr').filter({ hasText: '验证附加分区' });
+    const row = page.locator('.schedule-row').filter({ hasText: '验证附加分区' });
     assert.equal(await row.count(), 1);
     assert.match(await row.innerText(), /22:00.*02:00/s);
-    assert.match(await row.innerText(), /一 \/ 三/);
+    assert.match(await row.innerText(), /一、三/);
     assert.match(await row.innerText(), /20/);
     await screenshot('06-native-schedule');
   });
@@ -417,7 +417,9 @@ try {
       await page.locator('.device-info-strip').waitFor({ timeout: 45000 });
       const info = await page.locator('.device-info-strip').innerText();
       assert.match(info, /Android/);
-      const rows = await page.locator('.file-table tbody tr').count();
+      const rendered = page.locator('.file-virtual [role="listitem"]');
+      const rows = Number(await rendered.first().getAttribute("aria-setsize"));
+      assert.ok(await rendered.count() <= rows, "Only visible rows and the scroll buffer are mounted");
       assert.ok(rows > 0, 'Expected actual files in existing player storage directory');
       const listed = await invoke('list_directory', { config: fixture.device, path: fixture.device.root });
       assert.ok(Array.isArray(listed) && listed.length > 0);

@@ -1,0 +1,37 @@
+.publish-grid { display:grid; flex:1; min-height:410px; grid-template-columns:minmax(0,1fr) clamp(338px,29vw,440px); gap:14px; }
+.xml-panel,.publish-settings { display:flex; flex-direction:column; min-height:0; min-width:0; }
+.xml-panel > .empty { flex:1; padding:12px; overflow:auto; }
+.xml-panel .panel-heading { flex-wrap:wrap; }
+.xml-search { display:flex; align-items:center; padding:8px 14px; gap:8px; border-bottom:1px solid var(--line); font-size:14px; color:#5e7680; }
+.xml-search input { flex:1; padding-block:7px; }
+.xml-search > svg { flex:none; }
+.xml-editor { flex:1; min-height:0; resize:none; border:0; border-radius:0; padding:15px; line-height:1.65; font-size:14px; color:#355b54; font-family:Consolas,"Cascadia Code",monospace; background:#f8fbfa; white-space:pre; tab-size:2; }
+.xml-editor:focus-visible { outline:2px solid #a2d5c8; outline-offset:-2px; }
+.xml-footer { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 14px; font-size:14px; border-top:1px solid var(--line); color:#54707c; }
+.publish-fields { min-height:0; overflow:auto; flex:1; padding:14px 16px; }
+.publish-fields > strong { display:block; margin-bottom:12px; color:var(--teal-dark); overflow-wrap:anywhere; }
+.publish-fields summary { color:#425e68; margin:8px 0; }
+.publish-buttons { display:grid; gap:8px; padding:10px 15px 14px; border-top:1px solid var(--line); }
+.publish-buttons .check-row { margin:0; padding-block:3px; }
+.publish-warnings { padding:12px; margin-top:12px; background:#fffaea; font-size:14px; color:#89510c; border-radius:7px; overflow-wrap:anywhere; }
+.publish-warnings b { display:flex; align-items:center; gap:6px; }
+.publish-warnings ul { padding-inline-start:20px; margin:6px 0 0; line-height:1.55; }
+.success-note {
+  display: flex;
+  gap: 7px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #176b56;
+  margin-top: 15px;
+  overflow-wrap: anywhere;
+  align-items: flex-start;
+}
+.success-note svg {
+  flex-shrink: 0;
+}
+
+@media (max-width:960px) {
+  .publish-grid { display:flex; flex-direction:column; flex:none; }
+  .xml-panel { height:450px; }
+  .publish-settings { flex:none; }
+}

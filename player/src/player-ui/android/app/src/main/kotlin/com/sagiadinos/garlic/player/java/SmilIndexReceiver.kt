@@ -21,10 +21,15 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 
-class SmilIndexReceiver(private val taken: (String) -> Unit) : BroadcastReceiver() {
+internal class SmilIndexReceiver(private val requests: IndexRequests) : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action != ACTION) return
-        intent.getStringExtra("smil_index_path")?.takeIf { it.isNotEmpty() }?.let(taken)
+        val query = intent.getStringExtra("loopwall_check_index")
+        val status = if (query != null) requests.check(query) else {
+            val path = intent.getStringExtra("smil_index_path") ?: return
+            requests.submit(path)
+        }
+        if (isOrderedBroadcast) resultCode = status.code
     }
 
     companion object {

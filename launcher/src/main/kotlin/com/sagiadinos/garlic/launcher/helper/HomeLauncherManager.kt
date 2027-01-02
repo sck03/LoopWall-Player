@@ -30,5 +30,4 @@ class HomeLauncherManager(private val context: Context, private val intent: Inte
     }
 
     fun becomeHomeActivity(owner: DeviceOwner) { owner.addPersistentPreferredActivity() }
-    fun restoreHomeActivity(owner: DeviceOwner) { owner.clearMainPackageFromPersistent() }
 }

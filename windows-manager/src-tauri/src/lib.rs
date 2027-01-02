@@ -5,65 +5,52 @@ mod local;
 mod model;
 mod preview;
 mod programs;
+mod project_io;
 mod smil;
 mod storage;
 
 use model::{DeviceConfig, Project};
 use tauri::Manager;
 
-#[tauri::command]
-fn compile_smil(project: Project) -> Result<smil::CompileResult, String> {
-    smil::compile_project(&project)
-}
-#[tauri::command]
-fn import_smil(xml: String) -> Result<Project, String> {
-    smil::import_smil(&xml)
-}
-#[tauri::command]
-fn validate_smil(xml: String) -> Result<bool, String> {
-    smil::validate_xml(&xml)?;
-    Ok(true)
+async fn background<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn read_text(path: String) -> Result<String, String> {
-    local::read_text(&path)
+async fn compile_smil(project: Project) -> Result<smil::CompileResult, String> {
+    background(move || smil::compile_project(&project)).await
 }
 #[tauri::command]
-fn write_text(path: String, content: String) -> Result<(), String> {
-    local::write_text(&path, &content)
+async fn import_smil(xml: String) -> Result<Project, String> {
+    background(move || smil::import_smil(&xml)).await
 }
 #[tauri::command]
-fn save_project(path: String, mut project: Project) -> Result<(), String> {
-    if let Some(parent) = std::path::Path::new(&path).parent() {
-        for asset in &mut project.assets {
-            if let Ok(relative) = std::path::Path::new(&asset.source).strip_prefix(parent) {
-                asset.source = relative.to_string_lossy().replace('\\', "/");
-            }
-        }
-    }
-    let json = serde_json::to_string_pretty(&project).map_err(|e| e.to_string())?;
-    local::write_text(&path, &json)
+async fn validate_smil(xml: String) -> Result<bool, String> {
+    background(move || smil::validate_xml(&xml).map(|_| true)).await
 }
 #[tauri::command]
-fn load_project(path: String) -> Result<Project, String> {
-    let mut project: Project = serde_json::from_str(&local::read_text(&path)?)
-        .map_err(|e| format!("工程格式错误：{e}"))?;
-    if project.version != 1 {
-        return Err(format!("不支持工程版本 {}", project.version));
-    }
-    if let Some(parent) = std::path::Path::new(&path).parent() {
-        for asset in &mut project.assets {
-            if !asset.source.is_empty()
-                && !asset.source.starts_with("http://")
-                && !asset.source.starts_with("https://")
-                && !std::path::Path::new(&asset.source).is_absolute()
-            {
-                asset.source = parent.join(&asset.source).to_string_lossy().into();
-            }
-        }
-    }
-    Ok(project)
+async fn read_text(path: String) -> Result<String, String> {
+    background(move || local::read_text(&path)).await
+}
+#[tauri::command]
+async fn write_text(path: String, content: String) -> Result<(), String> {
+    background(move || local::write_text(&path, &content)).await
+}
+#[tauri::command]
+async fn save_project(path: String, project: Project) -> Result<(), String> {
+    background(move || project_io::save(&path, project)).await
+}
+#[tauri::command]
+async fn load_project(path: String) -> Result<Project, String> {
+    background(move || project_io::load(&path)).await
+}
+#[tauri::command]
+async fn missing_sources(assets: Vec<model::Asset>) -> Result<Vec<String>, String> {
+    background(move || Ok(local::missing_sources(&assets))).await
 }
 #[tauri::command]
 async fn inspect_asset(path: String, entry: Option<String>) -> Result<local::AssetInfo, String> {
@@ -135,20 +122,22 @@ macro_rules! blocking_command {
 }
 blocking_command!(connect_device(config: DeviceConfig) -> device::DeviceInfo);
 blocking_command!(list_directory(config: DeviceConfig, path: String) -> Vec<device::RemoteEntry>);
+blocking_command!(list_backups(config: DeviceConfig) -> Vec<device::Backup>);
+blocking_command!(remove_backups(config: DeviceConfig, paths: Vec<String>, keep: usize) -> usize);
 blocking_command!(directory_usage(config: DeviceConfig, path: String) -> String);
 blocking_command!(create_directory(config: DeviceConfig, path: String) -> ());
 blocking_command!(move_remote(config: DeviceConfig, from: String, to: String) -> ());
 blocking_command!(delete_remote(config: DeviceConfig, path: String) -> ());
 blocking_command!(upload_path(config: DeviceConfig, local: String, remote: String) -> ());
 blocking_command!(download_path(config: DeviceConfig, remote: String, local: String) -> ());
-blocking_command!(apply_player(config: DeviceConfig, smil_path: String) -> ());
+blocking_command!(apply_player(config: DeviceConfig, smil_path: String) -> String);
 
 #[tauri::command]
 async fn list_android_releases(
     include_prerelease: bool,
 ) -> Result<Vec<app_catalog::CatalogRelease>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        app_catalog::list_android_releases(include_prerelease)
+        device::with_task(|| app_catalog::list_android_releases(include_prerelease))
     })
     .await
     .map_err(|error| error.to_string())?
@@ -162,7 +151,7 @@ async fn download_android_asset(
 ) -> Result<app_catalog::DownloadedApk, String> {
     let data_dir = state.data_dir.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        app_catalog::download_android_asset(&data_dir, release_id, asset_id)
+        device::with_task(|| app_catalog::download_android_asset(&data_dir, release_id, asset_id))
     })
     .await
     .map_err(|error| error.to_string())?
@@ -288,20 +277,38 @@ async fn deploy_project(
     project: Project,
     xml: String,
     apply: bool,
+    include_unused: Option<bool>,
 ) -> Result<device::DeployResult, String> {
     use tauri::Emitter;
-    smil::validate_xml(&xml)?;
     let _ = app.emit(
         "task-progress",
         serde_json::json!({"message":"开始检查资源与设备目录…"}),
     );
     let temp_dir = app.state::<storage::StoragePaths>().temp_dir.clone();
+    let reporter = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        device::with_task(|| device::deploy_project(&config, &project, &xml, apply, &temp_dir))
+        device::with_task(|| {
+            device::deploy_project(
+                &config,
+                &project,
+                &xml,
+                apply,
+                &temp_dir,
+                include_unused.unwrap_or(false),
+                |message| {
+                    let _ = reporter.emit("task-progress", serde_json::json!({"message":message}));
+                },
+            )
+        })
     })
     .await
     .map_err(|e| e.to_string())?;
-    let _=app.emit("task-progress",serde_json::json!({"message":if result.is_ok(){"投放任务完成"}else{"投放失败，请查看错误并重试"}}));
+    let message = match &result {
+        Err(_) => "投放失败，请查看错误并重试",
+        Ok(receipt) if receipt.application_error.is_some() => "上传完成，请检查播放器并重试应用",
+        Ok(_) => "投放任务完成",
+    };
+    let _ = app.emit("task-progress", serde_json::json!({"message":message}));
     result
 }
 
@@ -369,6 +376,7 @@ pub fn run() {
             save_project,
             load_project,
             inspect_asset,
+            missing_sources,
             extract_zip,
             preview_url,
             open_external,
@@ -387,6 +395,8 @@ pub fn run() {
             connect_device,
             list_directory,
             directory_usage,
+            list_backups,
+            remove_backups,
             create_directory,
             move_remote,
             delete_remote,

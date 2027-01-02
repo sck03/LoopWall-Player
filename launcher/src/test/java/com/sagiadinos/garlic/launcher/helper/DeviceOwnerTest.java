@@ -49,32 +49,6 @@ class DeviceOwnerTest
     }
 
     @Test
-    void makeDeviceOwner() throws IOException
-    {
-        DeviceOwner MyTestClass = createClass();
-        ShellExecute ShellExecuteMocked = mock(ShellExecute.class);
-        when(ShellExecuteMocked.executeAsRoot(anyString())).thenReturn(true);
-
-        assertTrue(MyTestClass.makeDeviceOwner(ShellExecuteMocked));
-        verify(ShellExecuteMocked, times(1)).executeAsRoot("dpm set-device-owner com.sagiadinos.garlic.launcher/.receiver.AdminReceiver");
-    }
-
-    @Test
-    void makeDeviceOwnerFails()
-    {
-        DeviceOwner MyTestClass = createClass();
-        ShellExecute ShellExecuteMocked = mock(ShellExecute.class);
-        when(ShellExecuteMocked.executeAsRoot(anyString())).thenReturn(false);
-        when(ShellExecuteMocked.getErrorText()).thenReturn("error");
-
-        try (MockedStatic<Log> ignored = mockStatic(Log.class))
-        {
-            assertFalse(MyTestClass.makeDeviceOwner(ShellExecuteMocked));
-        }
-        verify(ShellExecuteMocked, times(1)).getErrorText();
-    }
-
-    @Test
     void activateRestrictions()
     {
         DeviceOwner MyTestClass = createClass();
@@ -127,7 +101,7 @@ class DeviceOwnerTest
         // no return value necessary
         createClass();
         when(DevicePolicyManagerMocked.isDeviceOwnerApp(DeviceOwner.LAUNCHER_PACKAGE_NAME)).thenReturn(true);
-        DeviceOwner.reboot(DevicePolicyManagerMocked, DeviceAdminMocked);
+        assertTrue(DeviceOwner.reboot(DevicePolicyManagerMocked, DeviceAdminMocked));
         verify(DevicePolicyManagerMocked, times(1)).reboot(DeviceAdminMocked);
     }
 
@@ -170,7 +144,7 @@ class DeviceOwnerTest
         // class is static, so we need the DevicePolicyManagerMocked  and DeviceAdminMocked
         // no return value necessary
         createClass();
-        DeviceOwner.reboot(null, DeviceAdminMocked);
+        assertFalse(DeviceOwner.reboot(null, DeviceAdminMocked));
         verify(DevicePolicyManagerMocked, never()).reboot(DeviceAdminMocked);
         verify(DevicePolicyManagerMocked, never()).isDeviceOwnerApp(DeviceOwner.LAUNCHER_PACKAGE_NAME);
     }
@@ -182,7 +156,7 @@ class DeviceOwnerTest
         // no return value necessary
         createClass();
         when(DevicePolicyManagerMocked.isDeviceOwnerApp(DeviceOwner.LAUNCHER_PACKAGE_NAME)).thenReturn(false);
-        DeviceOwner.reboot(DevicePolicyManagerMocked, DeviceAdminMocked);
+        assertFalse(DeviceOwner.reboot(DevicePolicyManagerMocked, DeviceAdminMocked));
         verify(DevicePolicyManagerMocked, never()).reboot(DeviceAdminMocked);
         verify(DevicePolicyManagerMocked, times(1)).isDeviceOwnerApp(DeviceOwner.LAUNCHER_PACKAGE_NAME);
     }
@@ -195,24 +169,6 @@ class DeviceOwnerTest
         verify(DevicePolicyManagerMocked, times(1)).addPersistentPreferredActivity(DeviceAdminMocked, IntentFilterMocked, MainActivityComponentMocked);
         verify(IntentFilterMocked, times(1)).addCategory(Intent.CATEGORY_DEFAULT);
         verify(IntentFilterMocked, times(1)).addCategory(Intent.CATEGORY_HOME);
-    }
-
-    @Test
-    void clearMainPackageFromPersistent()
-    {
-        DeviceOwner MyTestClass = createClass();
-        when(DevicePolicyManagerMocked.isDeviceOwnerApp(DeviceOwner.LAUNCHER_PACKAGE_NAME)).thenReturn(true);
-        MyTestClass.clearMainPackageFromPersistent();
-        verify(DevicePolicyManagerMocked, times(1)).clearPackagePersistentPreferredActivities(DeviceAdminMocked, DeviceOwner.LAUNCHER_PACKAGE_NAME);
-    }
-
-    @Test
-    void clearMainPackageFromPersistentNoDeviceOwner()
-    {
-        DeviceOwner MyTestClass = createClass();
-        when(DevicePolicyManagerMocked.isDeviceOwnerApp(DeviceOwner.LAUNCHER_PACKAGE_NAME)).thenReturn(false);
-        MyTestClass.clearMainPackageFromPersistent();
-        verify(DevicePolicyManagerMocked, never()).clearPackagePersistentPreferredActivities(DeviceAdminMocked, DeviceOwner.LAUNCHER_PACKAGE_NAME);
     }
 
     @Test

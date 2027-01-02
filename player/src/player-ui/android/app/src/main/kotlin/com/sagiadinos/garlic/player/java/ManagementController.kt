@@ -13,6 +13,7 @@ import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.util.concurrent.Executors
 import java.util.concurrent.FutureTask
+import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /** Bound to the Player. Closing the port never stops a local return timer. */
@@ -23,7 +24,10 @@ class ManagementController(
     private val preview: PlaybackPreview,
 ) : AutoCloseable {
     private val prefs = activity.getSharedPreferences("loopwall-management", Context.MODE_PRIVATE)
-    private val control = Executors.newSingleThreadScheduledExecutor()
+    private val control = ScheduledThreadPoolExecutor(1).apply {
+        setExecuteExistingDelayedTasksAfterShutdownPolicy(false)
+        removeOnCancelPolicy = true
+    }
     private val timer = Executors.newSingleThreadScheduledExecutor()
     private var dialog: ManagementDialog? = null
     @Volatile private var stopped = false
@@ -52,15 +56,21 @@ class ManagementController(
 
     init {
         ManagementProvisioning.active.set(this)
-        control.execute {
-            try {
-                initialize()
-                if (prefs.getBoolean("enabled", false)) start(port)
-            } catch (_: Exception) {
-                error = activity.getString(R.string.management_storage_error)
-            }
-        }
+        control.execute { restoreStorage(2) }
         timer.scheduleWithFixedDelay(::tick, 1, 2, TimeUnit.SECONDS)
+    }
+
+    // Only the control executor initializes storage. Keep local return timers independent of LAN access.
+    private fun restoreStorage(delay: Long) {
+        if (stopped || library != null) return
+        try {
+            initialize()
+            error = ""
+            if (!stopped && prefs.getBoolean("enabled", false) && server?.open != true) start(port)
+        } catch (_: Exception) {
+            error = activity.getString(R.string.management_storage_error)
+            if (!stopped) control.schedule({ restoreStorage(minOf(60, delay * 2)) }, delay, TimeUnit.SECONDS)
+        }
     }
 
     private fun initialize(): ProgramLibrary {
@@ -128,13 +138,16 @@ class ManagementController(
         } catch (failure: Exception) {
             val kind = failure.javaClass.simpleName
             Log.w("LoopWall-LAN", "LAN startup failed ($kind)")
-            val message = if (identity == null) R.string.management_identity_error else R.string.management_port_error
-            error = activity.getString(message, kind)
+            error = when {
+                library == null -> activity.getString(R.string.management_storage_error)
+                identity == null -> activity.getString(R.string.management_identity_error, kind)
+                else -> activity.getString(R.string.management_port_error, kind)
+            }
         } finally { busy = false }
     }
 
     fun enable(number: Int) {
-        if (busy || server?.open == true) return
+        if (stopped || busy || server?.open == true) return
         busy = true
         control.execute { start(number) }
     }
@@ -160,6 +173,7 @@ class ManagementController(
     }.get(20, TimeUnit.SECONDS)
 
     fun disable() {
+        if (stopped || busy) return
         busy = true
         control.execute {
             server?.close()
@@ -171,6 +185,7 @@ class ManagementController(
     }
 
     fun revoke() {
+        if (stopped || busy) return
         busy = true
         control.execute {
             try {
@@ -183,6 +198,7 @@ class ManagementController(
     }
 
     override fun close() {
+        if (stopped) return
         stopped = true
         ManagementProvisioning.active.compareAndSet(this, null)
         dialog?.dismiss()

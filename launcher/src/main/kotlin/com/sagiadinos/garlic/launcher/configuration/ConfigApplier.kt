@@ -15,7 +15,7 @@ class ConfigApplier(private val context: Context, private val config: MainConfig
     }
 
     private fun apply(model: ConfigXMLModel, xml: String) {
-        model.parseConfigXml(xml)
+        if (!model.parseConfigXml(xml)) throw IOException("Invalid configuration document")
         val system = SystemSettings(context, config, ShellExecute(Runtime.getRuntime()))
         if (model.hasVolume()) {
             config.storeVolume(model.volume)

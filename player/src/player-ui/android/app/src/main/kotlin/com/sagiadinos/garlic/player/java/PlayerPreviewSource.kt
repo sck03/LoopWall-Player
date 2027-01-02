@@ -19,7 +19,7 @@ internal class PlayerPreviewSource(
     private val black: View,
     private val compositor: PlaybackCompositor,
     private val stopped: () -> Boolean,
-) : PlaybackPreview {
+) : ThumbnailPreview {
     // Accessed only by the main thread. A timed-out PixelCopy keeps ownership until its callback
     // returns, so a faulty surface can never accumulate pending copies on repeated refreshes.
     private var rendering = false
@@ -41,7 +41,7 @@ internal class PlayerPreviewSource(
         else -> DisplayState.SHOWING
     }
 
-    private fun start(result: CompletableFuture<Render?>) {
+    private fun start(result: CompletableFuture<Render?>, edge: Int) {
         if (result.isDone) return
         if (!visible() || rendering) {
             result.complete(null)
@@ -57,21 +57,25 @@ internal class PlayerPreviewSource(
         val at = System.currentTimeMillis()
         fun active() = !result.isDone && visible() && width == stage.width && height == stage.height
         rendering = true
-        compositor.render(PreviewFrame.MAX_EDGE, ::active) { bitmap, missing ->
+        compositor.render(edge, ::active) { bitmap, missing ->
             rendering = false
             if (bitmap == null || !active()) {
                 bitmap?.recycle()
                 result.complete(null)
-            } else if (!result.complete(Render(at, width, height, state, video, missing, bitmap))) {
+            } else if (!result.complete(Render(at, if (edge < PreviewFrame.MAX_EDGE) bitmap.width else width,
+                if (edge < PreviewFrame.MAX_EDGE) bitmap.height else height, state, video, missing, bitmap))) {
                 bitmap.recycle() // Timeout or disconnect won the race.
             }
         }
     }
 
-    override fun capture(): PreviewFrame {
+    override fun capture() = capture(PreviewFrame.MAX_EDGE)
+    override fun thumbnail() = capture(480)
+
+    private fun capture(edge: Int): PreviewFrame {
         val result = CompletableFuture<Render?>()
         val unavailable = stage.context.getString(R.string.preview_unavailable)
-        if (!ui.post { start(result) }) throw IOException(unavailable)
+        if (!ui.post { start(result, edge) }) throw IOException(unavailable)
         val render = try {
             result.get(4, TimeUnit.SECONDS) ?: throw IOException(unavailable)
         } catch (_: TimeoutException) {

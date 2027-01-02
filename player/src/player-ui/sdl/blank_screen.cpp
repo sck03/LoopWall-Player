@@ -27,7 +27,8 @@ namespace player
 
     void BlankScreen::begin(int instance, std::string_view standby_mode, const Remaining &remaining)
     {
-        covering.insert(instance);
+        if (!covering.insert(instance).second)
+            return;
         if (standby_mode != cfg::standby_partially && standby_mode != cfg::standby_deep)
             return;
         if (control == nullptr)
@@ -40,23 +41,18 @@ namespace player
             if (auto rest = remaining ? remaining() : std::nullopt)
             {
                 control->deepStandby(*rest);
-                active[instance] = false; // the supervisor wakes the device
                 return;
             }
             std::cerr << "blankScreen: deep standby without a planned end, the screen goes off instead\n";
         }
-        control->screenOff();
-        active[instance] = true;
+        if (active.insert(instance).second && active.size() == 1)
+            control->screenOff();
     }
 
     void BlankScreen::end(int instance)
     {
         covering.erase(instance);
-        auto it = active.find(instance);
-        if (it == active.end())
-            return;
-        if (it->second && control != nullptr)
+        if (active.erase(instance) && active.empty() && control != nullptr)
             control->screenOn();
-        active.erase(it);
     }
 }

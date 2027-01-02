@@ -441,6 +441,25 @@ TEST_CASE("player settings: read, an invalid index URI is not stored")
     CHECK(f.runtime->changePlayerSettings(next).error() == "invalid port");
 }
 
+TEST_CASE("reapplying the same local index reads the replacement SMIL")
+{
+    Fixture f;
+    f.serve("http://hub/a.jpg", "jpg", "image/jpeg");
+    REQUIRE(f.runtime->start().has_value());
+    PlayerSettings next = f.runtime->playerSettings();
+    next.index_uri      = "/sdcard/demo/index.smil";
+    f.write(next.index_uri, indexText(R"x(<img xml:id="before" src="http://hub/a.jpg" dur="30s"/>)x"));
+    REQUIRE(f.runtime->changePlayerSettings(next).has_value());
+    f.run(1s);
+    REQUIRE(f.instances.contains("before"));
+
+    f.write(next.index_uri, indexText(R"x(<img xml:id="after" src="http://hub/a.jpg" dur="30s"/>)x"));
+    REQUIRE(f.runtime->changePlayerSettings(next).has_value());
+    f.run(1s);
+    CHECK(f.runtime->playerSettings().index_uri == next.index_uri);
+    CHECK(f.instances.contains("after"));
+}
+
 TEST_CASE("player settings: stored, the user agent follows the name, the index is loaded again")
 {
     Fixture f;
@@ -781,7 +800,11 @@ TEST_CASE("the first resource log after 5 minutes has the CPU load, measured sin
     f.run(301s);
     std::string log = f.debugLog();
     REQUIRE(log.contains(") cpu ")); // the load of the player after the threads, not the temperature
+#if !defined(__EMSCRIPTEN__) && (defined(__linux__) || defined(__APPLE__) || defined(_WIN32))
     CHECK_FALSE(log.contains(") cpu - "));
+#else
+    CHECK(log.contains(") cpu - ")); // platform_none has no process counters
+#endif
 }
 
 TEST_CASE("stop(): StopMedia comes with the next poll, nextDeadline is at once")
@@ -859,7 +882,11 @@ TEST_CASE("system report: cpuUsage is the load since the previous system report,
     for (const std::string &body : bodies)
     {
         CHECK(body.contains("<cpuUsage>"));
+#if !defined(__EMSCRIPTEN__) && (defined(__linux__) || defined(__APPLE__) || defined(_WIN32))
         CHECK_FALSE(body.contains("<cpuUsage></cpuUsage>"));
+#else
+        CHECK(body.contains("<cpuUsage></cpuUsage>"));
+#endif
     }
 }
 

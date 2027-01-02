@@ -112,7 +112,12 @@ fn jpeg_dimensions(bytes: &[u8]) -> Result<(u32, u32), String> {
     Err(invalid())
 }
 
-fn read_frame(stream: &mut impl Read, header: Value) -> Result<Value, String> {
+struct ValidatedFrame {
+    metadata: Value,
+    jpeg: zeroize::Zeroizing<Vec<u8>>,
+}
+
+fn read_frame(stream: &mut impl Read, header: Value) -> Result<ValidatedFrame, String> {
     let frame: Frame = serde_json::from_value(header).map_err(|_| invalid())?;
     frame.validate()?;
     let mut bytes = zeroize::Zeroizing::new(vec![0; frame.size]);
@@ -128,15 +133,14 @@ fn read_frame(stream: &mut impl Read, header: Value) -> Result<Value, String> {
     }
     let mut reply = serde_json::to_value(frame).map_err(|_| invalid())?;
     reply["source"] = json!("application");
-    reply["dataUrl"] = json!(format!(
-        "data:image/jpeg;base64,{}",
-        STANDARD.encode(&*bytes)
-    ));
-    Ok(json!({"preview": reply}))
+    Ok(ValidatedFrame {
+        metadata: reply,
+        jpeg: bytes,
+    })
 }
 
-fn apply_screen(reply: &mut Value, capture: Result<screen::Screen, screen::Error>) {
-    let preview = &mut reply["preview"];
+fn display_frame(frame: ValidatedFrame, capture: Result<screen::Screen, screen::Error>) -> Value {
+    let mut preview = frame.metadata;
     match capture {
         Ok(screen) => {
             // Playback state/progress came from TLS shortly before this display
@@ -148,22 +152,37 @@ fn apply_screen(reply: &mut Value, capture: Result<screen::Screen, screen::Error
             preview["dataUrl"] = json!(screen.data_url);
             preview["source"] = json!("screen");
         }
-        Err(error) => preview["screenError"] = json!(error.message()),
+        Err(error) => {
+            preview["screenError"] = json!(error.message());
+            preview["dataUrl"] = Value::String(format!(
+                "data:image/jpeg;base64,{}",
+                STANDARD.encode(&*frame.jpeg)
+            ));
+        }
     }
+    json!({"preview": preview})
 }
 
 pub fn fetch(
     address: SocketAddr,
     access: &Access,
     config: Option<&DeviceConfig>,
+    thumbnail: bool,
 ) -> Result<Value, String> {
     let _capture = CAPTURE.try_lock().map_err(|_| "正在获取画面，请稍后刷新")?;
-    let (mut channel, header) = transport::preview(address, access)?;
+    let (mut channel, header) = transport::preview(address, access, thumbnail)?;
     // Never reach ADB after any TLS authentication, metadata or image failure.
-    let mut reply = read_frame(&mut channel, header)?;
+    let frame = read_frame(&mut channel, header)?;
     drop(channel);
-    apply_screen(&mut reply, screen::capture(address, config));
-    Ok(reply)
+    if thumbnail || config.is_none() {
+        let mut preview = frame.metadata;
+        preview["dataUrl"] = Value::String(format!(
+            "data:image/jpeg;base64,{}",
+            STANDARD.encode(&*frame.jpeg)
+        ));
+        return Ok(json!({"preview":preview}));
+    }
+    Ok(display_frame(frame, screen::capture(address, config)))
 }
 
 #[cfg(test)]
@@ -190,7 +209,9 @@ mod tests {
         let bytes = jpeg(960, 540);
         let mut metadata = header(bytes.len());
         metadata["unexpectedPath"] = json!("private fixture path");
-        let reply = read_frame(&mut Cursor::new(&bytes), metadata).unwrap();
+        let frame = read_frame(&mut Cursor::new(&bytes), metadata).unwrap();
+        assert!(frame.metadata.get("dataUrl").is_none());
+        let reply = display_frame(frame, Err(screen::Error::Unconfigured));
         assert_eq!(reply["preview"]["video"]["positionMs"], 1200);
         assert_eq!(reply["preview"]["state"], "showing");
         assert_eq!(reply["preview"]["source"], "application");
@@ -260,9 +281,10 @@ mod tests {
     #[test]
     fn screen_success_keeps_authenticated_playback_state_and_timestamp() {
         let bytes = jpeg(960, 540);
-        let mut reply = read_frame(&mut Cursor::new(&bytes), header(bytes.len())).unwrap();
-        apply_screen(
-            &mut reply,
+        let frame = read_frame(&mut Cursor::new(&bytes), header(bytes.len())).unwrap();
+        assert!(frame.metadata.get("dataUrl").is_none());
+        let reply = display_frame(
+            frame,
             Ok(screen::Screen {
                 data_url: "data:image/png;base64,fixture".into(),
                 width: 1080,
@@ -291,9 +313,13 @@ mod tests {
             screen::Error::Limit,
             screen::Error::Invalid,
         ] {
-            let mut reply = read_frame(&mut Cursor::new(&bytes), header(bytes.len())).unwrap();
-            let original = reply["preview"].clone();
-            apply_screen(&mut reply, Err(error));
+            let frame = read_frame(&mut Cursor::new(&bytes), header(bytes.len())).unwrap();
+            let mut original = frame.metadata.clone();
+            original["dataUrl"] = json!(format!(
+                "data:image/jpeg;base64,{}",
+                STANDARD.encode(&bytes)
+            ));
+            let mut reply = display_frame(frame, Err(error));
             let message = reply["preview"]
                 .as_object_mut()
                 .unwrap()

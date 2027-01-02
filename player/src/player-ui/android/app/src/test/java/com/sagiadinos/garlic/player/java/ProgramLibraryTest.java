@@ -146,6 +146,42 @@ public class ProgramLibraryTest
         assertEquals(original, current);
     }
 
+    @Test public void interruptedRegistrationIsRecoveredOnlyAfterFullVerification() throws Exception
+    {
+        upload(A, "image", null);
+        upload(B, "image", null);
+        File asset = library.resolve(B, "media/01/图 片.jpg");
+        Files.write(asset.toPath(), "WRONG".getBytes(StandardCharsets.UTF_8));
+        memory.clear();
+        library = new ProgramLibrary(storage, old, state, player);
+        assertEquals(2, library.snapshot().getJSONArray("programs").length());
+        assertEquals("相同标题", new JSONObject(memory.get("program." + A)).getString("name"));
+        assertFalse(memory.containsKey("program." + B));
+        assertTrue(asset.exists());
+        library.play(A, 0);
+        assertTrue(current.contains(A));
+    }
+
+    @Test public void partialPreferenceDoesNotLeakABrokenEntry() throws Exception
+    {
+        upload(A, "image", null);
+        memory.put("program." + A, new JSONObject().put("id", A).toString());
+        assertEquals(1, library.snapshot().getJSONArray("programs").length());
+        library = new ProgramLibrary(storage, old, state, player);
+        assertEquals(2, library.snapshot().getJSONArray("programs").length());
+        assertEquals("相同标题", new JSONObject(memory.get("program." + A)).getString("name"));
+    }
+
+    @Test public void legacyDirectoryWithVerifiedManifestCanRecoverWithoutPreferences() throws Exception
+    {
+        upload(A, "image", null);
+        Files.delete(new File(storage.getRoot(), A + "/.program.json").toPath());
+        memory.clear();
+        library = new ProgramLibrary(storage, old, state, player);
+        assertEquals(2, library.snapshot().getJSONArray("programs").length());
+        assertTrue(library.resolve(A, "index.smil").exists());
+    }
+
     @Test public void validatePathsAndProtectSharedDirectories() throws Exception
     {
         for (String path : new String[]{"/sdcard/a", "media/../x", "media/a//b", "media/.", "media/x\\a",

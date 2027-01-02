@@ -26,8 +26,8 @@ import com.sagiadinos.garlic.launcher.helper.TaskExecutionReport
 class RebootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action != "com.sagiadinos.garlic.launcher.receiver.RebootReceiver") return
-        TaskExecutionReport.append(intent.getStringExtra("task_id").orEmpty(), "completed")
-        DeviceOwner.reboot(context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager,
+        val accepted = DeviceOwner.reboot(context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager,
             ComponentName(context, AdminReceiver::class.java))
+        TaskExecutionReport.append(intent.getStringExtra("task_id").orEmpty(), if (accepted) "completed" else "aborted")
     }
 }

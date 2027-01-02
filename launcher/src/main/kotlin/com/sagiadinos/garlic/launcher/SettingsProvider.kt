@@ -68,6 +68,7 @@ class SettingsProvider : ContentProvider() {
             LAUNCHER_VERSION -> versions.forLauncher()
             LAUNCHER_UUID -> config.getUUID()
             PLAYER_NAME -> config.getPlayerName()
+            TELEMETRY -> "none"
             else -> throw IllegalArgumentException("Unsupported uri $uri")
         }
         return MatrixCursor(arrayOf(uri.pathSegments.first())).apply { newRow().add(value) }
@@ -78,9 +79,11 @@ class SettingsProvider : ContentProvider() {
         val identity = Binder.clearCallingIdentity()
         try {
             val accepted = when (method) {
-                METHOD_APPLY_CONFIG -> if (arg.isNullOrBlank()) false else {
+                METHOD_APPLY_CONFIG -> if (arg.isNullOrBlank()) false else try {
                     ConfigApplier(checkNotNull(context), config).apply(arg)
                     true
+                } catch (_: java.io.IOException) {
+                    false
                 }
                 METHOD_COMMAND -> executeCommand(arg, extras)
                 METHOD_PLAYER_LIFECYCLE -> if (arg != "closed") false else {
@@ -117,6 +120,7 @@ class SettingsProvider : ContentProvider() {
         private const val LAUNCHER_UUID = 3
         private const val LAUNCHER_VERSION = 4
         private const val PLAYER_NAME = 5
+        private const val TELEMETRY = 6
         const val METHOD_APPLY_CONFIG = "apply_config"
         const val METHOD_COMMAND = "command"
         const val METHOD_PLAYER_LIFECYCLE = "player_lifecycle"
@@ -130,6 +134,7 @@ class SettingsProvider : ContentProvider() {
             addURI(PROVIDER_NAME, "uuid", LAUNCHER_UUID)
             addURI(PROVIDER_NAME, "launcher_version", LAUNCHER_VERSION)
             addURI(PROVIDER_NAME, "player_name", PLAYER_NAME)
+            addURI(PROVIDER_NAME, "thermal_capability", TELEMETRY)
         }
     }
 }

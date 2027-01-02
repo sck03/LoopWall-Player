@@ -505,8 +505,10 @@ fn verify_central_directory(path: &Path, start: u64, unique_count: usize) -> Res
         // The fixed header contains consecutive lengths for the name, extra
         // data and comment. Their widths are independent of the XML format.
         let variable: u64 = header[24..30]
-            .chunks_exact(2)
-            .map(|pair| u64::from(u16::from_le_bytes([pair[0], pair[1]])))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| u64::from(u16::from_le_bytes(*pair)))
             .sum();
         let next = file
             .stream_position()

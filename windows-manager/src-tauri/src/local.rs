@@ -19,13 +19,54 @@ pub struct AssetInfo {
     pub warnings: Vec<String>,
 }
 
+/// Check local file/entry presence only, without scanning each package or touching URLs.
+pub fn missing_sources(assets: &[crate::model::Asset]) -> Vec<String> {
+    assets
+        .iter()
+        .filter(|asset| {
+            let source = &asset.source;
+            if source.is_empty() || source.starts_with("https://") || source.starts_with("http://")
+            {
+                return false;
+            }
+            let path = Path::new(source);
+            if !asset.is_directory {
+                return !path.is_file();
+            }
+            let entry = Path::new(&asset.entry);
+            !path.is_dir()
+                || entry
+                    .components()
+                    .any(|part| !matches!(part, Component::Normal(_)))
+                || !path.join(entry).is_file()
+        })
+        .map(|a| a.id.clone())
+        .collect()
+}
+
 pub fn read_text(path: &str) -> Result<String, String> {
-    let meta = fs::metadata(path).map_err(|e| format!("无法读取 {path}：{e}"))?;
-    if meta.len() > 32 * 1024 * 1024 {
-        return Err("文本文件超过 32 MiB 限制".into());
+    read_limited(path, 32, "文本文件")
+}
+
+pub fn read_limited(path: &str, mib: u64, label: &str) -> Result<String, String> {
+    let limit = mib * 1024 * 1024;
+    let file = fs::File::open(path).map_err(|e| format!("无法读取 {path}：{e}"))?;
+    let size = file.metadata().map_err(|e| e.to_string())?.len();
+    let too_large = || format!("{label}超过 {mib} MiB 限制");
+    if size > limit {
+        return Err(too_large());
     }
-    let s = fs::read_to_string(path).map_err(|e| format!("文件必须为 UTF-8 文本：{e}"))?;
-    Ok(s.trim_start_matches('\u{feff}').to_string())
+    let mut s = String::with_capacity(size as usize);
+    file.take(limit + 1)
+        .read_to_string(&mut s)
+        .map_err(|e| format!("文件必须为 UTF-8 文本：{e}"))?;
+    if s.len() as u64 > limit {
+        return Err(too_large());
+    }
+    if s.starts_with('\u{feff}') {
+        s.remove(0);
+    }
+    Ok(s)
 }
 pub fn write_text(path: &str, content: &str) -> Result<(), String> {
     let path = Path::new(path);

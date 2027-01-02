@@ -33,6 +33,7 @@ android {
 def production = tasks.register('copyProductionSources', Sync) {
     from('../app/src/main/kotlin') {
         include '**/NativeCore.kt', '**/Media.kt', '**/Stage.kt', '**/FitFrame.kt', '**/Wipe.kt'
+        include '**/PlaybackPass.kt', '**/ImageRequest.kt'
         include '**/PlaybackCompositor.kt', '**/PlaybackPreview.kt', '**/PlayerPreviewSource.kt', '**/ProgramFiles.kt'
     }
     into layout.buildDirectory.dir('generated/production')

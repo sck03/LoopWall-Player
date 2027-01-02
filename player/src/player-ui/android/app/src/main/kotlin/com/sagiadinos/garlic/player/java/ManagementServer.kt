@@ -142,7 +142,7 @@ class ManagementServer @JvmOverloads constructor(
             "list" -> Unit
             "preview" -> {
                 val source = frames ?: throw IOException("此播放器不支持画面预览，请升级播放器")
-                val frame = source.capture()
+                val frame = source.capture(request.optBoolean("thumbnail", false))
                 output.send(frame.header())
                 output.write(frame.jpeg)
                 output.flush()

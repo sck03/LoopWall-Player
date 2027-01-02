@@ -41,6 +41,7 @@ class ProgramFiles(base: File) {
         const val MAX_JSON = 2 * 1024 * 1024
         const val MAX_FILES = 4096
         private const val MANIFEST = ".files.json"
+        private const val DETAILS = ".program.json"
         private const val MAX_SMIL = 1024 * 1024
         private const val RESERVE = 64L * 1024 * 1024
         val idPattern = Regex("[a-f0-9]{32}")
@@ -176,16 +177,53 @@ class ProgramFiles(base: File) {
                 file.outputStream().use { out ->
                     val actual = stream(input, out, item.getLong("size"))
                     ensure(actual == item.getString("sha256"), "素材校验不通过，请重新投送")
+                    out.fd.sync()
                 }
             }
             validateSmil(stage, target, paths)
-            stage.checked(MANIFEST).outputStream().use { it.write(metadata); it.fd.sync() }
-            ensure(!target.exists() && stage.renameTo(target), "无法保存新节目")
-            return JSONObject().put("id", id).put("name", name).put("createdAt", System.currentTimeMillis())
+            val details = JSONObject().put("id", id).put("name", name).put("createdAt", System.currentTimeMillis())
                 .put("bytes", total).put("count", manifest.length())
+            stage.checked(MANIFEST).outputStream().use { it.write(metadata); it.fd.sync() }
+            stage.checked(DETAILS).outputStream().use { it.write(details.toString().toByteArray()); it.fd.sync() }
+            ensure(!target.exists() && stage.renameTo(target), "无法保存新节目")
+            return details
         } finally {
             if (stage.exists()) erase(stage)
         }
+    }
+
+    /** Only called for missing catalog records. Validate every byte before re-registering a directory. */
+    fun recover(dir: File): JSONObject {
+        val id = dir.name
+        ensure(idPattern.matches(id) && root.checked(id) == dir && dir.isDirectory, "节目路径无效")
+        val files = list(dir)
+        val paths = mutableSetOf<String>()
+        val folded = mutableSetOf<String>()
+        var total = 0L
+        repeat(files.length()) { index ->
+            val item = files.getJSONObject(index)
+            val path = item.getString("path")
+            val file = dir.checked(path)
+            val size = item.getLong("size")
+            ensure(folded.add(path.lowercase()) && file.isFile && file.length() == size, "节目文件缺失或重复")
+            val digest = file.inputStream().use { stream(it, null, size) }
+            ensure(digest == item.getString("sha256"), "恢复校验失败")
+            total = Math.addExact(total, size)
+            paths.add(path)
+        }
+        ensure("index.smil" in paths, "缺少入口")
+        validateSmil(dir, dir, paths)
+        val details = dir.checked(DETAILS)
+        if (!details.exists()) {
+            // Releases predating directory-local metadata still have the verified file manifest.
+            return JSONObject().put("id", id).put("name", "已恢复节目 " + id.take(8))
+                .put("createdAt", dir.lastModified()).put("bytes", total).put("count", files.length())
+        }
+        val data = JSONObject(details.readLimited(4096))
+        ensure(data.getString("id") == id && data.getString("name").trim().length in 1..100 &&
+            data.getLong("bytes") == total && data.getInt("count") == files.length() &&
+            data.getLong("createdAt") > 0, "节目元数据与清单不一致")
+        return data
     }
 
     fun cleanInterruptedTransfers() {

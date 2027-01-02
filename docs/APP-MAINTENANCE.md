@@ -4,7 +4,7 @@ Windows 管理器从 0.1.4 起提供独立的“应用维护”页面，管理 A
 
 ## 操作流程
 
-1. 在设备设置中连接自己的广告机，打开“应用维护”并点击“检测设备”。核对 Android 版本、可用 ABI、两款应用的版本和测试标记、当前默认桌面与 Device Owner。
+1. 在「设备文件」核对 ADB 地址和管理根目录并连接，打开「应用维护」后点「检测设备」。核对 Android 版本、ABI、应用版本、测试标记、当前桌面及 Device Owner。更换目标后需要重新检测。桌面操作在「默认桌面与播放控制」，设备所有者操作在「高级管理权限 · 设备所有者」。两组操作默认收起。
 2. 已公开版本从本项目 GitHub Releases 获取，预发布需要勾选“包含预发布”。只生成 Actions 下载包的版本不会出现在这里，请解压 `LoopWall-Android-L…-P…`，选择本地完整 APK。按设备架构选择 Player，只需一个 ABI。
 3. 下载文件放在 EXE 旁的 `data/downloads/`，后端重新获取固定仓库的 Release/asset 元数据，并校验 GitHub API 的 SHA-256 与精确长度。没有有效摘要的资产只能查看，不能通过本页下载。下载失败的临时文件自动清理。
 4. 检查 APK 包名、版本号、最低 Android API、原生 ABI、文件大小及摘要。只接受 `com.sagiadinos.garlic.player` 和 `com.sagiadinos.garlic.launcher` 的完整 APK。以 Manifest 中的 `testOnly` 判断安装模式，文件名里的 Debug 和 Release 都不能证明能否撤销管理。
@@ -60,6 +60,6 @@ GitHub 两个 Android 工作流使用同一个长期签名，配套构建或独�
 
 已交付 Launcher 1009 与 Player 1089（`versionCode` 分别为 `1009` 和 `20001089`）。现场 RK3288 使用 `armeabi-v7a`。后续升级请选择同证书且 `versionCode` 更高的包。请备份节目与配置，在维护时间依次更新 Player 和 Launcher，每次均核对回读。保留原应用和默认桌面，不要以卸载或清空数据处理签名冲突。[launcher-build-2](https://github.com/sck03/LoopWall-Player/releases/tag/launcher-build-2) 和独立 Player 1082 为其他临时签名，不适用于该现场。
 
-发布检查和下载需要网络，离线时可继续编辑 SMIL、选择本地 APK及通过已连接 ADB 安装。网络来源固定为本项目 Releases，不接收前端传入的任意下载 URL；远程素材预览页面不获得这些 IPC 权限。ADB 维护任务复用现有互斥、超时与取消机制，避免与文件投放并发。
+查询发布和下载需要网络，离线时可继续编辑 SMIL、选择本机 APK 及通过已连接的 ADB 安装。下载来源固定为本项目 Releases，网页预览无设备命令权限。查询或下载中可请求取消，安装、切换默认桌面与管理权限变更请等待回读。Launcher 接收的安装任务另由 Android JobScheduler 调度并等待系统安装回执，待用户确认时请在设备上完成操作。
 
 已在 RK3288 / Android 7.1.2 实测 0.1.5 的安装、自动申请、撤销、换普通版及 HOME 回读，并在实际重启后核对原节目恢复。其他设备与限制见 [实机记录](../windows-manager/docs/DEVICE-VALIDATION.md)。

@@ -26,6 +26,7 @@ Launcher 使用 Kotlin 和 Android 原生控件，JVM 字节码目标为 17。�
 | --- | --- |
 | Provider authority | `com.sagiadinos.garlic.launcher.SettingsProvider` |
 | 配置读写 | 既有查询路径；`call("apply_config", xml, null)` |
+| 温度能力 | `thermal_capability` 当前返回 `none`，不向不支持的设备请求温度 |
 | 设备命令 | `call("command", command, extras)`；命令为 `reboot`、`screen_off`、`screen_on`、`deep_standby` |
 | 正常退出 | `call("player_lifecycle", "closed", null)`；签名检查后转为限定包名的内部通知 |
 | 结果 | Bundle 的 `result` 为 `accepted` 或 `rejected`；不支持、签名拒绝与通信异常须记录 |
@@ -33,7 +34,14 @@ Launcher 使用 Kotlin 和 Android 原生控件，JVM 字节码目标为 17。�
 
 Provider 继续使用 Binder UID 和 Android `checkSignatures` 验证调用方。播放器把配置、命令与生命周期写入排入后台队列，失败可观察，不回退到无认证的命令广播。内部动态接收器在旧系统要求签名权限，在 API 33+ 另设 `RECEIVER_NOT_EXPORTED`。接口与方法名属于协议，不作中文翻译。
 
-`accepted` 表示识别并交给设备控制逻辑，不代表硬件已经完成重启或待机；系统权限异常、固件不支持以及 debug 构建主动跳过真实重启需要分别判断。本项目使用 Provider 与播放器联动，旧版广播仅保留兼容用途。
+`accepted` 表示控制逻辑受理。重启要求有效管理权限，Debug 跳过重启并如实报告。锁屏前核对管理员状态，失败释放唤醒锁。深度待机要求受支持的机型和有效唤醒秒数。未知命令、配置解析失败和权限不足返回 `rejected`。播放器仅缓存已确认配置，临时通信异常在同一队列内重试一次，过期写入会被淘汰。
+
+## USB、配置与安装
+
+- 挂载广播、配置文件广播和 APK 安装广播只提交任务。JobScheduler 承担生命周期，工作线程串行处理。系统中止后不自动重放安装，也不重新读取可能已更换的 U 盘。
+- 挂载时按 `SMIL/`、`config.xml`、`garlic-player.apk` 的顺序选择。USB 节目需要可读的 `SMIL/index.smil` 及其相对依赖。复制前后核对 XML 和文件，先写同卷暂存目录，切换后保留上一代。复制或切换失败时尝试恢复，启动时检查未完成的交换。
+- 配置 XML 完整解析后应用。远程 Provider 不采用 Wi-Fi 字段，USB 文件路径沿用本机配置流程。系统存储权限与固件策略仍可能限制读取。
+- 安装使用显式、非导出的回执接收器，等待系统实际结果。需要用户确认时请在设备上处理。USB 分发前请核对签名与版本，测试时保留可回退节目。
 
 ## 普通桌面与受管模式
 

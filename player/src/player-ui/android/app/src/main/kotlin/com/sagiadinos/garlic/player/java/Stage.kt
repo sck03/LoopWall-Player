@@ -18,13 +18,11 @@
 package com.sagiadinos.garlic.player.java
 
 import android.content.Context
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
 import android.view.Gravity
 import android.view.View
@@ -44,10 +42,18 @@ class Stage(context: Context) : FrameLayout(context) {
         val imageSrc = definition.optString("imageSrc")
         val repeat = definition.optString("repeat")
         val media = mutableListOf<Media>()
+        private val backdrop = Background(this)
+        internal fun pixelBounds(): PixelBounds {
+            val metrics = resources.displayMetrics
+            return PixelBounds(width.takeIf { it > 0 } ?: (widthRatio * metrics.widthPixels).toInt(),
+                height.takeIf { it > 0 } ?: (heightRatio * metrics.heightPixels).toInt())
+        }
+
+        fun setBackdrop(path: String) = backdrop.load(color, path, repeat, pixelBounds())
 
         init {
             clipChildren = true
-            background = makeBackground(color, definition.optString("image"), repeat)
+            setBackdrop(definition.optString("image"))
         }
 
         override fun drawChild(canvas: Canvas, child: View, time: Long): Boolean {
@@ -173,6 +179,7 @@ class Stage(context: Context) : FrameLayout(context) {
         }
 
         fun clear() {
+            backdrop.clear()
             for (medium in media.toList()) {
                 medium.cancelFade()
                 medium.stop()
@@ -221,10 +228,12 @@ class Stage(context: Context) : FrameLayout(context) {
         region.media.filterNot { it.frozen }.map { "${region.name}: ${it.label}" }
     }
 
+    private val backdrop = Background(this)
+
     fun newLayout(next: JSONObject) {
         clearAll()
         layoutDefinition = next
-        background = rootBackground(next, next.optString("rootImage"))
+        rootBackground(next, next.optString("rootImage"))
         val definitions = next.optJSONArray("regions")
         if (definitions != null) {
             for (i in 0 until definitions.length()) {
@@ -235,16 +244,17 @@ class Stage(context: Context) : FrameLayout(context) {
         requestLayout()
     }
 
-    private fun rootBackground(layout: JSONObject, path: String) = makeBackground(
-        if (layout.isNull("rootColor")) Color.BLACK else layout.optLong("rootColor").toInt(),
-        path, layout.optString("rootRepeat"),
-    )
+    private fun rootBackground(layout: JSONObject, path: String) {
+        val metrics = resources.displayMetrics
+        backdrop.load(if (layout.isNull("rootColor")) Color.BLACK else layout.optLong("rootColor").toInt(),
+            path, layout.optString("rootRepeat"), PixelBounds(metrics.widthPixels, metrics.heightPixels))
+    }
 
     fun backgroundImage(src: String, path: String) {
         val layout = layoutDefinition ?: return
-        if (src == layout.optString("rootImageSrc")) background = rootBackground(layout, path)
+        if (src == layout.optString("rootImageSrc")) rootBackground(layout, path)
         for (region in regions) {
-            if (src == region.imageSrc) region.background = makeBackground(region.color, path, region.repeat)
+            if (src == region.imageSrc) region.setBackdrop(path)
         }
     }
 
@@ -253,6 +263,8 @@ class Stage(context: Context) : FrameLayout(context) {
     fun settle() = regions.forEach { it.settle() }
 
     fun clearAll() {
+        layoutDefinition = null
+        backdrop.clear()
         regions.forEach { it.clear() }
         regions.clear()
         removeAllViews()
@@ -274,20 +286,32 @@ class Stage(context: Context) : FrameLayout(context) {
         }
     }
 
-    companion object {
-        fun makeBackground(color: Int?, path: String?, repeat: String): Drawable {
+    private class Background(private val view: View) {
+        private val request = ImageRequest()
+
+        fun clear() {
+            request.cancel()
+            view.background = null
+        }
+
+        fun load(color: Int?, path: String, repeat: String, bounds: PixelBounds) {
+            clear()
             val fill = ColorDrawable(color ?: Color.TRANSPARENT)
-            if (path.isNullOrEmpty()) return fill
-            val bitmap = BitmapFactory.decodeFile(path) ?: return fill
-            val image = BitmapDrawable(null, bitmap)
-            image.gravity = Gravity.TOP or Gravity.START
-            when (repeat) {
-                "repeatx" -> image.tileModeX = Shader.TileMode.REPEAT
-                "repeaty" -> image.tileModeY = Shader.TileMode.REPEAT
-                "norepeat" -> Unit
-                else -> image.setTileModeXY(Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+            view.background = fill
+            if (path.isEmpty()) return
+            request.load(path, bounds, "tile") { decoded ->
+                if (decoded == null) return@load
+                val image = BitmapDrawable(null, decoded.bitmap).apply {
+                    gravity = Gravity.TOP or Gravity.START
+                    when (repeat) {
+                        "repeatx" -> tileModeX = Shader.TileMode.REPEAT
+                        "repeaty" -> tileModeY = Shader.TileMode.REPEAT
+                        "norepeat" -> Unit
+                        else -> setTileModeXY(Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+                    }
+                }
+                view.background = LayerDrawable(arrayOf(fill, image))
             }
-            return LayerDrawable(arrayOf(fill, image))
         }
     }
 }

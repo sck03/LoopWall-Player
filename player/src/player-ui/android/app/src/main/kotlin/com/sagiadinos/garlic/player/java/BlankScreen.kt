@@ -23,14 +23,14 @@ import android.util.Log
 class BlankScreen {
     private var control: LauncherInterface? = null
     private val covering = mutableSetOf<Long>()
-    private val active = mutableMapOf<Long, Boolean>()
+    private val power = StandbyIntervals()
 
     fun setControl(launcher: LauncherInterface?) {
         control = launcher
     }
 
     fun begin(instance: Long, mode: String, remaining: () -> Long) {
-        covering.add(instance)
+        if (!covering.add(instance)) return
         if (mode != "partially" && mode != "deep") return
         val launcher = control ?: run {
             Log.i(TAG, "blankScreen: no launcher, the screen stays on, only black")
@@ -40,24 +40,44 @@ class BlankScreen {
             val seconds = remaining()
             if (seconds >= 0) {
                 launcher.activateDeepStandBy(seconds.toString())
-                active[instance] = false
+                power.begin(instance, deep = true)
                 return
             }
             Log.w(TAG, "blankScreen: deep standby without a planned end, the screen goes off instead")
         }
-        launcher.setScreenOff()
-        active[instance] = true
+        if (power.begin(instance, deep = false)) launcher.setScreenOff()
     }
 
     fun end(instance: Long) {
         covering.remove(instance)
-        val switchedOff = active.remove(instance) ?: return
-        if (switchedOff) control?.setScreenOn() else control?.deepStandbyEnded()
+        when (power.end(instance)) {
+            StandbyIntervals.End.WAKE -> control?.setScreenOn()
+            StandbyIntervals.End.DEEP -> control?.deepStandbyEnded()
+            null -> Unit
+        }
     }
 
     fun covers() = covering.isNotEmpty()
 
     private companion object {
         const val TAG = "garlic-player"
+    }
+}
+
+/** Each power mode holds the display until its last interval ends. */
+internal class StandbyIntervals {
+    enum class End { WAKE, DEEP }
+    private val partial = mutableSetOf<Long>()
+    private val deepSleep = mutableSetOf<Long>()
+
+    fun begin(id: Long, deep: Boolean): Boolean {
+        val group = if (deep) deepSleep else partial
+        return group.add(id) && group.size == 1
+    }
+
+    fun end(id: Long): End? = when {
+        partial.remove(id) && partial.isEmpty() -> End.WAKE
+        deepSleep.remove(id) && deepSleep.isEmpty() -> End.DEEP
+        else -> null
     }
 }

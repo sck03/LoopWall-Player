@@ -6,10 +6,11 @@ export function createCloseGuard(
   dirty: DirtyState,
   confirmDiscard: () => Promise<boolean>,
   reportError: (error: unknown) => void,
+  blocked: () => boolean = () => false,
 ) {
   let confirming = false;
   return async (event: CloseEvent) => {
-    if (confirming) {
+    if (confirming || blocked()) {
       event.preventDefault();
       return;
     }

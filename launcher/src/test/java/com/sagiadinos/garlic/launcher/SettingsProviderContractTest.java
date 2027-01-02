@@ -174,10 +174,11 @@ public class SettingsProviderContractTest
     {
         assertEquals("rejected", applyConfig(null).getString("result"));
         assertEquals("rejected", applyConfig("  ").getString("result"));
+        assertEquals("rejected", applyConfig("<configuration><prop name=").getString("result"));
     }
 
     @Test
-    public void knownCommandIsAccepted()
+    public void unavailableRebootIsRejected()
     {
         Bundle extras = new Bundle();
         extras.putString("task_id", "t1");
@@ -186,7 +187,8 @@ public class SettingsProviderContractTest
         Bundle result = resolver.call(uri(""), "command", "reboot", extras);
 
         assertNotNull(result);
-        assertEquals("accepted", result.getString("result"));
+        assertEquals("rejected", result.getString("result"));
+        assertEquals("rejected", resolver.call(uri(""), "command", "deep_standby", extras).getString("result"));
     }
 
     @Test

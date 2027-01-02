@@ -10,6 +10,18 @@ describe("native window close guard", () => {
     expect(event.preventDefault).not.toHaveBeenCalled();
   });
 
+  it("keeps jobs and active dialogs intact even when the project has been saved", async () => {
+    const confirm = vi.fn(async () => true);
+    const event = { preventDefault: vi.fn() };
+    let busy = true;
+    const guard = createCloseGuard({ current: false }, confirm, vi.fn(), () => busy);
+    await guard(event);
+    busy = false;
+    await guard(event);
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
   it("cancels a dirty close and keeps unsaved state", async () => {
     const dirty = { current: true };
     const event = { preventDefault: vi.fn() };
@@ -28,7 +40,12 @@ describe("native window close guard", () => {
 
   it("prevents overlapping close requests from opening duplicate confirmations", async () => {
     let resolve!: (value: boolean) => void;
-    const confirm = vi.fn(() => new Promise<boolean>((done) => { resolve = done; }));
+    const confirm = vi.fn(
+      () =>
+        new Promise<boolean>((done) => {
+          resolve = done;
+        }),
+    );
     const guard = createCloseGuard({ current: true }, confirm, vi.fn());
     const first = { preventDefault: vi.fn() };
     const repeated = { preventDefault: vi.fn() };
@@ -46,7 +63,13 @@ describe("native window close guard", () => {
     const event = { preventDefault: vi.fn() };
     const error = new Error("confirmation failed");
     const report = vi.fn();
-    await createCloseGuard(dirty, async () => { throw error; }, report)(event);
+    await createCloseGuard(
+      dirty,
+      async () => {
+        throw error;
+      },
+      report,
+    )(event);
     expect(event.preventDefault).toHaveBeenCalledOnce();
     expect(dirty.current).toBe(true);
     expect(report).toHaveBeenCalledWith(error);

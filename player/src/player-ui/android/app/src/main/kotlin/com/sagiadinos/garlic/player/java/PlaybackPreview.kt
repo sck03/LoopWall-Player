@@ -11,6 +11,10 @@ fun interface PlaybackPreview {
     fun capture(): PreviewFrame
 }
 
+internal interface ThumbnailPreview : PlaybackPreview {
+    fun thumbnail(): PreviewFrame
+}
+
 enum class DisplayState { SHOWING, PAUSED, LOADING, BLANK, IDLE }
 
 data class VideoProgress(val positionMs: Int, val durationMs: Int, val playing: Boolean)
@@ -48,13 +52,13 @@ internal class PreviewGate(private val source: PlaybackPreview, private val cloc
     private val busy = AtomicBoolean()
     private var last: Long? = null
 
-    fun capture(): PreviewFrame {
+    @JvmOverloads fun capture(thumbnail: Boolean = false): PreviewFrame {
         ensure(busy.compareAndSet(false, true), "正在获取画面，请稍后刷新")
         try {
             val now = clock()
             last?.let { ensure(now - it >= TimeUnit.SECONDS.toNanos(1), "刷新过快，请稍后再试") }
             last = now
-            return source.capture()
+            return if (thumbnail && source is ThumbnailPreview) source.thumbnail() else source.capture()
         } finally {
             busy.set(false)
         }

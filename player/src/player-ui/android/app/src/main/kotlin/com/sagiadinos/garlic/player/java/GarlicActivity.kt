@@ -83,7 +83,8 @@ class GarlicActivity : Activity(), Media.Reports {
     private val blankScreen = BlankScreen()
     private lateinit var black: View
     private val configReceiver = ConfigReceiver(::applyConfiguration)
-    private val indexReceiver = SmilIndexReceiver(::playIndex)
+    private val indexRequests = IndexRequests()
+    private val indexReceiver = SmilIndexReceiver(indexRequests)
     private val watchdog = Watchdog(::uiHangs)
     private var releasedAt = 0L
     private var fastTouches = 0
@@ -131,6 +132,7 @@ class GarlicActivity : Activity(), Media.Reports {
 
     override fun onDestroy() {
         stopped = true
+        indexRequests.close()
         watchdog.stop()
         management?.close()
         settingsDialog?.dismiss()
@@ -144,6 +146,7 @@ class GarlicActivity : Activity(), Media.Reports {
         stage.clearAll()
         events.clear()
         old?.destroy()
+        (launcher as? GarlicLauncher)?.close()
         super.onDestroy()
     }
 
@@ -232,6 +235,7 @@ class GarlicActivity : Activity(), Media.Reports {
             player.setThrottlingFallback(null)
         }
         player.start()?.let { error ->
+            indexRequests.close()
             Log.e(TAG, "garlic-player cannot start: $error")
             loadingText.text = getString(R.string.startup_failed, error)
             loadingBar.visibility = View.GONE
@@ -241,12 +245,11 @@ class GarlicActivity : Activity(), Media.Reports {
         if (companion != null && player.standbyMode() == "deep") companion.takeOverSchedule()
         drain()
         if (companion != null) takeLauncherDefaults(player, companion)
+        indexRequests.ready { selectIndex(player, it) }
         management = ManagementController(this, ui, object : ProgramLibrary.Player {
             override fun current(): String = JSONObject(player.settings()).getString("indexUri")
             override fun select(uri: String) {
-                val next = JSONObject(player.settings()).put("indexUri", uri)
-                if (player.changeSettings(next.toString()) != null) throw IOException("播放器拒绝了节目入口")
-                settingsDialog?.dismiss()
+                if (!selectIndex(player, uri)) throw IOException("播放器拒绝了节目入口")
             }
         }, PlayerPreviewSource(ui, stage, loading, black, compositor) { stopped || isFinishing })
         if (settings(player).optString("indexUri").isEmpty()) {
@@ -382,7 +385,7 @@ class GarlicActivity : Activity(), Media.Reports {
             val fit = definition.optString("fit")
             val align = definition.optString("align")
             val medium = when (kind) {
-                "image" -> Media.Image(this, id, label, primary, this, source, fit, align)
+                "image" -> Media.Image(this, id, label, primary, this, source, fit, align, region.pixelBounds())
                 "video", "audio" -> Media.AudioVideo(this, id, kind, label, primary, this,
                     source, fit, align, definition.optDouble("volume", 1.0))
                 "web" -> Media.Web(this, id, label, primary, this, source)
@@ -438,7 +441,17 @@ class GarlicActivity : Activity(), Media.Reports {
         if (core?.applyConfiguration(path) != true) Log.w(TAG, "configuration not applied: $path")
     }
 
-    private fun playIndex(path: String) { core?.playIndex(path) }
+    private fun selectIndex(player: NativeCore, uri: String): Boolean {
+        if (stopped || isFinishing) return false
+        val next = settings(player).put("indexUri", uri)
+        val error = player.changeSettings(next.toString())
+        if (error != null || settings(player).optString("indexUri") != uri.removePrefix("file://")) {
+            Log.w(TAG, "index not confirmed: ${error ?: "entry changed"}")
+            return false
+        }
+        settingsDialog?.dismiss()
+        return true
+    }
 
     private fun quit() {
         launcher?.closedCorrectly()

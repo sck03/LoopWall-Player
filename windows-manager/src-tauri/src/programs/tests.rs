@@ -15,6 +15,32 @@ impl Sandbox {
         Self(dir)
     }
 }
+#[test]
+fn program_preflight_uses_package_paths_without_a_session() {
+    let dir = Sandbox::new();
+    let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/portrait.garlic.json");
+    let mut project = crate::project_io::load(example.to_str().unwrap()).unwrap();
+    let check = |project| {
+        manage(
+            &dir.0,
+            "",
+            Action::Check {
+                project: Box::new(project),
+                directory: "/sdcard/player/programs".into(),
+            },
+            |_| {},
+        )
+    };
+    let summary = check(project.clone()).unwrap();
+    assert!(summary["count"].as_u64().unwrap() > 1);
+    assert!(summary["bytes"].as_u64().unwrap() > 0);
+    assert!(summary["warnings"].is_array());
+    for asset in &mut project.assets {
+        asset.source = dir.0.join("missing.png").to_string_lossy().into_owned();
+    }
+    assert!(check(project).is_err());
+}
+
 impl Drop for Sandbox {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
@@ -60,14 +86,20 @@ fn messages_are_bounded_and_authenticated_operations_are_typed() {
     assert!(serde_json::from_value::<Action>(json!({"op":"cancelReturn"})).is_ok());
     assert!(matches!(
         serde_json::from_value::<Action>(json!({"op":"preview"})).unwrap(),
-        Action::Preview { config: None }
+        Action::Preview {
+            config: None,
+            thumbnail: false
+        }
     ));
     assert!(matches!(
         serde_json::from_value::<Action>(
             json!({"op":"preview","config":{"address":"127.0.0.1:5555"}})
         )
         .unwrap(),
-        Action::Preview { config: Some(_) }
+        Action::Preview {
+            config: Some(_),
+            thumbnail: false
+        }
     ));
     assert!(
         serde_json::from_value::<Action>(json!({"op":"preview","command":"screencap"})).is_err()
@@ -160,7 +192,11 @@ fn kotlin_library_roundtrip() {
         .to_owned();
     assert!(initial["library"]["primary"] == true);
     assert_eq!(initial["library"]["previewSupported"], true);
-    let primary_preview = session(Action::Preview { config: None }).unwrap();
+    let primary_preview = session(Action::Preview {
+        config: None,
+        thumbnail: false,
+    })
+    .unwrap();
     assert_eq!(primary_preview["preview"]["width"], 6);
     assert_eq!(primary_preview["preview"]["height"], 4);
     assert_eq!(primary_preview["preview"]["video"]["positionMs"], 2500);
@@ -181,7 +217,11 @@ fn kotlin_library_roundtrip() {
     .unwrap();
     assert!(operator["library"]["primary"] == false);
     std::thread::sleep(Duration::from_millis(1100));
-    let operator_preview = session(Action::Preview { config: None }).unwrap();
+    let operator_preview = session(Action::Preview {
+        config: None,
+        thumbnail: true,
+    })
+    .unwrap();
     assert_eq!(operator_preview["preview"]["state"], "showing");
     assert_eq!(operator_preview["preview"]["missingLayers"], 0);
     assert!(session(Action::Invite).is_err());
@@ -191,14 +231,8 @@ fn kotlin_library_roundtrip() {
     assert_eq!(disabled["library"]["passwordEnabled"], false);
 
     let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples");
-    let project = crate::load_project(
-        examples
-            .join("portrait.garlic.json")
-            .to_str()
-            .unwrap()
-            .into(),
-    )
-    .unwrap();
+    let project =
+        crate::project_io::load(examples.join("portrait.garlic.json").to_str().unwrap()).unwrap();
     let upload = || {
         session(Action::Upload {
             project: Box::new(project.clone()),

@@ -33,6 +33,7 @@ class GarlicLauncherApplication : Application(), Application.ActivityLifecycleCa
         super.onCreate()
         TaskExecutionReport.initialize(filesDir.resolve("logs").absolutePath)
         registerActivityLifecycleCallbacks(this)
+        com.sagiadinos.garlic.launcher.services.TransferJobService.recover(this)
     }
 
     override fun onTerminate() {

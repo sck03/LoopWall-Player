@@ -70,8 +70,14 @@ export function ScheduleFields({
           />
         </FieldRow>
       </div>
-      {s.startTime > s.endTime && (
-        <p className="field-hint amber-text">此时段跨午夜，结束于次日。</p>
+      {s.startTime && s.endTime && s.startTime >= s.endTime && (
+        <p className="field-hint amber-text">
+          {s.startTime === s.endTime ? "起止时间相同，从开始时刻持续 24 小时。" : "跨午夜，结束于次日。"}
+          日期与星期按开始日计算。
+        </p>
+      )}
+      {s.startDate && s.endDate && s.startDate > s.endDate && (
+        <p role="alert">结束日期不能早于开始日期。</p>
       )}
       <FieldRow label="重叠时的优先级（高数值优先）">
         <Num

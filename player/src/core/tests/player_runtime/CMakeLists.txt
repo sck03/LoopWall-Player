@@ -7,4 +7,8 @@ add_executable(garlic_core_player_runtime_tests
 garlic_core_set_options(garlic_core_player_runtime_tests TEST)
 target_include_directories(garlic_core_player_runtime_tests PRIVATE ../support ../downloader)
 target_link_libraries(garlic_core_player_runtime_tests PRIVATE garlic::core::player_runtime doctest::doctest)
+if(WIN32)
+    target_compile_definitions(garlic_core_player_runtime_tests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+    target_link_libraries(garlic_core_player_runtime_tests PRIVATE ws2_32)
+endif()
 add_test(NAME player_runtime COMMAND garlic_core_player_runtime_tests)

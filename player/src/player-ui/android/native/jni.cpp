@@ -502,25 +502,6 @@ extern "C"
         post(handle, [](PlayerRuntimeApi &api) { api.cachesCleared(); });
     }
 
-    JNIEXPORT void JNICALL Java_com_sagiadinos_garlic_player_NativeCore_playIndex(JNIEnv *env, jclass, jlong handle,
-                                                                                 jstring uri)
-    {
-        post(handle,
-             [given = text(env, uri)](PlayerRuntimeApi &api)
-             {
-                 auto valid = configuration::Configuration::validateIndexUri(given);
-                 if (!valid)
-                 {
-                     __android_log_print(ANDROID_LOG_WARN, "garlic-player", "index not taken: %s", valid.error().c_str());
-                     return;
-                 }
-                 PlayerSettings next = api.playerSettings();
-                 next.index_uri      = *valid;
-                 if (auto changed = api.changePlayerSettings(next); !changed)
-                     __android_log_print(ANDROID_LOG_WARN, "garlic-player", "index not taken: %s", changed.error().c_str());
-             });
-    }
-
     JNIEXPORT jboolean JNICALL Java_com_sagiadinos_garlic_player_NativeCore_applyConfiguration(JNIEnv *env, jclass,
                                                                                               jlong handle,
                                                                                               jstring path)

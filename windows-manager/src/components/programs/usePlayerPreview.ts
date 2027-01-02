@@ -27,10 +27,22 @@ async function verifyFrameImage(dataUrl: string) {
   }
 }
 
-export function usePlayerPreview({visible,address,config,currentIndex,supported,operationBusy,mutation}: Options) {
+export function usePlayerPreview({
+  visible,
+  address,
+  config,
+  currentIndex,
+  supported,
+  operationBusy,
+  mutation,
+}: Options) {
   const [documentVisible, setDocumentVisible] = useState(() => !document.hidden);
+  const [interval, setIntervalMs] = useState(5000);
+  const [quality, setQuality] = useState("auto");
   const [paused, setPaused] = useState(false);
-  const [storedFrame, setFrame] = useState<(PreviewFrame & {session:string})>();
+  const manualOnly = interval === 0;
+  const automatic = !paused && !manualOnly;
+  const [storedFrame, setFrame] = useState<PreviewFrame & { session: string }>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [now, setNow] = useState(Date.now);
@@ -38,9 +50,17 @@ export function usePlayerPreview({visible,address,config,currentIndex,supported,
   const active = visible && documentVisible;
   // Depend on values rather than the project's object identity. Editing any device
   // setting starts a new session, so an outstanding reply cannot restore its frame.
-  const configKey = config ? JSON.stringify([config.adbPath,config.address,config.root,
-    config.smilPath,config.packageName,config.activity]) : "";
-  const session = JSON.stringify([address,currentIndex,configKey]);
+  const configKey = config
+    ? JSON.stringify([
+        config.adbPath,
+        config.address,
+        config.root,
+        config.smilPath,
+        config.packageName,
+        config.activity,
+      ])
+    : "";
+  const session = JSON.stringify([address, currentIndex, configKey, quality]);
   const frame = active && supported && storedFrame?.session === session ? storedFrame : undefined;
 
   useEffect(() => {
@@ -52,13 +72,13 @@ export function usePlayerPreview({visible,address,config,currentIndex,supported,
   useEffect(() => {
     setFrame(undefined);
     setError("");
-  }, [session,visible,documentVisible,supported]);
+  }, [session, visible, documentVisible, supported]);
 
   useEffect(() => {
     if (!visible || !documentVisible || !frame) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [visible,documentVisible,!!frame]);
+  }, [visible, documentVisible, !!frame]);
 
   useEffect(() => {
     setLoading(false);
@@ -69,7 +89,7 @@ export function usePlayerPreview({visible,address,config,currentIndex,supported,
 
     async function capture(manual = false) {
       clearTimeout(timer);
-      if (disposed || (!manual && paused)) return;
+      if (disposed || (!manual && !automatic)) return;
       // IPC cannot be cancelled. A replacement session waits for its outstanding
       // request, then ignores that old response rather than overlapping captures.
       if (captureInFlight) {
@@ -79,7 +99,11 @@ export function usePlayerPreview({visible,address,config,currentIndex,supported,
       captureInFlight = true;
       setLoading(true);
       try {
-        const reply = await requestLibrary(address, {op:"preview",config});
+        const reply = await requestLibrary(address, {
+          op: "preview",
+          config: quality === "auto" ? config : undefined,
+          thumbnail: quality === "thumbnail",
+        });
         if (disposed) return;
         if (!reply.preview) throw new Error("播放器未返回画面，请更新播放器后重试");
         // Keep the last usable frame if the browser cannot decode a new reply.
@@ -87,7 +111,7 @@ export function usePlayerPreview({visible,address,config,currentIndex,supported,
         await verifyFrameImage(reply.preview.dataUrl);
         if (disposed) return;
         const receivedAt = Date.now();
-        setFrame({...reply.preview,receivedAt,session});
+        setFrame({ ...reply.preview, receivedAt, session });
         setNow(receivedAt);
         setError("");
         failures = 0;
@@ -99,21 +123,46 @@ export function usePlayerPreview({visible,address,config,currentIndex,supported,
         captureInFlight = false;
         if (!disposed) {
           setLoading(false);
-          if (!paused) timer = setTimeout(() => void capture(), previewDelay(failures));
+          if (automatic) timer = setTimeout(() => void capture(), previewDelay(failures, interval));
         }
       }
     }
     const refresh = () => void capture(true);
     refreshRequest.current = refresh;
-    if (!paused) void capture();
+    if (automatic) void capture();
     return () => {
       disposed = true;
       clearTimeout(timer);
       if (refreshRequest.current === refresh) refreshRequest.current = undefined;
     };
-  }, [visible,documentVisible,supported,operationBusy,address,session,configKey,paused,mutation]);
+  }, [
+    visible,
+    documentVisible,
+    supported,
+    operationBusy,
+    address,
+    session,
+    configKey,
+    automatic,
+    mutation,
+    interval,
+    quality,
+  ]);
 
-  return {frame,error,loading,now,paused,setPaused,
+  return {
+    frame,
+    error,
+    loading,
+    now,
+    paused,
+    setPaused,
+    interval,
+    setIntervalMs,
+    quality,
+    setQuality,
+    manualOnly,
+    automatic,
     active,
-    refresh:() => refreshRequest.current?.()};
+    refresh: () => refreshRequest.current?.(),
+  };
 }

@@ -39,6 +39,8 @@ pub enum Action {
     Preview {
         #[serde(default)]
         config: Option<DeviceConfig>,
+        #[serde(default)]
+        thumbnail: bool,
     },
     Invite,
     SetPassword {
@@ -65,6 +67,10 @@ pub enum Action {
         item: package::Item,
         destination: PathBuf,
     },
+    Check {
+        project: Box<Project>,
+        directory: String,
+    },
     Upload {
         project: Box<Project>,
     },
@@ -78,6 +84,9 @@ pub fn manage(
 ) -> Result<Value, String> {
     if matches!(action, Action::Profiles) {
         return Ok(json!({"addresses":vault::addresses(root)}));
+    }
+    if let Action::Check { project, directory } = action {
+        return package::check(*project, &directory, &progress);
     }
     let address = transport::endpoint(endpoint)?;
     let list = json!({"op":"list"});
@@ -120,8 +129,8 @@ pub fn manage(
             let access = vault::get(root, address)?;
             let request = match operation {
                 Action::List => list,
-                Action::Preview { config } => {
-                    return preview::fetch(address, &access, config.as_ref())
+                Action::Preview { config, thumbnail } => {
+                    return preview::fetch(address, &access, config.as_ref(), thumbnail)
                 }
                 Action::Invite => json!({"op":"invite"}),
                 Action::SetPassword { password } => {

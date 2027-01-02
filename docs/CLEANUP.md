@@ -25,7 +25,7 @@
 
 ## 日常预览与执行
 
-在仓库根目录使用 PowerShell 7。先预览，核对完整路径，保存需要的验收证据并关闭相关进程。`validation/` 专供测试，执行时会删除其中的运行副本、截图和测试浏览器资料。
+在仓库根目录使用 PowerShell 7。先预览并核对完整路径，保存需要的验收证据，关闭项目进程。脚本报告大部分目录的文件长度估算，跳过依赖树大小统计。实际磁盘占用受压缩和分配单元影响。
 
 ```powershell
 pwsh -File scripts/clean-workspace.ps1
@@ -34,8 +34,16 @@ pwsh -File scripts/clean-workspace.ps1 -Execute
 pwsh -File scripts/clean-workspace.ps1
 ```
 
-如需同时检查旧独立管理器源码目录，在预览和执行命令中使用相同的 `-LegacyManagerRoot 'D:\projects\garlic-windows-manager'` 参数，替换为实际路径。脚本只处理列明的构建目录、依赖、测试目录和 `release/.previous-*` 旧便携包。外部历史交付与验证目录需单独核对，不能直接套用本次清单。
+脚本使用明确清单，保留当前 Full/Lite 便携包、根目录 `dist/` 的 Android 分发包、测试源码和示例。
 
-[脚本](../scripts/clean-workspace.ps1)拒绝候选根目录及祖先中的重解析点，遇到缓存内部的目录联接只删除入口，不跟随目标。Android 构建目录和旧便携包内发现 `data/` 会停止。现有 Full/Lite 成品不在清理范围。Full 的 WebView2 运行时必须保持完整，已有系统 WebView2 的电脑可使用 Lite 节省空间。
+| 范围 | 可再生成的项目 |
+| --- | --- |
+| C++、脚本 | `build/core-check`、`build/posix-check`、Python 脚本字节码缓存 |
+| Android | Launcher 构建根、两款应用及独立预览工程的 Gradle 输出、Kotlin 缓存和指定目录的 JVM 崩溃日志 |
+| Windows 管理器 | Rust `target`、Tauri 生成的 schema、打包缓存、`node_modules`、前端 `dist`、TypeScript 增量信息、`validation` 及符合命名规则的无数据旧包 |
+
+[清理脚本](../scripts/clean-workspace.ps1)拒绝候选根及祖先中的重解析点，缓存内部的联接只处理入口。检测到保留目录、常用签名材料或构建锁时先停止。打包脚本创建的 `validation/package-data/<编号>/` 含模拟数据，按测试夹具处理。不要把真实授权和个人资料放入测试目录。执行前还会检查命令行中含本项目路径的常用构建进程。
+
+旧独立管理器目录可用同样的预览与执行参数 `-LegacyManagerRoot 'D:\projects\garlic-windows-manager'`，仅对识别出的管理器源码应用相同规则。外部交付、SDK、现场快照及其他验证目录均需单独核实。压缩节省和实际移除的文件长度应分别统计。交付 ZIP 可用于核对静态文件，无法用于恢复便携运行数据。
 
 开发依赖可通过 `npm ci`、Cargo、Gradle 和 CMake 重新生成。日常通过 [Actions 构建归档](BUILD-RELEASE.md)分发成品，避免把运行数据、缓存、截图和日志纳入 Git。

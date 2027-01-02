@@ -32,7 +32,6 @@ class MainConfiguration(private val model: SharedPreferencesModel) {
         model.storeBoolean("is_device_rooted", rootChecker.isDeviceRooted())
     }
 
-    fun convertValues() = Unit
     fun isFirstStart() = getUUID() == null
     fun getUUID() = model.getString("uuid")
     fun storeSmilIndex(uri: String?) = model.storeString("smil_index_uri", uri)

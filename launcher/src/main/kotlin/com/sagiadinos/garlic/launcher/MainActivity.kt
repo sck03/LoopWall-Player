@@ -97,7 +97,6 @@ class MainActivity : Activity() {
         playButton = view(R.id.btStartPlayer)
         config = MainConfiguration(SharedPreferencesModel(this))
         if (config.isFirstStart()) config.firstStart(RootChecker())
-        config.convertValues()
         screen = Screen(DisplayMetrics().also { windowManager.defaultDisplay.getMetrics(it) })
         activities = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         owner = DeviceOwner(
@@ -304,7 +303,6 @@ class MainActivity : Activity() {
         view<Button>(R.id.btAndroidSettings).visibility = visibility
     }
 
-    fun setPlayerStatus(value: PlayerState) { state = value }
     fun isPlayerPlaying() = state == PlayerState.PLAYING
 
     fun toggleServiceMode(view: View?) {

@@ -34,7 +34,7 @@ const make = (id,name,managed=true) => ({
 });
 const lib = {programs:[make('old-1','daily.smil',false)],freeBytes:1234567890,
   returnAt:0,primary:true,passwordEnabled:false,currentIndex:'daily.smil',root:'/app',previewSupported:true};
-const project = {name:'周末特展',smilMode:'generated',device:{address:'192.0.2.1:5555',adbPath:'private',
+const project = {regions:[{items:[{assetId:"used"}]}],assets:[{id:"used"},{id:"unused"}],name:'周末特展',smilMode:'generated',device:{address:'192.0.2.1:5555',adbPath:'private',
   root:'/sdcard/garlic-player',smilPath:'/sdcard/garlic-player/manager.smil',
   packageName:'com.sagiadinos.garlic.player',activity:'private'}};
 const pin = "abcd1234".repeat(8);
@@ -78,6 +78,9 @@ const state = window.fixture = {
         break;
       case 'setPassword': case 'disablePassword': lib.passwordEnabled=a.op==='setPassword'; break;
       case 'invite': return {code:"00001111"};
+      case 'check':
+        if (a.directory!==lib.root || a.project.assets.length!==1 || a.project.assets[0].id!=="used") throw Error("节目预检未使用独立副本");
+        return {count:3,bytes:12345678,warnings:["目录包含网页依赖"]};
       case 'upload':
         if(a.project.device.address || a.project.device.adbPath || a.project.device.activity)
           throw Error("包含设备设置");
@@ -120,7 +123,7 @@ function Harness(){
  const confirm=async (title,description,danger,submit)=>!!await ask(title,description,[],danger,submit);
  const log = line=>state.logs.push(line);
  return <><main style={{width:'100%',height:'100vh',overflow:'auto',padding:18}}>
- <ProgramLibrary visible={visible} project={{...project,device}} run={async (label,fn)=>{try{return await fn()}catch(e){log(String(e))}}}
+ <ProgramLibrary onTarget={()=>{}} visible={visible} project={{...project,device}} run={async (label,fn)=>{try{return await fn()}catch(e){log(String(e))}}}
       ask={ask} confirm={confirm} log={log} onDeviceSettings={()=>{}}/>
  </main>{spec && <FormDialog spec={spec} close={()=>setSpec(null)}/>}</>
 }
@@ -163,6 +166,9 @@ try {
   const upload=async count=>{
     await click("投送当前工程");
     assert.equal(await dialog.locator("select").inputValue(),"store");
+    await submit();
+    await dialog.getByText("确认投送",{exact:true}).waitFor();
+    assert.match(await dialog.innerText(),/目录包含网页依赖/);
     await submit();
     await page.waitForFunction(n=>document.querySelectorAll(".pl-row").length===n,count+1);
   };
@@ -296,6 +302,21 @@ try {
     Object.defineProperty(document,'hidden',{configurable:true,value:false});
     document.dispatchEvent(new Event('visibilitychange'));
   });
+  await previewImage.waitFor();
+  await page.getByLabel("预览刷新间隔").selectOption("0");
+  const manualStart = await count();
+  await page.clock.fastForward(60000);
+  assert.equal(await count(),manualStart);
+  await page.getByLabel("画面质量").selectOption("thumbnail");
+  await click("刷新画面");
+  await previewImage.waitFor();
+  assert.equal(await page.evaluate(()=>window.fixture.previewConfigs.at(-1)),undefined);
+  await click("收起画面并停止刷新");
+  assert.equal(await previewImage.count(),0);
+  await click("显示播放器画面");
+  assert.equal(await page.getByLabel("预览刷新间隔").inputValue(),"0");
+  await page.getByLabel("画面质量").selectOption("auto");
+  await page.getByLabel("预览刷新间隔").selectOption("5000");
   await previewImage.waitFor();
   await page.evaluate(()=>window.fixture.setSupported(false));
   await click('刷新');

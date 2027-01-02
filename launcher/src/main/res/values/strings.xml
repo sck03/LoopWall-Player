@@ -98,4 +98,6 @@
     <string name="ip_format">IP 地址：%1$s</string>
     <string name="version_not_installed">未安装</string>
     <string name="version_debug_suffix">（测试版）</string>
+    <string name="transfer_failed">导入或安装未完成。请核对存储空间、文件及 index.smil，再重新操作。</string>
+    <string name="installation_confirmation">安装需要系统确认，请在设备上完成操作。</string>
 </resources>

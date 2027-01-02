@@ -1,0 +1,65 @@
+.assets-page { display:flex; flex:1; flex-direction:column; min-height:360px; }
+.assets-toolbar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+.assets-toolbar select,.schedule-options select,.files-controls select,.backup-body select { width:auto; padding-block:7px; font-size:14px; }
+.assets-toolbar .search-input { max-width:470px; }
+.assets-toolbar > span { flex:1; min-width:max-content; color:#55727d; font-size:14px; }
+.assets-layout { display:grid; grid-template-columns:minmax(0,1fr) clamp(315px,27vw,420px); gap:14px; flex:1; min-height:0; }
+.asset-library,.asset-details { overflow:auto; min-width:0; }
+.asset-virtual, .asset-library > .empty { height:100%; }
+.asset-details > .panel-heading { position:sticky; top:0; background:white; z-index:1; }
+.source-row { display:grid; align-items:center; grid-template-columns:36px minmax(0,1fr) auto; gap:10px; width:100%; height:100%; padding:8px 14px; font-size:15px; color:#395563; text-align:left; background:white; border:0; border-bottom:1px solid var(--line); }
+.source-row:hover { background:#f6f9fa; }
+.source-row.selected { box-shadow:inset 3px 0 var(--teal); background:#ecf8f3; }
+.source-row :is(b,small) { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.source-row small { font-size:13px; color:#5e7680; margin-top:4px; }
+.source-row > span:last-child { text-align:right; font-size:14px; }
+.asset-detail-body > .btn.small { margin-bottom:14px; }
+.asset-detail-body {
+  padding: 14px 16px;
+}
+.asset-detail-icon {
+  height: 54px;
+  border-radius: 7px;
+  background: #f2f5f8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #97adc0;
+  margin-bottom: 18px;
+}
+.asset-detail-icon.web {
+  background: #eef5f1;
+  color: #82ad9c;
+}
+.asset-detail-icon.image {
+  background: #f4f1f8;
+  color: #ab94ba;
+}
+.asset-detail-body > .eyebrow {
+  font-size: 13px;
+  display: block;
+  margin: 0 0 15px;
+  color: #607984;
+}
+.asset-detail-body .btn.full {
+  margin-bottom: 17px;
+}
+.asset-detail-body .btn.full:last-child {
+  margin-bottom: 0;
+}
+.asset-reference {
+  border-top: 1px solid #edf0f2;
+  padding: 12px 0 16px;
+  display: flex;
+  gap: 7px;
+  font-size: 13px;
+  color: #607984;
+  align-items: center;
+}
+
+@media (max-width:955px) {
+  .assets-layout { display:flex; flex-direction:column; }
+  .asset-library,.asset-details { flex:none; }
+  .asset-library { height:340px; }
+  .assets-page,.assets-layout { flex:none; }
+}

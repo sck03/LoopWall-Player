@@ -13,6 +13,8 @@ launcher/licenses/** -text -whitespace
 windows-manager/src/legal/webview2-fixed.txt text eol=lf
 # Keep the packaged examples byte-identical to the SMIL compiler output.
 windows-manager/examples/*.smil text eol=lf
+# Test timelines are compared byte-for-byte with the SMIL engine's LF output.
+player/src/core/tests/data/golden/**/*.expected text eol=lf
 # Build entry points must also work after a Windows checkout.
 *.sh text eol=lf
 *.yml text eol=lf
