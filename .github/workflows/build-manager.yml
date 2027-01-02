@@ -43,19 +43,19 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: windows-manager/package-lock.json
-      - name: Install x64 MinGW
+      - name: Install x64 MinGW (UCRT64)
         id: msys
         uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
-          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-binutils
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-binutils
       - name: Select stable GNU Rust toolchain
         shell: pwsh
         run: |
           rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
           if ($LASTEXITCODE -ne 0) { throw 'Rust installation failed' }
-          '${{ steps.msys.outputs.msys2-location }}\mingw64\bin' >> $env:GITHUB_PATH
+          '${{ steps.msys.outputs.msys2-location }}\ucrt64\bin' >> $env:GITHUB_PATH
           'RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu' >> $env:GITHUB_ENV
       - name: Check release version
         if: startsWith(github.ref, 'refs/tags/')

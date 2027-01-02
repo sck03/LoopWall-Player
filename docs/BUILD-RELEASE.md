@@ -8,7 +8,7 @@
 
 GitHub → Actions → **Build Windows manager** → Run workflow。`Lite` 是默认，`Full` 包含完整 WebView2，`Both` 同时输出。成功后下载 `windows-manager-x64` artifact，内含 ZIP 与 SHA256 校验文件；artifact 外层 ZIP 只是 GitHub 的下载封装，运行包在其内部。
 
-本地使用 PowerShell 7、Node.js 24 LTS、Rust stable 的 `x86_64-pc-windows-gnu` host，以及 x64 MinGW GCC/binutils（`gcc.exe`、`objdump.exe` 在 PATH）。管理器 EXE 与其同进程加载的 DLL 均须为 x64，不能混入 ARM64 或 x86 DLL。随包官方 ADB 是独立子进程，当前 `adb.exe` 与 `AdbWinApi.dll`、`AdbWinUsbApi.dll` 均为 x86，三者原样保留且架构一致；管理器不加载这些工具 DLL。
+本地使用 PowerShell 7、Node.js 24 LTS、Rust stable 的 `x86_64-pc-windows-gnu` host，以及 MSYS2 UCRT64 的 `mingw-w64-ucrt-x86_64-gcc` 和 `mingw-w64-ucrt-x86_64-binutils`。GitHub 工作流和本地便携包使用同一环境。在 PowerShell 中将 MSYS2 安装目录下的 `ucrt64\bin` 放到 PATH 前面，用 `Get-Command gcc.exe, objdump.exe` 确认两者均来自这个目录。管理器 EXE 与其同进程加载的 DLL 均须为 x64，不能混入 ARM64 或 x86 DLL。随包官方 ADB 是独立子进程，当前 `adb.exe` 与 `AdbWinApi.dll`、`AdbWinUsbApi.dll` 均为 x86，三者原样保留且架构一致；管理器不加载这些工具 DLL。
 
 ```powershell
 rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
